@@ -39,5 +39,10 @@ jobs:
             echo "No changes to relay."
           else
             git commit -m "relay: refresh prices & activities $(date -u +%FT%TZ)"
-            git push
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"
+              sleep 10
+            done
+            exit 1
           fi
