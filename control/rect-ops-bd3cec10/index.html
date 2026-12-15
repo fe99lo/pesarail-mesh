@@ -121,8 +121,8 @@
       Rectangle&nbsp;<small>Control · unlisted</small>
     </div>
     <nav class="links">
-      <a href="../../../index.html">Public site</a>
-      <a href="../../../miniapp/">Miniapp</a>
+      <a href="../../index.html">Public site</a>
+      <a href="../../miniapp/">Miniapp</a>
       <a href="https://github.com/fe99lo/pesarail-mesh">Relay repo</a>
     </nav>
   </div>
@@ -242,7 +242,7 @@
     <table>
       <thead><tr><th>Channel</th><th>Status</th><th>Detail</th></tr></thead>
       <tbody>
-        <tr><td>Miniapp (wallet UI)</td><td class="v" style="color:var(--accent)">live</td><td><a href="../../../miniapp/">/miniapp/</a> on this Pages site — Telegram WebApp-ready, loads live prices, attestation and balances. The bot's <span class="mono">/app</span> path (<span class="mono">{PESARAIL_API_URL}/telegram-app</span>) is shimmed by <span class="mono">telegram-app/</span> → redirect.</td></tr>
+        <tr><td>Miniapp (wallet UI)</td><td class="v" style="color:var(--accent)">live</td><td><a href="../../miniapp/">/miniapp/</a> on this Pages site — Telegram WebApp-ready, loads live prices, attestation and balances. The bot's <span class="mono">/app</span> path (<span class="mono">{PESARAIL_API_URL}/telegram-app</span>) is shimmed by <span class="mono">telegram-app/</span> → redirect.</td></tr>
         <tr><td>Telegram bot (Rust)</td><td class="v" style="color:var(--warn)">backend offline</td><td><span class="mono">pesarail-bot</span> needs a host after the Render sunset (Telegram has no serverless bot hosting). Rehome with <span class="mono">TG_BOT_TOKEN</span> + <span class="mono">PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh</span>, then set the chat menu button to the miniapp URL.</td></tr>
         <tr><td>Attestation push</td><td class="v" style="color:var(--accent)">wired</td><td><span class="mono">mesh-relay/push_attestation.mjs</span> in the private engine repo pushes each new attestation to <span class="mono">data/attestation.json</span> via the GitHub Contents API.</td></tr>
         <tr><td>stellar.toml (issuer home domain)</td><td class="v" style="color:var(--warn)">stale endpoint</td><td>The issuer's toml still resolves to the retired Render host. Follow-up: publish a toml from this site and re-point the issuer's home domain (needs a signing operation).</td></tr>
@@ -268,7 +268,7 @@ function ago(ts){ if(!ts) return ''; const s=(Date.now()-new Date(ts))/1000;
 function markFresh(id, ts){ const c=document.getElementById(id); if(!c||!ts) return;
   const h=(Date.now()-new Date(ts))/3.6e6; c.classList.add(h<3?'fresh':'stale'); }
 function set(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
-const D='../../../data/';
+const D='../../data/';
 
 (async () => {
   const pr = await jget(D+'prices.json');
