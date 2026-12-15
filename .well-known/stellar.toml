@@ -1,0 +1,56 @@
+# stellar.toml — Rectangle / PesaRail anchor file (SEP-1)
+#
+# Published from the serverless mesh leg (GitHub Pages):
+#   root FQDN path:   https://fe99lo.github.io/.well-known/stellar.toml   <- the URL Horizon fetches
+#   mirrored:         https://fe99lo.github.io/pesarail-mesh/.well-known/stellar.toml
+#
+# Issuer home_domain re-point: the issuer account currently carries the retired
+# Render host (pesarail-web-oelw.onrender.com). Re-pointing to `fe99lo.github.io`
+# requires ONE signing operation on the issuer account — run (from the private
+# engine repo, never commit the secret):
+#   ISSUER_SECRET=S... gateway/../ops/cpp/stellar-set-domain \
+#     --network public --account GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC \
+#     --home-domain fe99lo.github.io
+# After signing, Horizon's /accounts toml link resolves here and SEP-1 clients
+# (wallets, exchanges, explorers) validate PUSD/PESA from this file.
+
+VERSION = "1.0"
+NETWORK_PASSPHRASE = "Public Global Stellar Network ; September 2015"
+
+ACCOUNTS = [
+  "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC", # pUSD v1 issuer (live, supply visible on Horizon)
+  "GCCIAQLMI5JWXAGZKJUJZBQPOCXJZTIK7227RGPAB3T7KIV3ZGILRGWC", # pUSD v2 issuer (provisioned: 2-of-3 multisig, authImmutable, no clawback)
+  "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M", # PESA issuer (AUTH_IMMUTABLE, locked)
+  "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI", # treasury / reserve custody vault
+]
+
+[DOCUMENTATION]
+ORG_NAME = "Rectangle"
+ORG_URL = "https://www.rectangle.co.ke"
+ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://fe99lo.github.io/pesarail-mesh/"
+
+[[CURRENCIES]]
+code = "PUSD"
+issuer = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC"
+contract_id = "CDJPYHQFFCIDJOHANB22FXEM5DEIQ2D7BBYSKDXNTNG7RJFH2N2NBPK2"
+name = "PesaRail USD"
+desc = "pUSD is Rectangle's USD stablecoin, minted settle-then-mint against proven Kenyan bank debits and issued on the Stellar network by the PesaRail engine. Circulating supply and coverage are verifiable live on Horizon; monthly machine attestation snapshots (hash-chained) are published on the mesh site."
+conditions = "Redeemable 1:1 USD via PesaRail rails (Kenyan banks + M-Pesa leg) at the discretion of the desk; reserve coverage published with every attestation — on-chain-basis coverage 102.5% and all-sources 99.66% including the disclosed ~$26.7k reconciliation gap (attestation seq 2, period 2026-12). Supply on Horizon: 7,892,376.04 PUSD authorized across 12 accounts (2026-12-15)."
+status = "live"
+display_decimals = 7
+fixed_number = 10000000
+is_asset_anchored = true
+anchor_asset_type = "fiat"
+anchor_asset = "USD"
+redemption_instructions = "Redeem through the PesaRail desk: pUSD -> bank transfer or M-Pesa via the engine's redeem path (1:1 USD, spreads disclosed per the FX quote engine). Attestations and live network data: https://fe99lo.github.io/pesarail-mesh/"
+image = "https://fe99lo.github.io/pesarail-mesh/assets/pusd-256.png"
+
+[[CURRENCIES]]
+code = "PESA"
+issuer = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M"
+name = "PESA"
+desc = "PESA is the utility token of the PesaRail network, distributed through the Deniro partnership rails (PesaDistributor contract: 2-of-2 claims, daily cap) and usable across the PesaRail corridor products. Issuer flags are AUTH_IMMUTABLE — the issuer is locked and verifiable on Stellar Expert."
+conditions = "Distribution is governed by the PesaDistributor contract on Stellar (Soroban); claims are 2-of-2 and capped daily. Not a fiat-backed instrument; utility within the PesaRail ecosystem."
+status = "live"
+display_decimals = 7
+is_asset_anchored = false

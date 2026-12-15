@@ -1,0 +1,14 @@
+{
+  "schema": "mesh.ceo-journal/v1",
+  "note": "Hash-chained CEO decision journal. Each entry: hash = SHA256(seq|ts|note|prev). Appended from the CEO desk (control console) or the CeoDesk CLI; every append is a signed git commit via the GitHub Contents API — tamper-evident by construction.",
+  "entries": [
+    {
+      "seq": 1,
+      "ts": "2026-12-15T11:30:00Z",
+      "actor": "ceo-desk",
+      "note": "mesh advancement phase: Render leg suspended by CEO decision; mesh Pages leg is primary; TON bridge spec finalized; issuer home_domain re-point pending signing operation",
+      "prev": "0",
+      "hash": "14e47db84a1c43fb87faab63404281c4ab1cb0660b7cf5d35a4c2d90897c193f"
+    }
+  ]
+}

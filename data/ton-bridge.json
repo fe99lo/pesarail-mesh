@@ -1,0 +1,11 @@
+{
+  "schema": "mesh.tonbridge/v1",
+  "updatedAt": "2026-12-15T12:14:34Z",
+  "tonApi": "https://toncenter.com/api/v2",
+  "chainHeadSeqno": 111983132,
+  "custodyProvisioned": false,
+  "custodyAddress": null,
+  "policy": { "requiredDepth": 2, "dedup": "by-hash", "memoDiscipline": "I9" },
+  "monitor": { "tool": "ops/cpp/ton-bridge-watch", "nativeDepositsLastPoll": 0 },
+  "spec": "https://fe99lo.github.io/pesarail-mesh/TON_BRIDGE.md"
+}

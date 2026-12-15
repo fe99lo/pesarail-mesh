@@ -1,0 +1,88 @@
+name: keepalive
+# Mesh-leg keepalive + health monitor — successor of pesarail-keepalive (2026-12-15).
+#
+# History: the Render leg was kept awake by pg_cron + pg_net in the database
+# (scripts/supabase-keepalive.sql) after the GitHub cron was retired 2026-11-26
+# (measured: */5 ran ~10x in 3 days). With Render deliberately suspended for the
+# mesh advancement, this job becomes the primary-leg monitor:
+#   1. probes the MESH leg every 30 min — Pages never sleeps; this records
+#      health and proves the face, miniapp, telegram-app shim and data feeds
+#      are serving (users on Telegram + miniapp depend on them);
+#   2. probes the RENDER leg ONLY when data/ops.json has renderLeg=active
+#      (unsuspend in Render dashboard -> flip the flag in the CEO desk ->
+#      pings resume automatically);
+#   3. commits data/health.json when anything changed.
+#
+# Honest limits (do not "fix" without reading): GitHub throttles frequent
+# crons; */30 on a PUBLIC repo is the sweet spot — free Actions minutes and
+# near-on-time. For hard SLA on the Render leg when re-enabled, point
+# UptimeRobot at /api/health (RENDER_RUNBOOK.md recommendation stands).
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read ops.json (renderLeg gate)
+        id: ops
+        run: |
+          RENDER_LEG=$(python3 -c "import json;print(json.load(open('data/ops.json')).get('renderLeg','suspended'))")
+          echo "render-leg=$RENDER_LEG" >> "$GITHUB_OUTPUT"
+          echo "renderLeg=$RENDER_LEG"
+
+      - name: Probe mesh leg (always) + render leg (when active)
+        id: probe
+        run: |
+          set -u
+          B="https://fe99lo.github.io/pesarail-mesh"
+          probe() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1"; }
+          I=$(probe "$B/");              M=$(probe "$B/miniapp/")
+          T=$(probe "$B/telegram-app/"); P=$(probe "$B/data/prices.json")
+          A=$(probe "$B/data/activities.json"); X=$(probe "$B/data/attestation.json")
+          RENDER="suspended"; RC=""
+          if [ "${{ steps.ops.outputs.render-leg }}" = "active" ]; then
+            RENDER="probed"; RC=$(probe "https://pesarail-web-n1rj.onrender.com/api/health") || RC="000"
+          fi
+          UP=$([ "$I" = "200" ] && [ "$M" = "200" ] && [ "$T" = "200" ] && [ "$P" = "200" ] && [ "$A" = "200" ] && [ "$X" = "200" ] && echo true || echo false)
+          echo "mesh-up=$UP index=$I miniapp=$M shim=$T prices=$P activities=$A attest=$X render=$RENDER renderCode=$RC"
+
+          python3 - "$I" "$M" "$T" "$P" "$A" "$X" "$UP" "$RENDER" "$RC" <<'PYEOF'
+          import json, datetime, pathlib, sys
+          i, m, t, p, a, x, up, render, rc = sys.argv[1:10]
+          snap = {
+            "schema": "mesh.health/v1",
+            "checkedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "mesh": {
+              "up": up == "true",
+              "index": i, "miniapp": m, "telegramAppShim": t,
+              "prices": p, "activities": a, "attestation": x,
+            },
+            "render": {"leg": "active" if render == "probed" else "suspended", "httpCode": rc or None},
+          }
+          pathlib.Path("data/health.json").write_text(json.dumps(snap, indent=2) + "\n")
+          PYEOF
+
+      - name: Commit health snapshot (only on change)
+        run: |
+          git config user.name "pesarail-keepalive"
+          git config user.email "keepalive@users.noreply.github.com"
+          git add data/health.json
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "keepalive: health snapshot $(date -u +%FT%TZ)"
+            git push
+          fi

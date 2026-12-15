@@ -1,0 +1,26 @@
+{
+  "schema": "mesh.ops/v1",
+  "updatedAt": "2026-12-15T11:30:00Z",
+  "primaryLeg": "mesh-pages",
+  "renderLeg": "suspended",
+  "render": {
+    "service": "pesarail",
+    "config": "render.yaml (private repo fe99lo/PesaRail) — UNTOUCHED: env vars, healthCheckPath /api/health, scale settings all preserved",
+    "webappUrl": "https://pesarail-web-n1rj.onrender.com",
+    "healthPath": "/api/health",
+    "legacyTomlHost": "pesarail-web-oelw.onrender.com (retired — issuer home_domain is being re-pointed to fe99lo.github.io)",
+    "suspendedAt": "2026-12-15",
+    "suspendedBy": "CEO decision — mesh advancement phase",
+    "resume": "Unsuspend in the Render dashboard, then flip mesh.ops.renderLeg to \"active\" from the CEO desk (control console) or the CeoDesk CLI. The keepalive workflow resumes pinging /api/health automatically once the flag is active. Render free instance consumes ~720 of 750 free instance-hours if kept awake — keep only one service awake."
+  },
+  "bot": {
+    "telegram": "pesarail-bot (Rust, long-poll) — needs a host process; keepalive cannot wake it while unhosted. Bot commands and /app miniapp button re-activate when the host is set.",
+    "miniappUrl": "https://fe99lo.github.io/pesarail-mesh/miniapp/",
+    "shimUrl": "https://fe99lo.github.io/pesarail-mesh/telegram-app/",
+    "menuButton": "Run pesarail-bot/set-menu-button.mjs with TG_BOT_TOKEN + MESH_MINIAPP_URL in env once the bot host is live; the /app command already builds {PESARAIL_API_URL}/telegram-app."
+  },
+  "keepalive": {
+    "workflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/keepalive.yml",
+    "cadence": "*/30 on the public repo (free Actions minutes); probes Mesh leg always, Render leg only when renderLeg=active; commits data/health.json on change"
+  }
+}

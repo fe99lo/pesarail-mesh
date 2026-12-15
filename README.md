@@ -44,9 +44,54 @@ All under `https://fe99lo.github.io/pesarail-mesh/data/`:
 | `activities.json` | `mesh.activities/v1` | recent on-chain payments of the pUSD issuer (mints, redemptions, releases) + custodial inventory from Horizon | every 30 min by relay |
 | `attestation.json` | `mesh.attestation/v1` | latest reserve attestation metrics (hash-chained) | on each attestation, pushed by the engine |
 | `partners.json` | `mesh.partners/v1` | rail & partner board — banks, M-Pesa, desk, channels | ops, via signed commits |
+| `ops.json` | `mesh.ops/v1` | hybrid leg state: primary leg, Render leg (suspended/active), bot + keepalive wiring | CEO desk / CeoDesk CLI, signed commits |
+| `ceo-journal.json` | `mesh.ceo-journal/v1` | hash-chained CEO decision journal (SHA256(seq\|ts\|note\|prev)) | every CEO action, signed commits |
+| `health.json` | `mesh.health/v1` | keepalive probe results for the mesh URLs (+ Render when active) | every 30 min by keepalive |
+| `ton-bridge.json` | `mesh.tonbridge/v1` | TON bridge status: chain head, custody state, I5/I9 policy | relay + `ops/cpp/ton-bridge-watch` |
 
 Price sources: CoinGecko → Binance → CoinCap (fallback chain), USD/KES from
 open.er-api.com. On-chain data: Stellar **public network** Horizon.
+
+## SEP-1 anchor file (stellar.toml)
+
+Published from this repo at `.well-known/stellar.toml` and — because Horizon
+fetches the anchor from the bare FQDN and home_domain cannot contain a path —
+also at **`https://fe99lo.github.io/.well-known/stellar.toml`** (served by the
+user-site repository). The issuer's `home_domain` is re-pointed there with one
+signing operation via `ops/cpp/stellar-set-domain` in the private monorepo
+(compile + testnet-proven 2026-12-15; the CEO runs it locally with
+`ISSUER_SECRET` from env — never committed). Once signed, wallets, exchanges
+and explorers validate PUSD/PESA directly from this file.
+
+## TON bridge
+
+The Telegram/TON leg is finalized: see [`TON_BRIDGE.md`](TON_BRIDGE.md) —
+architecture, invariants (I5 dedup, I9 memo discipline, depth-2 finality,
+HMAC-signed observer events), the compiled C++ monitor
+(`ops/cpp/ton-bridge-watch` in the private repo) and the honest go-live
+checklist. Status: `data/ton-bridge.json` (custody provisioning pending —
+the bridge reports `custodyProvisioned: false` until the ceremony runs).
+
+## Keepalive (hybrid legs)
+
+`keepalive.yml` (this repo, public → free Actions minutes) probes the mesh
+leg every 30 minutes — face, **miniapp**, telegram-app shim, data feeds —
+and commits `data/health.json`; it pings the Render leg **only when**
+`ops.json` has `renderLeg: "active"`, so resuming Render auto-resumes its
+pings. Honest limits (measured 2026-11): GitHub throttles frequent crons;
+`*/30` on a public repo is the sweet spot; UptimeRobot remains the external
+monitor of choice for a hard SLA on the Render leg.
+
+## Telegram miniapp
+
+`miniapp/` is the pUSD wallet page, Telegram WebApp-ready (theme-aware, start-param
+balance lookup, live prices and attestation). The bot's `/app` button URL is built as
+`{PESARAIL_API_URL}/telegram-app`, so when the Rust bot is rehomed set
+`PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh` — the `telegram-app/`
+directory redirects into the miniapp. The menu button + commands are set with
+`pesarail-bot/set-menu-button.mjs` (private repo; `TG_BOT_TOKEN` from the
+secret store). The bot backend itself has no serverless host while Render is
+closed; the miniapp works standalone regardless.
 
 ## On-chain facts (all public)
 
@@ -73,13 +118,17 @@ while Render is closed; the miniapp works standalone regardless.
 
 ## Operations console (unlisted)
 
-A read-plus-partner-board ops console is served at an **unlisted URL** shared with
-the Rectangle team (not published in this public repository, and not linked from any
-public page — the successor of the Render access page). It exposes attestation
-detail, on-chain inventory, activity, relay health and channel status, and can commit
-partner-board updates through the GitHub Contents API with an ops-scoped token held
-only in the operator's browser. Phase 2 replaces URL obscurity with per-node signed
-control surfaces (see the node spec, §8).
+A **login-gated CEO desk** is served at an unlisted URL shared with the
+Rectangle team (not published in this public repository, and not linked from
+any public page — the successor of the Render access page). It exposes:
+attestation detail, on-chain inventory, activity, relay health, channel status,
+partner-board management, attestation push, the **hybrid leg control**
+(resume/suspend the Render leg with one click — `render.yaml` and the Render
+service stay untouched) and the hash-chained CEO journal. Writes go through
+the GitHub Contents API with an ops-scoped token held only in the operator's
+browser; the passcode gate is a visibility lock (documented on the page
+itself). The private monorepo additionally ships `ops/dotnet/Rectangle.CeoDesk`
+— the same desk as a C# CLI for scripted/SSH sessions.
 
 ## Roadmap
 
@@ -88,7 +137,8 @@ control surfaces (see the node spec, §8).
    attribution (Bitcoin-style), browser storage persistence, peer exchange
    ([spec](MESH_NODE_SPEC.md) §5).
 3. **Custom domain** — point `rectangle.co.ke` (or a subdomain) at this Pages site:
-   CNAME file in this repo + DNS records + Pages verification.
+   CNAME file in this repo + DNS records + Pages verification (then the anchor
+   TOML serves from the bare domain and `home_domain` can be re-pointed to it).
 4. **Developer platform** — the `data/*.json` channel is the open interface today;
    the mesh SDK and signed control surfaces follow the node spec.
 
