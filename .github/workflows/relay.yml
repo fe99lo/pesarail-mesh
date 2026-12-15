@@ -1,0 +1,43 @@
+name: relay
+# Serverless data relay for the PesaRail public face.
+# Refreshes prices (CoinGecko/Binance/CoinCap + open.er-api.com for USD/KES) and
+# network activity (Stellar Horizon) every 30 minutes and commits the snapshots
+# into data/*.json. attestation.json is pushed separately by the PesaRail engine.
+# Public repo => no dedicated server involved.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: relay
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh snapshots
+        run: python scripts/relay.py
+
+      - name: Commit refreshed snapshots
+        run: |
+          git config user.name "pesarail-relay"
+          git config user.email "relay@users.noreply.github.com"
+          git add data/prices.json data/activities.json
+          if git diff --cached --quiet; then
+            echo "No changes to relay."
+          else
+            git commit -m "relay: refresh prices & activities $(date -u +%FT%TZ)"
+            git push
+          fi
