@@ -40,6 +40,9 @@ jobs:
           restore-keys: |
             mesh-relay-node-
 
+      - name: Install libcurl headers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libcurl4-openssl-dev
+
       - name: Compile node tools (C++17)
         run: |
           mkdir -p build

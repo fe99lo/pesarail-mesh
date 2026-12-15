@@ -28,6 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install libcurl headers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libcurl4-openssl-dev
+
       - name: Build tools
         run: |
           g++ -O2 -std=c++17 -Wall -Wextra -o stellar-set-domain ops/cpp/stellar-set-domain.cpp -lcrypto -lcurl
