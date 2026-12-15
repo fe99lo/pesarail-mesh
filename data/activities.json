@@ -1,6 +1,6 @@
 {
   "schema": "mesh.activities/v1",
-  "updatedAt": "2026-12-15T08:40:59Z",
+  "updatedAt": "2026-12-15T12:22:37Z",
   "network": {
     "chain": "Stellar public (mainnet)",
     "horizon": "https://horizon.stellar.org",
@@ -61,7 +61,7 @@
       }
     ],
     "onChainInventoryPusd": 7669238.474,
-    "note": "Balances from configured custodial accounts (issuer, treasury). Total circulation per attestation: 7,694,549.77."
+    "note": "Total circulation per latest attestation (seq 2, 2026-12): 7,694,549.77."
   },
   "activities": [
     {
