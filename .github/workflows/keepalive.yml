@@ -48,7 +48,7 @@ jobs:
         run: |
           set -u
           B="https://fe99lo.github.io/pesarail-mesh"
-          probe() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1"; }
+          probe() { curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$1"; }
           I=$(probe "$B/");              M=$(probe "$B/miniapp/")
           T=$(probe "$B/telegram-app/"); P=$(probe "$B/data/prices.json")
           A=$(probe "$B/data/activities.json"); X=$(probe "$B/data/attestation.json")
