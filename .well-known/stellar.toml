@@ -4,7 +4,7 @@
 # file (DNS records pending -> until they land the github.io mirror serves it
 # unchanged, so SEP-1 clients keep working through the transition):
 #   canonical:  https://rectangle.co.ke/.well-known/stellar.toml            <- the URL Horizon fetches
-#   mirror:     https://fe99lo.github.io/pesarail-mesh/.well-known/stellar.toml
+#   mirror:     https://rectangle.co.ke/.well-known/stellar.toml
 #
 # Issuer home_domain re-point: the issuer account still carries the retired
 # Render host (pesarail-web-oelw.onrender.com). Re-pointing to `rectangle.co.ke`
@@ -32,7 +32,7 @@ ACCOUNTS = [
 [DOCUMENTATION]
 ORG_NAME = "Rectangle"
 ORG_URL = "https://www.rectangle.co.ke"
-ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke (mirror until DNS goes live: https://fe99lo.github.io/pesarail-mesh/)"
+ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke (mirror until DNS goes live: https://rectangle.co.ke/)"
 
 [[CURRENCIES]]
 code = "PUSD"

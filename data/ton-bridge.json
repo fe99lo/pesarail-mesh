@@ -7,5 +7,5 @@
   "custodyAddress": null,
   "policy": { "requiredDepth": 2, "dedup": "by-hash", "memoDiscipline": "I9" },
   "monitor": { "tool": "ops/cpp/ton-bridge-watch", "nativeDepositsLastPoll": 0 },
-  "spec": "https://fe99lo.github.io/pesarail-mesh/TON_BRIDGE.md"
+  "spec": "https://rectangle.co.ke/TON_BRIDGE.md"
 }

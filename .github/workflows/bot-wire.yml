@@ -1,0 +1,46 @@
+name: bot-wire
+# One-shot bot wiring against the mesh domain. Dispatch from the CEO desk
+# (Bot & Channels) or the Actions tab after the mesh-scoped TG_BOT_TOKEN is
+# sealed into repo secrets:
+#   - registers the relay command set with Telegram
+#   - pins the Telegram Menu Button web app to https://rectangle.co.ke/miniapp/
+# Idempotent — safe to re-run any time (e.g. after a domain move). Exits 0
+# with a note when the token secret is not present yet.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register commands + menu button
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+        run: |
+          set -u
+          if [ -z "${TG_BOT_TOKEN:-}" ]; then
+            echo "TG_BOT_TOKEN not set yet — seal it from the CEO desk (Bot & Channels), then dispatch this workflow again."
+            exit 0
+          fi
+          API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
+          echo "== getMe =="
+          curl -s "$API/getMe" | python3 -c "import json,sys; d=json.load(sys.stdin); print('@'+d['result']['username'] if d.get('ok') else d)"
+          echo "== setMyCommands =="
+          curl -s -X POST "$API/setMyCommands" -H 'Content-Type: application/json' -d '{
+            "commands": [
+              {"command":"start","description":"Welcome — what the mesh relay can do"},
+              {"command":"prices","description":"Live XLM/BTC/USDC/USDT/pUSD rates + KSh"},
+              {"command":"stats","description":"Live pUSD supply, holders, reserve attestation"},
+              {"command":"attestation","description":"Latest reserve attestation snapshot"},
+              {"command":"bridge","description":"TON bridge status"},
+              {"command":"balance","description":"Linked wallet balance (Horizon, live)"},
+              {"command":"app","description":"Open the PesaRail mini app"}
+            ]
+          }' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if d.get('ok') else d)"
+          echo "== setChatMenuButton (web app -> rectangle.co.ke) =="
+          curl -s -X POST "$API/setChatMenuButton" -H 'Content-Type: application/json' -d '{"menu_button":{"type":"web_app","text":"PesaRail","web_app":{"url":"https://rectangle.co.ke/miniapp/"}}}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if d.get('ok') else d)"
+          echo "== done — menu button now opens https://rectangle.co.ke/miniapp/ =="

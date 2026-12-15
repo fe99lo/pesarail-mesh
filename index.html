@@ -214,7 +214,7 @@
       </div>
       <div class="card">
         <h3>TON bridge</h3>
-        <p>The finalized <a href="TON_BRIDGE.md">TON leg</a>: native-TON buy path and USDT-jetton transfers (TEP-74) observed by a custody-locked watcher — depth-2 finality, hash dedup, memo discipline — feeding an HMAC-signed event stream into the decision core. The <a href="https://fe99lo.github.io/pesarail-mesh/data/ton-bridge.json">live status channel</a> reports chain head and custody state honestly.</p>
+        <p>The finalized <a href="TON_BRIDGE.md">TON leg</a>: native-TON buy path and USDT-jetton transfers (TEP-74) observed by a custody-locked watcher — depth-2 finality, hash dedup, memo discipline — feeding an HMAC-signed event stream into the decision core. The <a href="https://rectangle.co.ke/data/ton-bridge.json">live status channel</a> reports chain head and custody state honestly.</p>
         <span class="tag">Spec finalized · Observer hardened · Custody ceremony pending</span>
       </div>
     </div>
@@ -278,7 +278,7 @@
       </tbody>
     </table>
 
-    <pre class="code">const prices = await (await fetch('https://fe99lo.github.io/pesarail-mesh/data/prices.json')).json();
+    <pre class="code">const prices = await (await fetch('https://rectangle.co.ke/data/prices.json')).json();
 console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KES</pre>
 
     <p class="lead" style="margin-top:22px">The schemas are stable (<span class="mono">mesh.prices/v1</span>, <span class="mono">mesh.activities/v1</span>, <span class="mono">mesh.attestation/v1</span>, <span class="mono">mesh.partners/v1</span>) — additions are appended, never renamed. This is the first step of opening the rail's technology to developers; the reference node (<span class="mono">pesarail-node</span>, MIT-licensed) and the full mesh SDK follow the node specification.</p>

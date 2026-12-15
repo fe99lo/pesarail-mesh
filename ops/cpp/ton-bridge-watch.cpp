@@ -224,7 +224,7 @@ int main(int argc, char** argv){
               << "  \"custodyAddress\": " << (address.empty() ? "null" : ("\"" + jesc(address) + "\"")) << ",\n"
               << "  \"policy\": { \"requiredDepth\": " << requiredDepth << ", \"dedup\": \"by-hash\", \"memoDiscipline\": \"I9\" },\n"
               << "  \"monitor\": { \"tool\": \"ops/cpp/ton-bridge-watch\", \"nativeDepositsLastPoll\": " << observed.size() << " },\n"
-              << "  \"spec\": \"https://fe99lo.github.io/pesarail-mesh/TON_BRIDGE.md\"\n"
+              << "  \"spec\": \"https://rectangle.co.ke/TON_BRIDGE.md\"\n"
               << "}\n";
             if (!outPath.empty()){
                 FILE* f = fopen(outPath.c_str(), "w");

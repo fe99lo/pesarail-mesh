@@ -23,9 +23,9 @@
   "bot": {
     "telegram": "mesh-relay (C++17, ops/cpp/mesh-relay.cpp) — the bot runs ON THE MESH now: GitHub Actions cron */5 runs one poll cycle per invocation, answers /start /app /prices /stats /attestation /link /balance /bridge from public snapshots + Horizon, no host process needed. Full Rust bot (pesarail-bot) remains the Render-leg engine.",
     "wiring": "CEO desk -> Bot & channels: paste TG_BOT_TOKEN once -> panel re-points menu button + commands to the CURRENT site (kills the retired-Render URLs Telegram still stores), clears the old webhook, stores the token as a sealed-box repo secret (TG_BOT_TOKEN) and dispatches mesh-relay.yml.",
-    "miniappUrl": "https://fe99lo.github.io/pesarail-mesh/miniapp/",
+    "miniappUrl": "https://rectangle.co.ke/miniapp/",
     "miniappUrlCustomDomain": "https://rectangle.co.ke/miniapp/ (once DNS lands)",
-    "shimUrl": "https://fe99lo.github.io/pesarail-mesh/telegram-app/",
+    "shimUrl": "https://rectangle.co.ke/telegram-app/",
     "menuButton": "Managed by the CEO desk panel (setChatMenuButton -> current origin miniapp) and re-assertable any time from the desk.",
     "relayWorkflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/mesh-relay.yml",
     "registry": "data/bot-registry.json — chat->public-address links created by /link; committed only when changed (git as the distributed database)"

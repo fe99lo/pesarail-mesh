@@ -47,7 +47,7 @@ jobs:
         id: probe
         run: |
           set -u
-          B="https://fe99lo.github.io/pesarail-mesh"
+          B="https://rectangle.co.ke"
           probe() { curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$1"; }
           I=$(probe "$B/");              M=$(probe "$B/miniapp/")
           T=$(probe "$B/telegram-app/"); P=$(probe "$B/data/prices.json")

@@ -13,7 +13,7 @@
 //              --registry-dirty .registry-dirty
 //
 // Env: TG_BOT_TOKEN (required; without it the tool exits 0 and says why),
-//      MESH_BASE_URL    (default https://fe99lo.github.io/pesarail-mesh),
+//      MESH_BASE_URL    (default https://rectangle.co.ke),
 //      MESH_MINIAPP_URL (default $MESH_BASE_URL/miniapp/).
 //
 // Commands: /start /help /app /prices /attestation /stats /link /balance /bridge
@@ -398,7 +398,7 @@ int main(int argc, char** argv) {
         else if (k == "--registry-dirty") registryDirty = argv[i + 1];
     }
     std::string token = envOr("TG_BOT_TOKEN", "");
-    std::string mesh = envOr("MESH_BASE_URL", "https://fe99lo.github.io/pesarail-mesh");
+    std::string mesh = envOr("MESH_BASE_URL", "https://rectangle.co.ke");
     if (!mesh.empty() && mesh.back() == '/') mesh.pop_back();
     std::string miniapp = envOr("MESH_MINIAPP_URL", mesh + "/miniapp/");
 

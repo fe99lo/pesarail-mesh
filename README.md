@@ -1,6 +1,6 @@
 # PesaRail Mesh — public face, data relay and node spec of Rectangle
 
-**This repository serves the PesaRail public site: https://fe99lo.github.io/pesarail-mesh/**
+**This repository serves the PesaRail public site: https://rectangle.co.ke/**
 
 PesaRail is the multi-bank deposit rail and pUSD stablecoin engine built by
 [Rectangle](https://www.rectangle.co.ke). The production engine lives in the
@@ -36,7 +36,7 @@ script follows the same rule — no seed data, no fallback constants.
 
 ## Data endpoints (for developers)
 
-All under `https://fe99lo.github.io/pesarail-mesh/data/`:
+All under `https://rectangle.co.ke/data/`:
 
 | File | Schema | Contents | Refreshed |
 |---|---|---|---|
@@ -87,7 +87,7 @@ monitor of choice for a hard SLA on the Render leg.
 `miniapp/` is the pUSD wallet page, Telegram WebApp-ready (theme-aware, start-param
 balance lookup, live prices and attestation). The bot's `/app` button URL is built as
 `{PESARAIL_API_URL}/telegram-app`, so when the Rust bot is rehomed set
-`PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh` — the `telegram-app/`
+`PESARAIL_API_URL=https://rectangle.co.ke` — the `telegram-app/`
 directory redirects into the miniapp. The menu button + commands are set with
 `pesarail-bot/set-menu-button.mjs` (private repo; `TG_BOT_TOKEN` from the
 secret store). The bot backend itself has no serverless host while Render is
