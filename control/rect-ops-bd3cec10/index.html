@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rectangle Control — unlisted ops · PesaRail</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#070d17; --panel:#0d1526; --panel2:#101a30; --line:#1d2b47;
+    --text:#e7eef8; --muted:#8fa4c2; --accent:#12d18e; --accent2:#5b9bf8;
+    --warn:#f0b429; --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 22px}
+
+  header{
+    position:sticky; top:0; z-index:10;
+    background:rgba(7,13,23,.9); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:62px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px}
+  .brand svg{display:block}
+  .brand small{color:var(--muted); font-weight:500}
+  nav.links{display:flex; gap:22px}
+  nav.links a{color:var(--muted); font-size:14px; font-weight:500}
+  nav.links a:hover{color:var(--text); text-decoration:none}
+  @media(max-width:720px){ nav.links{display:none} }
+
+  .hero{padding:64px 0 50px; border-bottom:1px solid var(--line);
+    background:radial-gradient(800px 380px at 20% -10%, rgba(91,155,248,.12), transparent 60%);}
+  .badge{
+    display:inline-flex; align-items:center; gap:8px;
+    font-size:12.5px; font-weight:600; color:var(--accent2);
+    border:1px solid rgba(91,155,248,.35); background:rgba(91,155,248,.08);
+    padding:6px 12px; border-radius:999px; margin-bottom:22px;
+  }
+  .badge .dot{width:7px; height:7px; border-radius:50%; background:var(--accent2); box-shadow:0 0 0 4px rgba(91,155,248,.15)}
+  h1{font-size:clamp(30px,4.6vw,46px); line-height:1.12; font-weight:800; letter-spacing:-.5px}
+  h1 .gr{color:var(--accent)}
+  .hero p.sub{color:var(--muted); font-size:17px; max-width:680px; margin-top:18px}
+
+  section{padding:56px 0; border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:none}
+  .eyebrow{font-size:12.5px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:14px}
+  h2{font-size:clamp(24px,3.2vw,32px); font-weight:780; letter-spacing:-.4px; margin-bottom:14px}
+  .lead{color:var(--muted); max-width:760px; font-size:16px}
+
+  .banner{
+    margin-top:30px; padding:16px 18px; border-radius:12px;
+    border:1px solid rgba(91,155,248,.35); background:rgba(91,155,248,.07);
+    color:#bcd0ee; font-size:14px;
+  }
+  .banner b{color:var(--accent2)}
+
+  table{width:100%; border-collapse:collapse; margin-top:30px; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden}
+  th,td{padding:12px 18px; text-align:left; font-size:14px; border-bottom:1px solid var(--line)}
+  th{color:var(--muted); font-weight:600; font-size:12px; letter-spacing:1px; text-transform:uppercase; background:var(--panel2)}
+  tr:last-child td{border-bottom:none}
+  td.v{font-weight:700; font-variant-numeric:tabular-nums}
+  td.mono, .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; overflow-wrap:anywhere}
+  .meta{color:var(--muted); font-size:12.5px; margin-top:12px}
+
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:32px}
+  @media(max-width:820px){ .grid{grid-template-columns:1fr} }
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px;
+  }
+  .card h3{font-weight:700; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px; font-size:12px}
+  .card .v{font-size:20px; font-weight:750; font-variant-numeric:tabular-nums}
+  .card .k{color:var(--muted); font-size:12.5px; margin-top:4px}
+  .card.stale .v{color:var(--warn)}
+  .card.fresh .v{color:var(--accent)}
+
+  .note{margin-top:22px; padding:16px 18px; border-radius:12px;
+    border:1px solid rgba(240,180,41,.35); background:rgba(240,180,41,.07);
+    color:#e8d8a8; font-size:14px}
+  .note b{color:var(--warn)}
+  .note.ok{border-color:rgba(18,209,142,.35); background:rgba(18,209,142,.07); color:#b9ecd6}
+  .note.ok b{color:var(--accent)}
+
+  textarea{
+    width:100%; min-height:260px; margin-top:16px; padding:14px; border-radius:12px;
+    background:#050a12; color:#c7d8ee; border:1px solid var(--line);
+    font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; resize:vertical;
+  }
+  input.pw{
+    margin-top:14px; width:100%; max-width:560px; padding:11px 14px; border-radius:10px;
+    background:#050a12; color:#c7d8ee; border:1px solid var(--line);
+    font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .btn{
+    display:inline-block; margin-top:14px; margin-right:10px; padding:11px 20px; border-radius:10px; font-weight:700; font-size:14px;
+    border:1px solid transparent; background:var(--accent); color:#04120b; cursor:pointer;
+  }
+  .btn.ghost{background:rgba(255,255,255,.03); color:var(--text); border-color:var(--line)}
+  .btn:hover{filter:brightness(1.08)}
+  .status{margin-top:12px; font-size:13px; color:var(--muted)}
+  .status.ok{color:var(--accent)} .status.err{color:var(--warn)}
+
+  footer{padding:40px 0 54px; color:var(--muted); font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
+      Rectangle&nbsp;<small>Control · unlisted</small>
+    </div>
+    <nav class="links">
+      <a href="../../../index.html">Public site</a>
+      <a href="../../../miniapp/">Miniapp</a>
+      <a href="https://github.com/fe99lo/pesarail-mesh">Relay repo</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="badge"><span class="dot"></span> Unlisted URL · noindex · not linked anywhere public</span>
+    <h1>Rectangle <span class="gr">control console</span>.</h1>
+    <p class="sub">The business-side window into the pUSD rail — the successor to the Render access page: attestation detail, on-chain inventory, network activity, relay health, partner rails and channel status. Served serverlessly from this repository.</p>
+    <div class="banner"><b>Scope (serverless phase).</b> Visibility is full. Mutation is scoped deliberately: partner rail statuses and channel notes can be committed straight from this page into <span class="mono">data/partners.json</span> via the GitHub Contents API (you provide a fine-grained PAT scoped to this repo, kept only in your browser's localStorage). Minting, releases and ledger writes remain inside the PesaRail engine exactly as before; Phase 2 mesh nodes add per-node signed control surfaces.</div>
+  </div>
+</div>
+
+<section id="relay">
+  <div class="wrap">
+    <div class="eyebrow">Relay health</div>
+    <h2>Data channel status.</h2>
+    <p class="lead">Snapshots are refreshed by the scheduled relay (GitHub Actions, every 30 minutes) and by the engine's attestation pushes via the Contents API. Staleness beyond ~2 hours usually means either Horizon or a price source is degraded.</p>
+    <div class="grid">
+      <div class="card" id="card-prices"><h3>data/prices.json</h3><div class="v">—</div><div class="k">prices feed</div></div>
+      <div class="card" id="card-activities"><h3>data/activities.json</h3><div class="v">—</div><div class="k">network feed</div></div>
+      <div class="card" id="card-attestation"><h3>data/attestation.json</h3><div class="v">—</div><div class="k">attestation snapshot</div></div>
+    </div>
+    <div class="meta" id="relay-meta"></div>
+  </div>
+</section>
+
+<section id="attestation">
+  <div class="wrap">
+    <div class="eyebrow">Attestation detail</div>
+    <h2>Reserve metrics, full view.</h2>
+    <table id="att-table">
+      <tr><th>Metric</th><th>Value</th><th>Basis</th></tr>
+      <tr><td>Proven fiat backing</td><td class="v" id="a-fiat">—</td><td>bank-ledger proven debits (settle-then-mint)</td></tr>
+      <tr><td>Total recorded backing</td><td class="v" id="a-total">—</td><td>fiat + on-chain reserves</td></tr>
+      <tr><td>pUSD supply — ledger basis</td><td class="v" id="a-ledger">—</td><td>recorded ledger supplyPusd</td></tr>
+      <tr><td>pUSD supply — on-chain basis</td><td class="v" id="a-chain">—</td><td>Horizon-verified circulation</td></tr>
+      <tr><td>Coverage — on-chain basis</td><td class="v" id="a-cov-chain">—</td><td>total reserves ÷ on-chain supply</td></tr>
+      <tr><td>Coverage — all recorded sources</td><td class="v" id="a-cov-all">—</td><td>fiat backing ÷ ledger supply</td></tr>
+      <tr><td>Reconciliation gap</td><td class="v" id="a-gap">—</td><td>ledger supply − proven fiat backing (disclosed)</td></tr>
+    </table>
+    <div class="meta" id="att-meta"></div>
+    <div class="meta">Live supply check (Horizon, fetched now): <span class="mono" id="a-live-supply">loading…</span></div>
+  </div>
+</section>
+
+<section id="partners">
+  <div class="wrap">
+    <div class="eyebrow">Partner rails</div>
+    <h2>Business side — banks, desk, channels.</h2>
+    <p class="lead">The partner board loads from <span class="mono">data/partners.json</span>. Edit mode lets you update statuses and notes and commit straight to the relay repo; every change lands as a signed git commit (built-in audit trail, revertible).</p>
+    <table>
+      <thead><tr><th>Rail</th><th>Kind</th><th>Status</th><th>Detail</th></tr></thead>
+      <tbody id="pr-rails"><tr><td colspan="4" class="meta">loading…</td></tr></tbody>
+    </table>
+    <div class="meta" id="pr-meta"></div>
+
+    <h2 style="margin-top:44px">Manage partners.</h2>
+    <ol class="lead" style="margin-top:10px; padding-left:20px; font-size:14.5px">
+      <li>Create a fine-grained PAT with <b>Contents: Read and write</b> on <span class="mono">fe99lo/pesarail-mesh</span> only (GitHub → Settings → Developer settings → Fine-grained tokens).</li>
+      <li>Paste it below — it is stored in <b>your browser's localStorage only</b>, never in this repo or any server.</li>
+      <li>Edit the JSON, commit. To revoke, delete the token on GitHub.</li>
+    </ol>
+    <input class="pw" id="gh-token" type="password" placeholder="github_pat_… (Contents: read/write on fe99lo/pesarail-mesh)" autocomplete="off">
+    <div class="status" id="tok-status"></div>
+    <textarea id="pr-editor" spellcheck="false"></textarea>
+    <button class="btn" id="pr-validate">Validate JSON</button>
+    <button class="btn" id="pr-commit">Commit to data/partners.json</button>
+    <button class="btn ghost" id="pr-reload">Reload latest</button>
+    <div class="status" id="pr-status"></div>
+    <div class="meta" id="pr-git-meta"></div>
+  </div>
+</section>
+
+<section id="inventory">
+  <div class="wrap">
+    <div class="eyebrow">On-chain inventory</div>
+    <h2>Custodial balances on Stellar public network.</h2>
+    <p class="lead">Balances of the configured custodial accounts, fetched from the public Horizon API by the relay. Every figure below is independently verifiable on Stellar Expert.</p>
+    <table>
+      <thead><tr><th>Account</th><th>Asset</th><th>Balance</th><th>Address</th></tr></thead>
+      <tbody id="inv-body"><tr><td colspan="4" class="meta">loading…</td></tr></tbody>
+    </table>
+    <div class="meta" id="inv-meta"></div>
+  </div>
+</section>
+
+<section id="log">
+  <div class="wrap">
+    <div class="eyebrow">Activity log</div>
+    <h2>Recent on-chain operations.</h2>
+    <table>
+      <thead><tr><th>Kind</th><th>Amount</th><th>From → To</th><th>Memo</th><th>When (UTC)</th><th>Tx</th></tr></thead>
+      <tbody id="log-body"><tr><td colspan="6" class="meta">loading…</td></tr></tbody>
+    </table>
+    <div class="meta" id="log-meta"></div>
+  </div>
+</section>
+
+<section id="prices">
+  <div class="wrap">
+    <div class="eyebrow">Prices</div>
+    <h2>Desk reference prices.</h2>
+    <table>
+      <thead><tr><th>Asset</th><th>USD</th><th>KES</th><th>Note</th></tr></thead>
+      <tbody id="pr2-body"><tr><td colspan="4" class="meta">loading…</td></tr></tbody>
+    </table>
+    <div class="meta" id="pr2-meta"></div>
+  </div>
+</section>
+
+<section id="channels">
+  <div class="wrap">
+    <div class="eyebrow">Channels &amp; bot</div>
+    <h2>Telegram, miniapp and attestation push.</h2>
+    <table>
+      <thead><tr><th>Channel</th><th>Status</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Miniapp (wallet UI)</td><td class="v" style="color:var(--accent)">live</td><td><a href="../../../miniapp/">/miniapp/</a> on this Pages site — Telegram WebApp-ready, loads live prices, attestation and balances. The bot's <span class="mono">/app</span> path (<span class="mono">{PESARAIL_API_URL}/telegram-app</span>) is shimmed by <span class="mono">telegram-app/</span> → redirect.</td></tr>
+        <tr><td>Telegram bot (Rust)</td><td class="v" style="color:var(--warn)">backend offline</td><td><span class="mono">pesarail-bot</span> needs a host after the Render sunset (Telegram has no serverless bot hosting). Rehome with <span class="mono">TG_BOT_TOKEN</span> + <span class="mono">PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh</span>, then set the chat menu button to the miniapp URL.</td></tr>
+        <tr><td>Attestation push</td><td class="v" style="color:var(--accent)">wired</td><td><span class="mono">mesh-relay/push_attestation.mjs</span> in the private engine repo pushes each new attestation to <span class="mono">data/attestation.json</span> via the GitHub Contents API.</td></tr>
+        <tr><td>stellar.toml (issuer home domain)</td><td class="v" style="color:var(--warn)">stale endpoint</td><td>The issuer's toml still resolves to the retired Render host. Follow-up: publish a toml from this site and re-point the issuer's home domain (needs a signing operation).</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Rectangle Control · unlisted ops console · relay: <span class="mono">fe99lo/pesarail-mesh</span> · engine: private monorepo. © 2026 Rectangle · rectangle.co.ke</p>
+  </div>
+</footer>
+
+<script>
+const REPO='fe99lo/pesarail-mesh', BRANCH='main', PARTNERS_PATH='data/partners.json';
+async function jget(u){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) throw 0; return await r.json(); }catch(e){ return null; } }
+function usd(n){ return n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits: n<10?4:2}); }
+function num(n){ return n==null?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:2}); }
+function ago(ts){ if(!ts) return ''; const s=(Date.now()-new Date(ts))/1000;
+  if(s<90) return Math.round(s)+'s ago'; if(s<5400) return Math.round(s/60)+'m ago';
+  if(s<172800) return Math.round(s/3600)+'h ago'; return Math.round(s/86400)+'d ago'; }
+function markFresh(id, ts){ const c=document.getElementById(id); if(!c||!ts) return;
+  const h=(Date.now()-new Date(ts))/3.6e6; c.classList.add(h<3?'fresh':'stale'); }
+function set(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+const D='../../../data/';
+
+(async () => {
+  const pr = await jget(D+'prices.json');
+  if (pr) {
+    document.querySelector('#card-prices .v').textContent = ago(pr.updatedAt);
+    markFresh('card-prices', pr.updatedAt);
+    document.getElementById('pr2-body').innerHTML = pr.prices.map(p =>
+      `<tr><td class="v">${p.symbol}</td><td>${usd(p.usd)}</td><td>KES ${num(p.kes)}</td><td class="mono">${p.note||''}</td></tr>`).join('');
+    document.getElementById('pr2-meta').textContent = `USD/KES ${num(pr.kesPerUsd)} · sources: ${Object.values(pr.source||{}).join(', ')} · updated ${ago(pr.updatedAt)}`;
+    document.getElementById('relay-meta').textContent = 'Feeds fetch from public sources (CoinGecko / Binance / CoinCap, open.er-api.com, Stellar Horizon); the scheduled relay commits snapshots to this repo every 30 minutes.';
+  } else { document.querySelector('#card-prices .v').textContent = 'unreachable'; }
+
+  const act = await jget(D+'activities.json');
+  if (act) {
+    document.querySelector('#card-activities .v').textContent = ago(act.updatedAt);
+    markFresh('card-activities', act.updatedAt);
+    const N = act.network || {};
+    document.getElementById('inv-body').innerHTML = (N.balances||[]).map(b =>
+      `<tr><td>${b.label||b.account}</td><td class="v">${b.asset}</td><td>${num(b.balance)}</td><td class="mono">${(b.address||'').slice(0,14)}…</td></tr>`).join('');
+    document.getElementById('inv-meta').textContent = `${N.chain||''} · inventory pUSD ${num(N.onChainInventoryPusd)} · updated ${ago(act.updatedAt)}`;
+    document.getElementById('log-body').innerHTML = (act.activities||[]).slice(0,15).map(a =>
+      `<tr><td>${a.kind||a.type||'event'}</td><td class="v">${num(a.amount)} ${a.asset||''}</td><td class="mono">${a.dir||''}</td><td class="mono">${a.memo||'—'}</td><td>${(a.ts||'').slice(0,16).replace('T',' ')}</td><td><a href="${a.explorer||'#'}">tx &#8599;</a></td></tr>`).join('');
+    document.getElementById('log-meta').textContent = 'updated ' + ago(act.updatedAt);
+  } else { document.querySelector('#card-activities .v').textContent = 'unreachable'; }
+
+  const att = await jget(D+'attestation.json');
+  if (att && att.metrics) {
+    document.querySelector('#card-attestation .v').textContent = 'seq ' + att.seq;
+    const m = att.metrics;
+    set('a-fiat', usd(m.fiatBackingUsd)); set('a-total', usd(m.totalReservesUsd));
+    set('a-ledger', num(m.supplyLedger)); set('a-chain', num(m.supplyChain));
+    set('a-cov-chain', m.coverageChainPct + '%'); set('a-cov-all', m.coverageAllSourcesPct + '%');
+    set('a-gap', usd(m.gapUsd));
+    document.getElementById('att-meta').textContent =
+      `seq ${att.seq} · period ${att.period} · chainVerified: ${att.chainVerified} · published ${att.publishedAt}`;
+  }
+  const ISSUER='GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC';
+  const hz=await jget(`https://horizon.stellar.org/assets?asset_code=PUSD&asset_issuer=${ISSUER}`);
+  const rec=hz&&hz._embedded&&hz._embedded.records&&hz._embedded.records[0];
+  set('a-live-supply', rec&&rec.balances ? `${num(parseFloat(rec.balances.authorized))} across ${rec.accounts.authorized} accounts (live, Horizon)` : 'horizon unreachable');
+})();
+
+/* ---- partner board ---- */
+let partnersRaw=null;
+async function loadPartners(){
+  const p=await jget(D+'partners.json');
+  if(p&&p.rails){
+    partnersRaw=JSON.stringify(p,null,2);
+    document.getElementById('pr-editor').value=partnersRaw;
+    document.getElementById('pr-rails').innerHTML=p.rails.map(r=>
+      `<tr><td class="v">${r.name}</td><td>${r.kind||''}</td><td class="v" style="color:${r.status==='live'?'var(--accent)':(r.status==='offline'?'var(--warn)':'var(--accent2)')}">${r.status||''}</td><td class="mono">${r.detail||''}</td></tr>`).join('');
+    document.getElementById('pr-meta').textContent=`${p.rails.length} rails · board updated ${ago(p.updatedAt)} · schema ${p.schema||''}`;
+  } else {
+    document.getElementById('pr-rails').innerHTML='<tr><td colspan="4" class="meta">partners feed unreachable</td></tr>';
+  }
+  const c=await jget(`https://api.github.com/repos/${REPO}/commits?path=${PARTNERS_PATH}&per_page=1`);
+  if(c&&c[0]) document.getElementById('pr-git-meta').textContent=`last commit touching the board: ${c[0].commit.message.split('\n')[0]} · ${c[0].commit.author.name} · ${ago(c[0].commit.author.date)}`;
+}
+loadPartners();
+
+/* token handling (localStorage only) */
+const tokEl=document.getElementById('gh-token'), tokStatus=document.getElementById('tok-status');
+const saved=localStorage.getItem('rect_ctl_token');
+if(saved){ tokEl.value=saved; tokStatus.textContent='a token is stored in this browser (never displayed here, never sent anywhere except api.github.com).'; tokStatus.className='status ok'; }
+tokEl.addEventListener('change', ()=>{
+  if(tokEl.value.trim()){ localStorage.setItem('rect_ctl_token', tokEl.value.trim()); tokStatus.textContent='token saved to localStorage (this browser only).'; }
+  else { localStorage.removeItem('rect_ctl_token'); tokStatus.textContent='token removed from this browser.'; }
+  tokStatus.className='status ok';
+});
+
+function b64(s){ return btoa(unescape(encodeURIComponent(s))); }
+async function commitPartners(){
+  const status=document.getElementById('pr-status');
+  const token=(localStorage.getItem('rect_ctl_token')||'').trim();
+  if(!token){ status.textContent='no token — paste one first (stored in your browser only).'; status.className='status err'; return; }
+  let obj; try{ obj=JSON.parse(document.getElementById('pr-editor').value); }
+  catch(e){ status.textContent='invalid JSON: '+e.message; status.className='status err'; return; }
+  if(!obj.rails||!Array.isArray(obj.rails)){ status.textContent='JSON must contain a "rails" array.'; status.className='status err'; return; }
+  status.textContent='committing…'; status.className='status';
+  try{
+    const gh={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json'};
+    const cur=await fetch(`https://api.github.com/repos/${REPO}/contents/${PARTNERS_PATH}?ref=${BRANCH}`,{headers:gh});
+    if(!cur.ok){ status.textContent='cannot read current file sha ('+cur.status+') — check the token scope.'; status.className='status err'; return; }
+    const sha=(await cur.json()).sha;
+    const res=await fetch(`https://api.github.com/repos/${REPO}/contents/${PARTNERS_PATH}`,{
+      method:'PUT', headers:gh,
+      body:JSON.stringify({message:'control: update partner board — '+new Date().toISOString(), content:b64(JSON.stringify(obj,null,2)+'\n'), sha, branch:BRANCH})});
+    if(res.ok){ status.textContent='committed — the public data channel now serves the new board. Pages CDN may take ~1 min.'; status.className='status ok'; loadPartners(); }
+    else { const t=await res.text(); status.textContent='GitHub refused the commit ('+res.status+'): '+t.slice(0,180); status.className='status err'; }
+  }catch(e){ status.textContent='network error: '+e.message; status.className='status err'; }
+}
+document.getElementById('pr-validate').addEventListener('click', ()=>{
+  const status=document.getElementById('pr-status');
+  try{ const o=JSON.parse(document.getElementById('pr-editor').value);
+    status.textContent='valid JSON · '+((o.rails||[]).length)+' rails · '+Object.keys(o).length+' top-level keys'; status.className='status ok';
+  }catch(e){ status.textContent='invalid JSON: '+e.message; status.className='status err'; }
+});
+document.getElementById('pr-commit').addEventListener('click', commitPartners);
+document.getElementById('pr-reload').addEventListener('click', ()=>{ if(partnersRaw) document.getElementById('pr-editor').value=partnersRaw; });
+</script>
+
+</body>
+</html>

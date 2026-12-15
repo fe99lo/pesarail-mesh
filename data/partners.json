@@ -1,0 +1,24 @@
+{
+  "schema": "mesh.partners/v1",
+  "updatedAt": "2026-12-15T10:30:00Z",
+  "note": "Partner rail board for the Rectangle control console. Statuses reflect the integration state documented in the engine repo; 'live' marks channels serving real traffic today. Editable from the unlisted control console via the GitHub Contents API — every change is a signed git commit.",
+  "rails": [
+    {"id": "mpesa-daraja", "name": "Safaricom M-Pesa Daraja", "kind": "mobile money rail", "status": "integrated", "detail": "OAuth2 + STK Push; signing: base64(shortcode+passkey+timestamp); self-register at developer.safaricom.co.ke"},
+    {"id": "equity-jenga", "name": "Equity Bank — Jenga", "kind": "bank rail", "status": "integrated", "detail": "JWS + RSA body signature (RSA-SHA256); self-register at developer.jengaapi.io"},
+    {"id": "kcb-buni", "name": "KCB Buni", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; HMAC-SHA256 canonical signing; partnership required"},
+    {"id": "coop-bank", "name": "Co-operative Bank", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; HMAC-SHA256 canonical signing; partnership required"},
+    {"id": "standard-chartered", "name": "Standard Chartered", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 + mTLS + PKCE; ISO 20022 pain.001 XML signing; partnership required"},
+    {"id": "absa", "name": "Absa Bank Kenya", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; Bearer + idempotency"},
+    {"id": "ncba", "name": "NCBA Bank", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; Bearer + idempotency"},
+    {"id": "dtb", "name": "Diamond Trust Bank (DTB)", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; Bearer + idempotency"},
+    {"id": "im-bank", "name": "I&M Bank", "kind": "bank rail", "status": "integrated", "detail": "OAuth2 client_credentials; Bearer + idempotency"},
+    {"id": "stellar-desk", "name": "Stellar conversion desk", "kind": "crypto desk", "status": "live", "detail": "KES ⇄ USDC / USDT / XLM / BTC with disclosed FX rates and spreads; custodial seeds AES-256-GCM; Horizon reconciliation after every refresh/broadcast"},
+    {"id": "pusd-rail", "name": "pUSD mint / burn rail", "kind": "stablecoin rail", "status": "live", "detail": "Issuer GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC on Stellar public network; settle-then-mint; hash-chained attestations"},
+    {"id": "telegram-miniapp", "name": "pUSD miniapp (Telegram WebApp)", "kind": "channel", "status": "live", "detail": "Served serverlessly from this repo at /miniapp/ — live prices, attestation, balances; bot /app path shimmed via /telegram-app/ redirect"},
+    {"id": "telegram-bot", "name": "PesaRail Telegram bot (Rust)", "kind": "channel", "status": "offline", "detail": "Backend needs a host after the Render sunset; rehome with TG_BOT_TOKEN + PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh"},
+    {"id": "ton-bridge", "name": "TON bridge (bot on-chain)", "kind": "research", "status": "research", "detail": "Carrying the bot's logic inside the TON environment so it lives on-chain rather than on rented servers"},
+    {"id": "mesh-relay", "name": "Serverless data relay", "kind": "infrastructure", "status": "live", "detail": "GitHub Actions every 30 min: prices (CoinGecko/Binance/CoinCap + open.er-api.com) and activities (Stellar Horizon) into data/*.json"},
+    {"id": "attestation-channel", "name": "Attestation push channel", "kind": "infrastructure", "status": "live", "detail": "PesaRail engine pushes each new attestation to data/attestation.json via the GitHub Contents API (mesh-relay/push_attestation.mjs)"},
+    {"id": "control-console", "name": "Rectangle control console", "kind": "internal", "status": "live", "detail": "Unlisted URL — successor of the Render access page; partner management via Contents API with an ops-scoped PAT held in browser localStorage only"}
+  ]
+}

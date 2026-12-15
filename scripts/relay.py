@@ -8,6 +8,9 @@ also be run locally. Sources are public only:
   - on-chain data: Stellar public Horizon (issuer payments + custodial balances)
 attestation.json is NOT touched here — it is pushed by the PesaRail engine when
 a new attestation is recorded.
+
+No hardcoded prices anywhere: if every source fails, fields stay null and the
+frontend renders "—" rather than a stale or fabricated number.
 """
 import json, os, pathlib, urllib.request
 
@@ -43,7 +46,7 @@ def now_iso():
 
 # ---------- prices ----------
 def crypto_prices():
-    """Return {symbol: usd}. Try CoinGecko, then Binance, then CoinCap."""
+    """Return ({symbol: usd}, source). Try CoinGecko, then Binance, then CoinCap."""
     try:
         ids = ",".join(c[2] for c in COINS)
         d = get_json(f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd")
@@ -59,11 +62,11 @@ def crypto_prices():
         out = {}
         for sym, _, _, bs in COINS:
             if not bs:
-                out[sym] = 1.0 if sym == "USDT" else None
                 continue
             d = get_json(f"https://api.binance.com/api/v3/ticker/price?symbol={bs}")
             out[sym] = float(d["price"])
-        return out, "binance"
+        if out:
+            return out, "binance"
     except Exception as e:
         print("binance failed:", e)
     try:
@@ -72,7 +75,8 @@ def crypto_prices():
             slug = {"XLM": "stellar", "BTC": "bitcoin", "USDC": "usd-coin", "USDT": "tether"}[sym]
             d = get_json(f"https://api.coincap.io/v2/assets/{slug}")
             out[sym] = float(d["data"]["priceUsd"])
-        return out, "coincap"
+        if out:
+            return out, "coincap"
     except Exception as e:
         print("coincap failed:", e)
     return {}, "none"
@@ -88,18 +92,21 @@ def kes_rate():
 def build_prices(prev):
     usd_by_sym, src = crypto_prices()
     kes, fsrc = kes_rate()
-    kes = kes or (prev or {}).get("kesPerUsd") or 130.0
+    # NO seed fallback: if FX and the previous snapshot are both unavailable,
+    # kes stays None and every KES field below stays null — honesty over fiction.
+    kes = kes or (prev or {}).get("kesPerUsd")
     prices = []
     for sym, name, _, _ in COINS:
         u = usd_by_sym.get(sym)
-        prices.append({"symbol": sym, "name": name, "usd": u, "kes": round(u * kes, 4) if u else None})
+        prices.append({"symbol": sym, "name": name, "usd": u,
+                       "kes": round(u * kes, 4) if (u and kes) else None})
     prices.append({"symbol": "pUSD", "name": "Rectangle pUSD (hard peg)", "usd": 1.0,
-                   "kes": round(kes, 4), "note": "pegged 1:1 to USD"})
+                   "kes": round(kes, 4) if kes else None, "note": "pegged 1:1 to USD"})
     return {
         "schema": "mesh.prices/v1",
         "updatedAt": now_iso(),
         "source": {"crypto": src, "fx": fsrc},
-        "kesPerUsd": round(kes, 6),
+        "kesPerUsd": round(kes, 6) if kes else None,
         "prices": prices,
     }
 
@@ -155,6 +162,19 @@ def custodial_balances():
             })
     return rows
 
+def attestation_supply_note():
+    """Circulation figure is quoted from the engine-pushed attestation snapshot only."""
+    p = DATA / "attestation.json"
+    if p.exists():
+        try:
+            att = json.loads(p.read_text())
+            m = att.get("metrics") or {}
+            if m.get("supplyChain") is not None:
+                return f"Total circulation per latest attestation (seq {att.get('seq')}, {att.get('period')}): {m['supplyChain']:,.2f}."
+        except Exception:
+            pass
+    return "Total circulation per the latest attestation snapshot (see data/attestation.json)."
+
 def build_activities(prev):
     acts = horizon_payments()
     if not acts:  # Horizon degraded — keep previous activities, refresh timestamp source note
@@ -169,7 +189,7 @@ def build_activities(prev):
         "custodial": list(CUSTODIAL.values()),
         "balances": balances,
         "onChainInventoryPusd": round(inv, 4),
-        "note": "Balances from configured custodial accounts (issuer, treasury). Total circulation per attestation: 7,694,549.77.",
+        "note": attestation_supply_note(),
     }
     return {
         "schema": "mesh.activities/v1",

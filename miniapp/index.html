@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>pUSD Wallet — PesaRail Miniapp</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#070d17; --panel:#0d1526; --panel2:#101a30; --line:#1d2b47;
+    --text:#e7eef8; --muted:#8fa4c2; --accent:#12d18e; --accent2:#5b9bf8; --warn:#f0b429;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--text); min-height:100vh;
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; padding-bottom:34px;
+  }
+  .wrap{max-width:520px; margin:0 auto; padding:18px 16px 0}
+  header{display:flex; align-items:center; justify-content:space-between; padding:10px 0 16px}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px}
+  .brand small{color:var(--muted); font-weight:500}
+  .greet{color:var(--muted); font-size:12.5px; text-align:right; max-width:52%}
+  h1{font-size:22px; font-weight:800; letter-spacing:-.3px; margin:4px 0 2px}
+  .sub{color:var(--muted); font-size:13px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:14px}
+  .card h2{font-size:11.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:10px}
+  .big{font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.4px}
+  .big.live{color:var(--accent)}
+  .kv{display:flex; justify-content:space-between; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--muted); font-size:12.5px}
+  .kv .v{font-weight:700; font-variant-numeric:tabular-nums}
+  .chips{display:flex; gap:8px; flex-wrap:wrap}
+  .chip{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 11px; min-width:96px; flex:1}
+  .chip span{display:block; font-size:10px; color:var(--muted); font-weight:700; letter-spacing:1px; text-transform:uppercase}
+  .chip b{font-size:14.5px; font-weight:750; font-variant-numeric:tabular-nums}
+  .chip small{display:block; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums}
+  .src{font-size:10.5px; color:var(--accent2); letter-spacing:.5px; margin-top:8px; display:block}
+  .muted{color:var(--muted); font-size:12.5px}
+  .btnrow{display:flex; gap:10px; margin-top:14px}
+  .btn{flex:1; text-align:center; padding:11px 14px; border-radius:10px; font-weight:700; font-size:14px; border:1px solid var(--line); background:rgba(255,255,255,.02); color:var(--text); cursor:pointer}
+  .btn.primary{background:var(--accent); color:#04120b; border-color:transparent}
+  .btn:hover{filter:brightness(1.08); text-decoration:none}
+  footer{color:var(--muted); font-size:11.5px; margin-top:20px; text-align:center}
+  footer a{color:var(--muted)}
+  .st-ok{color:var(--accent); font-weight:700}
+  .st-warn{color:var(--warn); font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
+      pUSD&nbsp;<small>by Rectangle</small>
+    </div>
+    <div class="greet" id="greet"></div>
+  </header>
+
+  <h1>Proven-reserve dollar.</h1>
+  <div class="sub" id="att-line">loading attestation…</div>
+
+  <div class="card">
+    <h2>pUSD · live from Stellar</h2>
+    <div class="big live" id="m-supply">…</div>
+    <span class="muted">pUSD on the public chain · <span id="m-accounts">…</span> accounts · Stellar Horizon</span>
+    <div class="kv" style="margin-top:8px"><span class="k">Proven fiat backing</span><span class="v" id="m-backing">…</span></div>
+    <div class="kv"><span class="k">Coverage vs on-chain supply</span><span class="v" id="m-cov">…</span></div>
+    <div class="kv"><span class="k">Attestation</span><span class="v" id="m-seq">…</span></div>
+    <span class="src" id="m-att-src">attestation feed</span>
+  </div>
+
+  <div class="card">
+    <h2>Market prices · live</h2>
+    <div class="chips" id="m-prices"><span class="muted">fetching…</span></div>
+    <span class="src" id="m-price-src">coingecko / binance</span>
+  </div>
+
+  <div class="card" id="bal-card" style="display:none">
+    <h2>Your balances</h2>
+    <div id="m-bal"><span class="muted">loading…</span></div>
+    <span class="src" id="m-bal-src"></span>
+  </div>
+
+  <div class="card">
+    <h2>Network activity</h2>
+    <div id="m-act"><span class="muted">loading…</span></div>
+    <span class="src" id="m-act-src"></span>
+  </div>
+
+  <div class="btnrow">
+    <button class="btn primary" id="btn-refresh">Refresh</button>
+    <a class="btn" href="https://fe99lo.github.io/pesarail-mesh/" target="_blank">Full site</a>
+  </div>
+
+  <footer>PesaRail miniapp · served serverlessly from GitHub Pages · no wallet keys ever leave your device</footer>
+</div>
+
+<script>
+const ISSUER='GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC';
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); if(tg.setHeaderColor) tg.setHeaderColor('#070d17'); if(tg.setBackgroundColor) tg.setBackgroundColor('#070d17'); } catch(e){} }
+if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name)
+  document.getElementById('greet').textContent = 'Hi, '+tg.initDataUnsafe.user.first_name;
+
+async function jget(u){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) throw 0; return await r.json(); }catch(e){ return null; } }
+function usd(n){ return n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits: n<10?4:2}); }
+function num(n){ return n==null?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:2}); }
+function set(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+function haptic(){ try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){} }
+
+/* attestation + live supply */
+async function renderCore(){
+  const att=await jget('../data/attestation.json');
+  if(att&&att.metrics){
+    const m=att.metrics;
+    set('att-line', `Attestation seq ${att.seq} · ${att.period} · hash chain ${att.chainVerified?'verified':'CHECK'}`);
+    set('m-backing', usd(m.fiatBackingUsd));
+    set('m-cov', m.coverageChainPct+'%');
+    set('m-seq', 'seq '+att.seq);
+    set('m-att-src','attestation feed · published '+(att.publishedAt||''));
+  } else { set('att-line','attestation feed unreachable — retrying'); setTimeout(renderCore, 60000); }
+
+  const d=await jget(`https://horizon.stellar.org/assets?asset_code=PUSD&asset_issuer=${ISSUER}`);
+  const r=d&&d._embedded&&d._embedded.records&&d._embedded.records[0];
+  if(r&&r.balances){ set('m-supply', num(parseFloat(r.balances.authorized))); set('m-accounts', r.accounts?r.accounts.authorized:'—'); }
+  else set('m-supply','—');
+}
+
+/* prices: CoinGecko -> Binance -> relay snapshot */
+async function renderPrices(){
+  let pr=null, src='';
+  try{ const d=await jget('https://api.coingecko.com/api/v3/simple/price?ids=stellar,bitcoin,usd-coin,tether&vs_currencies=usd');
+    if(d&&d.stellar){ pr={XLM:d.stellar.usd,BTC:d.bitcoin.usd,USDC:d['usd-coin'].usd,USDT:d.tether.usd}; src='CoinGecko · live'; } }catch(e){}
+  if(!pr){ try{ const r=await fetch('https://api.binance.com/api/v3/ticker/price?symbols=["XLMUSDT","BTCUSDT","USDCUSDT"]',{cache:'no-store'});
+    if(r.ok){ const d=await r.json(); const m={}; d.forEach(x=>m[x.symbol]=parseFloat(x.price));
+      pr={XLM:m.XLMUSDT,BTC:m.BTCUSDT,USDC:m.USDCUSDT,USDT:m.USDCUSDT?1/m.USDCUSDT:null}; src='Binance · live'; } }catch(e){} }
+  if(!pr){ const relay=await jget('../data/prices.json');
+    if(relay&&relay.prices){ pr={}; relay.prices.forEach(p=>{ if(p.usd!=null) pr[p.symbol]=p.usd; }); src='relay snapshot'; } }
+  let fx=null;
+  try{ const d=await jget('https://open.er-api.com/v6/latest/USD'); if(d&&d.rates&&d.rates.KES) fx=d.rates.KES; }catch(e){}
+  if(!fx){ const relay=await jget('../data/prices.json'); if(relay&&relay.kesPerUsd) fx=relay.kesPerUsd; }
+  const box=document.getElementById('m-prices');
+  if(!pr){ box.innerHTML='<span class="muted">price sources unreachable — retrying in 60s</span>'; setTimeout(renderPrices,60000); return; }
+  box.innerHTML=['XLM','BTC','USDC','USDT'].map(s=>`<div class="chip"><span>${s}</span><b>${usd(pr[s])}</b><small>${fx&&pr[s]!=null?('KES '+num(pr[s]*fx)):'KES —'}</small></div>`).join('');
+  set('m-price-src', src+(fx?(' · USD/KES '+num(fx)):''));
+}
+
+/* balances: pubkey via start_param (#G...) or ?g=G... */
+async function renderBalances(){
+  let pub=null;
+  try{ if(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param) pub=tg.initDataUnsafe.start_param.trim(); }catch(e){}
+  if(!pub&&location.hash&&location.hash.startsWith('#G')) pub=location.hash.slice(1);
+  if(!pub){ const q=new URLSearchParams(location.search); if(q.get('g')&&q.get('g').startsWith('G')) pub=q.get('g'); }
+  if(!pub||!/^G[A-Z2-7]{55}$/.test(pub)) return;
+  document.getElementById('bal-card').style.display='block';
+  const d=await jget(`https://horizon.stellar.org/accounts/${pub}`);
+  const box=document.getElementById('m-bal');
+  if(!d||!d.balances){ box.innerHTML='<span class="muted">account not found or not yet funded on the public network.</span>'; set('m-bal-src','stellar horizon'); return; }
+  const rows=d.balances.filter(b=>parseFloat(b.balance)>0).map(b=>{
+    const label=b.asset_code==='native'?'XLM':(b.asset_code||b.asset_type);
+    return `<div class="kv"><span class="k">${label}</span><span class="v">${num(parseFloat(b.balance))}</span></div>`;
+  }).join('');
+  box.innerHTML=rows||'<span class="muted">no balances yet</span>';
+  set('m-bal-src','stellar horizon · live · '+pub.slice(0,10)+'…');
+}
+
+/* activity */
+async function renderActivity(){
+  const act=await jget('../data/activities.json');
+  const box=document.getElementById('m-act');
+  if(!act){ box.innerHTML='<span class="muted">feed unreachable — retrying</span>'; setTimeout(renderActivity,60000); return; }
+  const items=(act.activities||[]).slice(0,5);
+  box.innerHTML=items.length?items.map(a=>
+    `<div class="kv"><span class="k">${(a.kind||'event')}${a.memo?' · '+a.memo:''}</span><span class="v">${a.amount!=null?num(a.amount)+' '+(a.asset||''):'—'}</span></div>`).join('')
+    :'<span class="muted">no recent issuer payments in the relay window</span>';
+  set('m-act-src','relay · updated '+(act.updatedAt||'').slice(0,16).replace('T',' ')+' UTC');
+}
+
+document.getElementById('btn-refresh').addEventListener('click', ()=>{ haptic(); renderCore(); renderPrices(); renderBalances(); renderActivity(); });
+
+renderCore(); renderPrices(); renderBalances(); renderActivity();
+setInterval(renderCore, 90000); setInterval(renderPrices, 90000);
+</script>
+</body>
+</html>
