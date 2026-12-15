@@ -1,10 +1,9 @@
 # stellar.toml — Rectangle / PesaRail anchor file (SEP-1)
 #
 # Domain-anchored identity: the custom domain rectangle.co.ke now serves this
-# file (DNS records pending -> until they land the github.io mirror serves it
-# unchanged, so SEP-1 clients keep working through the transition):
+# file (DNS live since 2026-12-15 — apex A records + www CNAME, HTTPS enforced):
 #   canonical:  https://rectangle.co.ke/.well-known/stellar.toml            <- the URL Horizon fetches
-#   mirror:     https://rectangle.co.ke/.well-known/stellar.toml
+#   (the github.io mirror still answers but is no longer referenced)
 #
 # Issuer home_domain re-point: the issuer account still carries the retired
 # Render host (pesarail-web-oelw.onrender.com). Re-pointing to `rectangle.co.ke`
@@ -32,7 +31,7 @@ ACCOUNTS = [
 [DOCUMENTATION]
 ORG_NAME = "Rectangle"
 ORG_URL = "https://www.rectangle.co.ke"
-ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke (mirror until DNS goes live: https://rectangle.co.ke/)"
+ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke"
 
 [[CURRENCIES]]
 code = "PUSD"
