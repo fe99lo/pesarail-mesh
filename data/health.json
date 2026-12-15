@@ -1,0 +1,17 @@
+{
+  "schema": "mesh.health/v1",
+  "checkedAt": "2026-12-15T12:19:04Z",
+  "mesh": {
+    "up": true,
+    "index": "200",
+    "miniapp": "200",
+    "telegramAppShim": "200",
+    "prices": "200",
+    "activities": "200",
+    "attestation": "200"
+  },
+  "render": {
+    "leg": "suspended",
+    "httpCode": null
+  }
+}
