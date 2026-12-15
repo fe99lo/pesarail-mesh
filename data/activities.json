@@ -1,0 +1,188 @@
+{
+  "schema": "mesh.activities/v1",
+  "updatedAt": "2026-12-15T08:38:51Z",
+  "network": {
+    "chain": "Stellar public (mainnet)",
+    "horizon": "https://horizon.stellar.org",
+    "asset": {
+      "code": "PUSD",
+      "issuer": "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC"
+    },
+    "utility": {
+      "code": "PESA",
+      "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M"
+    },
+    "custodial": [
+      "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC",
+      "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI"
+    ],
+    "balances": [
+      {
+        "account": "issuer",
+        "label": "pUSD issuer",
+        "address": "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC",
+        "asset": "XLM",
+        "balance": 1.00936
+      },
+      {
+        "account": "treasury",
+        "label": "Treasury / reserve custody",
+        "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
+        "asset": "PESA",
+        "balance": 37815.1261776
+      },
+      {
+        "account": "treasury",
+        "label": "Treasury / reserve custody",
+        "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
+        "asset": "PUSD",
+        "balance": 7669238.474024
+      },
+      {
+        "account": "treasury",
+        "label": "Treasury / reserve custody",
+        "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
+        "asset": "USDC",
+        "balance": 1.0035751
+      },
+      {
+        "account": "treasury",
+        "label": "Treasury / reserve custody",
+        "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
+        "asset": "USDT0",
+        "balance": 0.0
+      },
+      {
+        "account": "treasury",
+        "label": "Treasury / reserve custody",
+        "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
+        "asset": "XLM",
+        "balance": 19.1482379
+      }
+    ],
+    "onChainInventoryPusd": 7669238.474,
+    "note": "Balances from configured custodial accounts (issuer, treasury). Total circulation per attestation: 7,694,549.77."
+  },
+  "activities": [
+    {
+      "ts": "2026-12-04T22:26:30Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 200.0,
+      "dir": "issuer \u2192 GAPA2CVKZF\u2026",
+      "memo": "CEO-REL-CEOREL-20261204-6D32",
+      "tx": "00d824c6092f80055857b585926915614c31b0a0e8ae5a77cec265556e65fd9c",
+      "explorer": "https://stellar.expert/explorer/public/tx/00d824c6092f80055857b585926915614c31b0a0e8ae5a77cec265556e65fd9c"
+    },
+    {
+      "ts": "2026-11-15T15:51:27Z",
+      "kind": "redemption-in",
+      "asset": "PUSD",
+      "amount": 144910.0,
+      "dir": "GDGMXKVUWJ\u2026 \u2192 issuer",
+      "memo": "BURN-INV-20261115",
+      "tx": "98f7fccc7452df4777fa44a370b3390ff560b58baa0d8d4b3ccd78fe8d2c8718",
+      "explorer": "https://stellar.expert/explorer/public/tx/98f7fccc7452df4777fa44a370b3390ff560b58baa0d8d4b3ccd78fe8d2c8718"
+    },
+    {
+      "ts": "2026-11-15T15:50:52Z",
+      "kind": "redemption-in",
+      "asset": "PUSD",
+      "amount": 12288.8,
+      "dir": "GDGMXKVUWJ\u2026 \u2192 issuer",
+      "memo": "BURN-INV-20261115",
+      "tx": "47c704ebe4c6592e67c41ab4573e9ee18fce216e67fedf0a77161b7fcf2ff9d1",
+      "explorer": "https://stellar.expert/explorer/public/tx/47c704ebe4c6592e67c41ab4573e9ee18fce216e67fedf0a77161b7fcf2ff9d1"
+    },
+    {
+      "ts": "2026-11-14T09:58:42Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 50000.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261114-CC68",
+      "tx": "1b1c5ebe3567075d40928d999d431d734067e189a2309333db74613df690a17b",
+      "explorer": "https://stellar.expert/explorer/public/tx/1b1c5ebe3567075d40928d999d431d734067e189a2309333db74613df690a17b"
+    },
+    {
+      "ts": "2026-11-14T09:54:22Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 50000.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261114-CC68",
+      "tx": "28ff7bb59ded0a00e10091d5451d662caa0e6515c8127ea2065c9f1c66af2b49",
+      "explorer": "https://stellar.expert/explorer/public/tx/28ff7bb59ded0a00e10091d5451d662caa0e6515c8127ea2065c9f1c66af2b49"
+    },
+    {
+      "ts": "2026-11-14T09:50:42Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 50000.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261114-CC68",
+      "tx": "63884824242bb27acaa4c8894abd815999b3cae32381a3bc6092a8b3781fa50c",
+      "explorer": "https://stellar.expert/explorer/public/tx/63884824242bb27acaa4c8894abd815999b3cae32381a3bc6092a8b3781fa50c"
+    },
+    {
+      "ts": "2026-11-13T12:27:42Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 200.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261113-CA2F",
+      "tx": "c6dc7271345f58b34750c9bd34042243d8b89b968174210509181ed943e4516f",
+      "explorer": "https://stellar.expert/explorer/public/tx/c6dc7271345f58b34750c9bd34042243d8b89b968174210509181ed943e4516f"
+    },
+    {
+      "ts": "2026-11-13T09:05:12Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 2000.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261113-2FCC",
+      "tx": "632a34695a69d0b13f91f0206bf680ca390d45e9d70e1c6526cf26b9331c6c84",
+      "explorer": "https://stellar.expert/explorer/public/tx/632a34695a69d0b13f91f0206bf680ca390d45e9d70e1c6526cf26b9331c6c84"
+    },
+    {
+      "ts": "2026-10-20T14:20:48Z",
+      "kind": "release-out",
+      "asset": "PUSD",
+      "amount": 5000.0,
+      "dir": "issuer \u2192 GDGMXKVUWJ\u2026",
+      "memo": "CEO-REL-CEOREL-20261020-9BCF",
+      "tx": "15b87d917a0ac86c811e010e54c966c8818f31383b8b8ff0dffe53e54f6f20e7",
+      "explorer": "https://stellar.expert/explorer/public/tx/15b87d917a0ac86c811e010e54c966c8818f31383b8b8ff0dffe53e54f6f20e7"
+    },
+    {
+      "ts": "2026-10-11T23:34:37Z",
+      "kind": "redemption-in",
+      "asset": "PUSD",
+      "amount": 0.3,
+      "dir": "GDGMXKVUWJ\u2026 \u2192 issuer",
+      "memo": "PUSD-DESK-BURN",
+      "tx": "c89d78ec560ec370dfb48c028a18474b83dd0972af905e06e57ab3a6903e1b0d",
+      "explorer": "https://stellar.expert/explorer/public/tx/c89d78ec560ec370dfb48c028a18474b83dd0972af905e06e57ab3a6903e1b0d"
+    },
+    {
+      "ts": "2026-10-11T23:19:07Z",
+      "kind": "redemption-in",
+      "asset": "PUSD",
+      "amount": 0.3,
+      "dir": "GDGMXKVUWJ\u2026 \u2192 issuer",
+      "memo": "PUSD-DESK-BURN",
+      "tx": "a0e57f842d6404a29be9e720f866de4341a98f5fd6c6866bbe16f40834025994",
+      "explorer": "https://stellar.expert/explorer/public/tx/a0e57f842d6404a29be9e720f866de4341a98f5fd6c6866bbe16f40834025994"
+    },
+    {
+      "ts": "2026-10-11T23:18:37Z",
+      "kind": "redemption-in",
+      "asset": "PUSD",
+      "amount": 0.3,
+      "dir": "GDGMXKVUWJ\u2026 \u2192 issuer",
+      "memo": "PUSD-DESK-BURN",
+      "tx": "5827844d5507db63ae42287cbf1f0895c838f0dbbdf4a9fc3d88883bb63a1e13",
+      "explorer": "https://stellar.expert/explorer/public/tx/5827844d5507db63ae42287cbf1f0895c838f0dbbdf4a9fc3d88883bb63a1e13"
+    }
+  ]
+}
