@@ -107,14 +107,69 @@ closed; the miniapp works standalone regardless.
   (coverage 102.5% on-chain; 99.66% against the full recorded ledger — the ~$26.7k
   reconciliation gap is disclosed, not hidden).
 
+## Custom domain — rectangle.co.ke (configured, DNS pending)
+
+The Pages site is bound to the apex domain **rectangle.co.ke**:
+
+- `CNAME` file committed in this repo (content: `rectangle.co.ke`), Pages custom
+  domain set via the API; the keepalive workflow probes `https://rectangle.co.ke/`
+  every cycle and records the code in `data/health.json` (`000` until DNS lands,
+  `200` once it does — no human check needed).
+- **DNS records to add at the registrar (one time, CEO action):**
+  - apex A records: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+  - `www` CNAME → `fe99lo.github.io.`
+  - enforce HTTPS once the first build on the domain succeeds (enforce checkbox / API).
+- SEP-1 anchor file becomes domain-anchored: `https://rectangle.co.ke/.well-known/stellar.toml`
+  (the github.io mirror serves the same file meanwhile). The issuer's
+  `home_domain` re-point to `rectangle.co.ke` is one signing operation from the
+  CEO desk signer (or the offline `stellar-set-domain` binary from the
+  `mesh-tools` workflow artifacts — see `ops/cpp/`).
+
+## Telegram relay node — the bot lives on the mesh
+
+The bot no longer needs a host process. `ops/cpp/mesh-relay.cpp` (C++17 + libcurl,
+zero third-party deps — same discipline as the other ops tools) is one poll cycle
+per invocation, run on an Actions schedule (`mesh-relay.yml`, */5). Every scheduled
+run is a mesh node that:
+
+- long-polls Telegram `getUpdates` (offset cached in the Actions cache — zero git noise),
+- answers `/start /app /prices /stats /attestation /link /balance /bridge` from
+  **public sources only** (this repo's `data/*.json` + Stellar Horizon) — never
+  hardcoded prices; a failed upstream answers "source failed", not fiction,
+- validates `/link` addresses with a full strkey CRC16-XModem check and commits
+  `data/bot-registry.json` **only when someone actually links** (git as the
+  distributed database, every change a public auditable commit),
+- attaches an inline miniapp button (Telegram `web_app`) on every welcome/app reply.
+
+One-time wiring (from the CEO desk → Bot & channels): paste `TG_BOT_TOKEN` → the
+desk re-points the menu button + commands to the **current** site (this kills the
+retired-Render URLs Telegram still stores from the Render era), clears any old
+webhook so polling owns the updates, stores the token as a sealed-box repo secret
+and dispatches the relay. The full Rust bot (`pesarail-bot/`) remains the
+Render-leg engine — hybrid, not replaced.
+
+## C++ node tools (imported from the engine repo)
+
+`ops/cpp/` carries the mesh-leg native tools (speed/efficiency seam):
+
+| Tool | Role |
+|---|---|
+| `mesh-relay.cpp` | Telegram relay node (this repo, mesh-native) |
+| `ton-bridge-watch.cpp` | TON observer — refreshes `data/ton-bridge.json` on every relay cycle; HMAC envelope byte-compatible with the Go watcher |
+| `stellar-set-domain.cpp` | the issuer `home_domain` signer (SET_OPTIONS, ed25519 via OpenSSL, zero deps) — offline CEO signing op |
+
+`mesh-tools.yml` builds all three and publishes the binaries as workflow
+artifacts so the CEO can download the signer and run it on a private machine;
+the relay workflow compiles + caches them for the scheduled cycles.
+
 ## Telegram miniapp
 
 `miniapp/` is the pUSD wallet page, Telegram WebApp-ready (theme-aware, start-param
-balance lookup, live prices and attestation). The bot's `/app` button URL is built as
-`{PESARAIL_API_URL}/telegram-app`, so when the Rust bot is rehomed set
-`PESARAIL_API_URL=https://fe99lo.github.io/pesarail-mesh` — the `telegram-app/`
-directory redirects into the miniapp. The bot backend itself has no serverless host
-while Render is closed; the miniapp works standalone regardless.
+balance lookup, live prices and attestation). The bot's `/app` button and the
+menu button now point at the CURRENT site (mesh origin or rectangle.co.ke after
+domain cutover — whichever the desk wiring used last); `telegram-app/` still
+redirects into the miniapp for the `{PESARAIL_API_URL}/telegram-app` path shape.
+The miniapp works standalone regardless of the bot.
 
 ## Operations console (unlisted)
 
@@ -124,24 +179,34 @@ any public page — the successor of the Render access page). It exposes:
 attestation detail, on-chain inventory, activity, relay health, channel status,
 partner-board management, attestation push, the **hybrid leg control**
 (resume/suspend the Render leg with one click — `render.yaml` and the Render
-service stay untouched) and the hash-chained CEO journal. Writes go through
-the GitHub Contents API with an ops-scoped token held only in the operator's
-browser; the passcode gate is a visibility lock (documented on the page
-itself). The private monorepo additionally ships `ops/dotnet/Rectangle.CeoDesk`
-— the same desk as a C# CLI for scripted/SSH sessions.
+service stay untouched) and the hash-chained CEO journal. **v2 adds the CEO
+signer:** issuer operations signed in the browser tab (ISSUER_SECRET typed,
+used, wiped — never stored, never sent to anything but Horizon inside a signed
+envelope): `home_domain` re-point, fresh partner/bank/lender account
+creation + funding, pUSD payment to provisioned partners — plus Bot & channels
+wiring (menu button/commands/webhook/secret/dispatch), the APP_ORIGIN switch
+(mesh origin ↔ rectangle.co.ke) and the TON bridge custody desk. Writes go
+through the GitHub API with an ops-scoped token held only in the operator's
+browser; repo secrets are sealed-box encrypted in-tab (tweetnacl + inline
+RFC-7693 blake2b, verified against hashlib). The passcode gate is a visibility
+lock (documented on the page itself). The private monorepo additionally ships
+`ops/dotnet/Rectangle.CeoDesk` — the same desk as a C# CLI for scripted/SSH sessions.
 
 ## Roadmap
 
-1. **Phase 1 (live)** — public site + serverless relay + miniapp on GitHub Pages.
+1. **Phase 1 (live)** — public site + serverless relay + miniapp on GitHub Pages;
+   custom domain `rectangle.co.ke` configured (DNS records = the one remaining step);
+   Telegram relay node answering on the mesh.
 2. **Phase 2** — mesh nodes: browser-resourced P2P layer, per-node activity
    attribution (Bitcoin-style), browser storage persistence, peer exchange
    ([spec](MESH_NODE_SPEC.md) §5).
-3. **Custom domain** — point `rectangle.co.ke` (or a subdomain) at this Pages site:
-   CNAME file in this repo + DNS records + Pages verification (then the anchor
-   TOML serves from the bare domain and `home_domain` can be re-pointed to it).
-4. **Developer platform** — the `data/*.json` channel is the open interface today;
+3. **Developer platform** — the `data/*.json` channel is the open interface today;
    the mesh SDK and signed control surfaces follow the node spec.
 
 ## Secrets
 
-None. This repository contains public keys and public data only.
+None committed. This repository contains public keys and public data only.
+Runtime secrets live in repo secrets (sealed-box): `TG_BOT_TOKEN` (set from the
+desk). The CEO's `ISSUER_SECRET` is NEVER stored anywhere — it lives in the
+operator's browser tab for the duration of one signing operation, or on the
+CEO's machine with the offline binary.

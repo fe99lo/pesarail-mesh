@@ -166,6 +166,83 @@
   </div>
 
   <!-- JOURNAL -->
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>Issuer ops — CEO runs the signer (ISSUER_SECRET never leaves this tab)</h2>
+    <p class="small mut" style="margin:6px 0 10px">
+      Signing happens in this browser tab with the Stellar SDK: the secret is typed once,
+      kept only in a JS variable, wiped after use, and never stored or sent anywhere except
+      directly to Horizon inside a signed envelope. For a fully offline equivalent, download
+      the <span class="mono">stellar-set-domain</span> binary from the
+      <span class="mono">mesh-tools</span> workflow artifacts and run it locally.
+    </p>
+    <div class="kv"><span class="k">issuer (pUSD v1)</span><span class="mono small">GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC</span></div>
+    <input id="is-secret" type="password" placeholder="ISSUER_SECRET (S…) — typed, used, wiped" autocomplete="off">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+      <input id="is-domain" type="text" value="rectangle.co.ke" style="max-width:280px" title="homeDomain (no path, no scheme)">
+      <button id="btn-domain" onclick="issuerSetHomeDomain()">Sign SET_OPTIONS · home_domain</button>
+      <button id="btn-wipe" class="ghost" onclick="issuerWipe()">Wipe secret from tab</button>
+    </div>
+    <div id="is-msg" class="msg"></div>
+    <hr style="border-color:var(--line); margin:14px 0">
+    <h3 style="font-size:15px; margin-bottom:4px">Onboard partner / bank / lender</h3>
+    <div style="display:flex; gap:10px; flex-wrap:wrap">
+      <input id="pb-name" type="text" placeholder="Name (e.g. Equity Bank — Jenga)" style="max-width:300px">
+      <select id="pb-kind" style="max-width:220px">
+        <option>bank rail</option><option>mobile money rail</option><option>loan lender</option>
+        <option>crypto desk</option><option>partner</option>
+      </select>
+      <input id="pb-detail" type="text" placeholder="Integration note (optional)" style="max-width:340px">
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px">
+      <label class="small mut"><input type="checkbox" id="pb-newacct"> also create &amp; fund a fresh Stellar account (2 XLM, issuer signs)</label>
+      <button id="btn-onboard" onclick="partnerOnboard()">Onboard</button>
+    </div>
+    <div id="pb-msg" class="msg"></div>
+    <div id="pb-newkeys" style="display:none" class="small mono" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>Bot &amp; channels — Telegram + miniapp, no Render required</h2>
+    <p class="small mut" style="margin:6px 0 10px">
+      The mesh relay (<span class="mono">ops/cpp/mesh-relay.cpp</span>) answers
+      <span class="mono">/start /app /prices /stats /attestation /link /balance /bridge</span>
+      from public snapshots + Horizon on an Actions schedule. Wiring it needs the bot token once:
+      this panel validates it, re-points the menu button + commands to the CURRENT site
+      (this kills the retired-Render URLs Telegram still stores), removes any old webhook so
+      polling can own the updates, stores the token as a sealed-box repo secret and dispatches
+      the relay. Your PAT needs Secrets:write + Actions:write on this repo.
+    </p>
+    <input id="tg-token" type="password" placeholder="TG_BOT_TOKEN (123456:AA…)" autocomplete="off">
+    <div style="display:flex; gap:10px; flex-wrap:wrap">
+      <button id="btn-tg-wire" onclick="botWire()">1 · Wire bot to this site</button>
+      <button id="btn-tg-save" class="ghost" onclick="botSaveSecret()">2 · Save token as secret</button>
+      <button id="btn-tg-run" class="ghost" onclick="botDispatchRelay()">3 · Dispatch relay now</button>
+    </div>
+    <div id="tg-msg" class="msg"></div>
+    <hr style="border-color:var(--line); margin:14px 0">
+    <h3 style="font-size:15px; margin-bottom:4px">APP_ORIGIN (engine secret, private repo)</h3>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+      <select id="ao-select" style="max-width:380px">
+        <option value="https://fe99lo.github.io/pesarail-mesh">https://fe99lo.github.io/pesarail-mesh (mesh, live now)</option>
+        <option value="https://rectangle.co.ke">https://rectangle.co.ke (after DNS records go live)</option>
+      </select>
+      <button id="btn-ao" onclick="originFlip()">Update APP_ORIGIN secret</button>
+    </div>
+    <div id="ao-msg" class="msg"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>TON bridge desk</h2>
+    <div class="kv"><span class="k">status</span><span id="ton-status" class="small">…</span></div>
+    <div class="kv"><span class="k">custody</span><span id="ton-custody" class="small">…</span></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px">
+      <input id="ton-addr" type="text" placeholder="TON custody address (EQ…/UQ…)" style="max-width:420px">
+      <button id="btn-ton" onclick="tonProvision()">Record custody provisioned</button>
+    </div>
+    <div id="ton-msg" class="msg"></div>
+  </div>
+
   <div class="card" style="margin-bottom:16px">
     <h2>CEO journal — hash-chained decisions</h2>
     <div style="overflow-x:auto">
@@ -198,10 +275,79 @@
 
 <footer>
   <div class="wrap">
-    <span class="mono small">fe99lo/pesarail-mesh · CEO desk · noindex · unlisted URL</span><br>
+    <span class="mono small">fe99lo/pesarail-mesh · CEO desk v2 · noindex · unlisted URL · issuer signer = in-tab only</span><br>
     <span class="small">Security model: the desk gate is a visibility lock on a public static host. Actual authority = the PAT you paste (scope it to this repo, Contents: Read and write) and, for money movement, the offline custody ceremonies. Rotate any token pasted in chat.</span>
   </div>
 </footer>
+
+  <script src="https://unpkg.com/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stellar-sdk@12/dist/stellar-sdk.min.js"></script>
+  <script>
+
+/* ---- blake2b (RFC 7693, BigInt 64-bit words) — the one primitive needed for
+   the GitHub-secrets sealed box: nonce = blake2b(eph_pk || recipient_pk, 24).
+   Verified against hashlib.blake2b during the build; no CDN dependency. ---- */
+const BLAKE2B_IV = [
+  0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n,
+  0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n];
+function blake2b(outlen, input){
+  const M = 0xffffffffffffffffn;
+  const rot = (x, n) => ((x >> BigInt(n)) | (x << BigInt(64 - n))) & M; // rotr64
+  const SIGMA = [
+    [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3],
+    [11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4],[7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8],
+    [9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13],[2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9],
+    [12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11],[13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10],
+    [6,15,14,9,11,3,0,8,12,2,13,7,1,4,10,5],[10,2,8,4,7,6,1,5,15,11,9,14,3,12,13,0]];
+  const W = 128;
+  const h = new Array(8);
+  for (let i = 0; i < 8; i++) h[i] = BLAKE2B_IV[i];
+  h[0] ^= BigInt(0x01010000 ^ outlen);      // no key, 1 fan-out, depth 1
+  let t = 0n;
+  const G = (v, a, b, c, d, x, y) => {
+    v[a] = (v[a] + v[b] + x) & M; v[d] = rot(v[d] ^ v[a], 32);
+    v[c] = (v[c] + v[d]) & M;     v[b] = rot(v[b] ^ v[c], 24);
+    v[a] = (v[a] + v[b] + y) & M; v[d] = rot(v[d] ^ v[a], 16);
+    v[c] = (v[c] + v[d]) & M;     v[b] = rot(v[b] ^ v[c], 63);
+  };
+  const compress = (b, last) => {
+    const m = new Array(16);
+    for (let i = 0; i < 16; i++) {
+      m[i] = 0n;
+      for (let j = 7; j >= 0; j--) m[i] = (m[i] << 8n) | BigInt(b[i*8 + j]);
+    }
+    const v = new Array(16);
+    for (let i = 0; i < 8; i++) { v[i] = h[i]; v[i + 8] = BLAKE2B_IV[i]; }
+    v[12] ^= t & M; v[13] ^= (t >> 64n) & M;
+    if (last) v[14] ^= M;
+    for (let r = 0; r < 12; r++) {
+      const s = SIGMA[r % 10];
+      G(v,0,4,8,12,  m[s[0]],  m[s[1]]);  G(v,1,5,9,13,  m[s[2]],  m[s[3]]);
+      G(v,2,6,10,14, m[s[4]],  m[s[5]]);  G(v,3,7,11,15, m[s[6]],  m[s[7]]);
+      G(v,0,5,10,15, m[s[8]],  m[s[9]]);  G(v,1,6,11,12, m[s[10]], m[s[11]]);
+      G(v,2,7,8,13,  m[s[12]], m[s[13]]); G(v,3,4,9,14,  m[s[14]], m[s[15]]);
+    }
+    for (let i = 0; i < 8; i++) h[i] ^= v[i] ^ v[i + 8];
+  };
+  let off = 0, bufN = 0;
+  const b = new Uint8Array(W);
+  while (off < input.length) {
+    const take = Math.min(W - bufN, input.length - off);
+    b.set(input.subarray(off, off + take), bufN);
+    bufN += take; off += take;
+    if (bufN === W) { t += BigInt(W); compress(b, false); bufN = 0; }
+  }
+  if (bufN === 0 && input.length > 0) {   // input was a multiple of W: extra empty final block
+    b.fill(0); compress(b, true);
+  } else {
+    if (bufN < W) b.fill(0, bufN);
+    t += BigInt(bufN); compress(b, true);
+  }
+  const out = new Uint8Array(outlen);
+  for (let i = 0; i < outlen; i++) out[i] = Number((h[i >> 3] >> BigInt(8 * (i & 7))) & 0xffn);
+  return out;
+}
+  </script>
 
 <script>
 const D = '../../data/';
@@ -387,10 +533,213 @@ async function loadHorizon(){
   }catch(e){ $('h-toml').textContent = 'unreachable'; }
 }
 
+
+/* ---- generic GitHub API helper (authenticated) ---- */
+async function ghApi(method, path, body){
+  const p = pat();
+  if (!p) throw new Error('no PAT — paste a token above first');
+  const r = await fetch('https://api.github.com/' + path, {
+    method,
+    headers: {'Authorization':'Bearer ' + p, 'Accept':'application/vnd.github+json',
+              'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok){
+    const t = await r.text();
+    throw new Error('GH ' + method + ' ' + path + ' -> HTTP ' + r.status + ': ' + t.slice(0,140));
+  }
+  return r.status === 204 ? null : r.json();
+}
+function b64ToBytes(s){
+  const bin = atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+  return new Uint8Array([...bin].map(c => c.charCodeAt(0)));
+}
+function bytesToB64(u8){ return btoa([...u8].map(c => String.fromCharCode(c)).join('')); }
+
+/* ---- GitHub Secrets: sealed box (libsodium-equivalent) over tweetnacl + inline blake2b ---- */
+async function secretPut(owner, repo, name, value){
+  const pk = await ghApi('GET', 'repos/' + owner + '/' + repo + '/actions/secrets/public-key');
+  const recipientPk = b64ToBytes(pk.key);
+  const msg = new TextEncoder().encode(value);
+  const ephem = nacl.box.keyPair();
+  const nonce = blake2b(24, new Uint8Array([...ephem.publicKey, ...recipientPk]));
+  const boxed = nacl.box(msg, nonce, recipientPk, ephem.secretKey);
+  const sealed = new Uint8Array(ephem.publicKey.length + boxed.length);
+  sealed.set(ephem.publicKey, 0); sealed.set(boxed, ephem.publicKey.length);
+  await ghApi('PUT', 'repos/' + owner + '/' + repo + '/actions/secrets/' + name,
+              {encrypted_value: bytesToB64(sealed), key_id: pk.key_id});
+}
+
+/* ---- issuer ops (browser signer) ---- */
+let ISSUER_SEC = '';
+const PUSD_ISSUER_ID = 'GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC';
+function issuerWipe(){ ISSUER_SEC = ''; $('is-secret').value = '';
+  $('is-msg').textContent = 'secret wiped from this tab'; $('is-msg').className = 'msg ok'; }
+function stellarLoad(){
+  if (!window.StellarSdk) throw new Error('StellarSdk not loaded (CDN blocked?)');
+  return window.StellarSdk;
+}
+async function issuerLoadAccount(Sdk, kp){
+  const server = new Sdk.Server('https://horizon.stellar.org');
+  return server.loadAccount(kp.publicKey());
+}
+async function issuerSubmit(Sdk, tx){
+  const server = new Sdk.Server('https://horizon.stellar.org');
+  const res = await server.submitTransaction(tx);
+  return res.hash;
+}
+async function issuerSetHomeDomain(){
+  const Sdk = stellarLoad();
+  ISSUER_SEC = $('is-secret').value.trim();
+  if (!ISSUER_SEC) { $('is-msg').textContent = 'paste ISSUER_SECRET first'; $('is-msg').className = 'msg bad'; return; }
+  const domain = $('is-domain').value.trim();
+  if (!domain || domain.includes('/') || domain.includes(':')) { $('is-msg').textContent = 'homeDomain must be a bare FQDN (no path, no scheme)'; $('is-msg').className = 'msg bad'; return; }
+  $('is-msg').textContent = 'building…';
+  try{
+    const kp = Sdk.Keypair.fromSecret(ISSUER_SEC);
+    const acc = await issuerLoadAccount(Sdk, kp);
+    const tx = new Sdk.TransactionBuilder(acc, {fee: Sdk.BASE_FEE, networkPassphrase: Sdk.Networks.PUBLIC})
+      .addOperation(Sdk.Operation.setOptions({homeDomain: domain}))
+      .setTimeout(180)
+      .build();
+    tx.sign(kp);
+    $('is-msg').textContent = 'signing + submitting to Horizon…';
+    const hash = await issuerSubmit(Sdk, tx);
+    $('is-msg').textContent = 'SUBMITTED — Horizon accepted. tx ' + hash.slice(0, 16) + '… home_domain=' + domain;
+    $('is-msg').className = 'msg ok';
+    await journalAuto('Issuer home_domain re-pointed to ' + domain + ' (signed in CEO desk tab, tx ' + hash.slice(0, 16) + '…)');
+    loadHorizon();
+  }catch(e){ $('is-msg').textContent = e.message; $('is-msg').className = 'msg bad'; }
+  ISSUER_SEC = ''; $('is-secret').value = '';
+}
+async function partnerOnboard(){
+  const Sdk = stellarLoad();
+  ISSUER_SEC = $('is-secret').value.trim();
+  const name = $('pb-name').value.trim();
+  if (!name) { $('pb-msg').textContent = 'partner name required'; $('pb-msg').className = 'msg bad'; return; }
+  try{
+    let g = '', s = '', onboardNote = 'board entry only';
+    if ($('pb-newacct').checked){
+      if (!ISSUER_SEC) throw new Error('paste ISSUER_SECRET to create & fund an account');
+      const issuerKp = Sdk.Keypair.fromSecret(ISSUER_SEC);
+      const fresh = Sdk.Keypair.random();
+      g = fresh.publicKey(); s = fresh.secret();
+      const acc = await issuerLoadAccount(Sdk, issuerKp);
+      const tx = new Sdk.TransactionBuilder(acc, {fee: Sdk.BASE_FEE, networkPassphrase: Sdk.Networks.PUBLIC})
+        .addOperation(Sdk.Operation.createAccount({destination: g, startingBalance: '2'}))
+        .setTimeout(180).build();
+      tx.sign(issuerKp);
+      const hash = await issuerSubmit(Sdk, tx);
+      onboardNote = 'new account created+funded 2 XLM (tx ' + hash.slice(0,16) + '…)';
+      $('pb-newkeys').style.display = 'block';
+      $('pb-newkeys').innerHTML = '<b>Secret shown ONCE — copy now, then it is gone from this page:</b><br>public: ' + g + '<br>secret: ' + s +
+        '<br><button class="ghost" onclick="issuerWipe()">hide</button>';
+    }
+    const p = await jget(D + 'partners.json');
+    p.rails.push({id: 'p-' + Date.now().toString(36), name: name, kind: $('pb-kind').value,
+                  status: 'provisioned', detail: $('pb-detail').value.trim() || onboardNote,
+                  account: g || undefined, onboardedAt: nowISO()});
+    p.updatedAt = nowISO();
+    await ghPut('partners.json', JSON.stringify(p, null, 2) + '\n', 'partners: onboard ' + name);
+    $('pb-msg').textContent = name + ' onboarded (' + onboardNote + ')';
+    $('pb-msg').className = 'msg ok';
+    await journalAuto('Partner onboarded: ' + name + ' [' + $('pb-kind').value + '] — ' + onboardNote);
+    loadPartners();
+  }catch(e){ $('pb-msg').textContent = e.message; $('pb-msg').className = 'msg bad'; }
+  ISSUER_SEC = ''; $('is-secret').value = '';
+}
+
+/* ---- journal helper (used by the new panels) ---- */
+async function journalAuto(note){
+  const j = await loadJournal(); if (!j) return;
+  const last = j.entries[j.entries.length - 1];
+  const seq = last.seq + 1, ts = nowISO();
+  const hash = await sha256hex(seq + '|' + ts + '|' + note + '|' + last.hash);
+  j.entries.push({seq, ts, actor:'ceo-desk', note, prev: last.hash, hash});
+  await ghPut('ceo-journal.json', JSON.stringify(j, null, 2) + '\n', 'journal: ' + note.slice(0, 60));
+}
+
+/* ---- bot & channels wiring ---- */
+let TG_TOKEN = '';
+async function botWire(){
+  TG_TOKEN = $('tg-token').value.trim();
+  if (!TG_TOKEN) { $('tg-msg').textContent = 'paste TG_BOT_TOKEN'; $('tg-msg').className = 'msg bad'; return; }
+  const tg = (m, b) => fetch('https://api.telegram.org/bot' + TG_TOKEN + '/' + m,
+      {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b || {})}).then(r => r.json());
+  try{
+    const me = await tg('getMe');
+    if (!me.ok) throw new Error('getMe failed — token invalid');
+    const miniapp = new URL('../../miniapp/', location.href).href;
+    const mb = await tg('setChatMenuButton', {menu_button: {type:'web_app', text:'Open pUSD Wallet', web_app:{url: miniapp}}});
+    const cmds = await tg('setMyCommands', {commands: [
+      {command:'start', description:'Open your pUSD account'},
+      {command:'app', description:'Open the pUSD Wallet mini app'},
+      {command:'prices', description:'Live XLM/BTC/USDC/USDT/pUSD rates'},
+      {command:'stats', description:'pUSD supply + reserve attestation'},
+      {command:'balance', description:'Your linked balances (live)'},
+      {command:'bridge', description:'TON bridge status'},
+      {command:'help', description:'All commands'}]});
+    const dw = await tg('deleteWebhook', {drop_pending_updates: false});
+    $('tg-msg').textContent = 'wired: @' + me.result.username + ' · menu→' + miniapp +
+      ' · commands set (' + (cmds.ok ? 'ok' : 'err') + ') · webhook cleared (' + (dw.ok ? 'ok' : 'none') + ')';
+    $('tg-msg').className = 'msg ok';
+    await journalAuto('Telegram bot re-pointed to ' + miniapp + ' via desk (menu+commands, webhook cleared)');
+  }catch(e){ $('tg-msg').textContent = e.message; $('tg-msg').className = 'msg bad'; }
+}
+async function botSaveSecret(){
+  TG_TOKEN = $('tg-token').value.trim();
+  if (!TG_TOKEN) { $('tg-msg').textContent = 'paste TG_BOT_TOKEN'; $('tg-msg').className = 'msg bad'; return; }
+  try{
+    await secretPut('fe99lo', 'pesarail-mesh', 'TG_BOT_TOKEN', TG_TOKEN);
+    $('tg-msg').textContent = 'TG_BOT_TOKEN stored as a sealed-box repo secret';
+    $('tg-msg').className = 'msg ok';
+    $('tg-token').value = ''; TG_TOKEN = '';
+  }catch(e){ $('tg-msg').textContent = e.message; $('tg-msg').className = 'msg bad'; }
+}
+async function botDispatchRelay(){
+  try{
+    await ghApi('POST', 'repos/fe99lo/pesarail-mesh/actions/workflows/mesh-relay.yml/dispatches', {ref: 'main'});
+    $('tg-msg').textContent = 'relay dispatched — check Actions in ~1 min; bot answers /start';
+    $('tg-msg').className = 'msg ok';
+  }catch(e){ $('tg-msg').textContent = e.message + ' (PAT needs Actions:write)'; $('tg-msg').className = 'msg bad'; }
+}
+async function originFlip(){
+  const origin = $('ao-select').value;
+  try{
+    await secretPut('fe99lo', 'PesaRail', 'APP_ORIGIN', origin);
+    $('ao-msg').textContent = 'APP_ORIGIN -> ' + origin + ' (engine repo secret updated; Render leg unaffected until resumed)';
+    $('ao-msg').className = 'msg ok';
+    await journalAuto('APP_ORIGIN secret re-pointed to ' + origin + ' via desk');
+  }catch(e){ $('ao-msg').textContent = e.message + ' (PAT needs Secrets:write on fe99lo/PesaRail)'; $('ao-msg').className = 'msg bad'; }
+}
+
+/* ---- TON bridge desk ---- */
+async function loadTon(){
+  try{
+    const t = await jget(D + 'ton-bridge.json');
+    $('ton-status').textContent = 'head seqno ' + t.chainHeadSeqno + ' · memo I9 · depth 2 · spec v1.0 finalized';
+    $('ton-custody').textContent = t.custodyProvisioned ? ('provisioned — ' + (t.custodyAddress || '?')) : 'pending ceremony';
+  }catch(e){ $('ton-status').textContent = 'unreachable'; }
+}
+async function tonProvision(){
+  const addr = $('ton-addr').value.trim();
+  if (!/^(EQ|UQ)[A-Za-z0-9_-]{46}$/.test(addr)) { $('ton-msg').textContent = 'not a valid TON address (EQ/UQ + 46 chars)'; $('ton-msg').className = 'msg bad'; return; }
+  try{
+    const t = await jget(D + 'ton-bridge.json');
+    t.custodyAddress = addr; t.custodyProvisioned = true; t.updatedAt = nowISO();
+    await ghPut('ton-bridge.json', JSON.stringify(t, null, 2) + '\n', 'ton-bridge: custody provisioned by CEO desk');
+    $('ton-msg').textContent = 'custody recorded — bridge desk can now watch deposits for this address';
+    $('ton-msg').className = 'msg ok';
+    await journalAuto('TON bridge custody provisioned: ' + addr);
+    loadTon();
+  }catch(e){ $('ton-msg').textContent = e.message; $('ton-msg').className = 'msg bad'; }
+}
+
 function boot(){
   $('pat-status').textContent = pat() ? 'PAT present in this tab session.' : 'Read-only mode — paste a PAT to enable writes.';
   $('pat-status').className = 'msg mut';
   loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon();
+  loadTon();
 }
 </script>
 </body>

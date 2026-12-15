@@ -1,16 +1,21 @@
 # stellar.toml — Rectangle / PesaRail anchor file (SEP-1)
 #
-# Published from the serverless mesh leg (GitHub Pages):
-#   root FQDN path:   https://fe99lo.github.io/.well-known/stellar.toml   <- the URL Horizon fetches
-#   mirrored:         https://fe99lo.github.io/pesarail-mesh/.well-known/stellar.toml
+# Domain-anchored identity: the custom domain rectangle.co.ke now serves this
+# file (DNS records pending -> until they land the github.io mirror serves it
+# unchanged, so SEP-1 clients keep working through the transition):
+#   canonical:  https://rectangle.co.ke/.well-known/stellar.toml            <- the URL Horizon fetches
+#   mirror:     https://fe99lo.github.io/pesarail-mesh/.well-known/stellar.toml
 #
-# Issuer home_domain re-point: the issuer account currently carries the retired
-# Render host (pesarail-web-oelw.onrender.com). Re-pointing to `fe99lo.github.io`
-# requires ONE signing operation on the issuer account — run (from the private
-# engine repo, never commit the secret):
-#   ISSUER_SECRET=S... gateway/../ops/cpp/stellar-set-domain \
-#     --network public --account GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC \
-#     --home-domain fe99lo.github.io
+# Issuer home_domain re-point: the issuer account still carries the retired
+# Render host (pesarail-web-oelw.onrender.com). Re-pointing to `rectangle.co.ke`
+# requires ONE signing operation on the issuer account. Two CEO paths (the
+# secret NEVER touches a runner or this repo):
+#   a) CEO desk (control console, unlisted): "Issuer ops" panel signs the
+#      SET_OPTIONS transaction in the browser tab via Stellar SDK;
+#   b) offline binary (private-machine option):
+#      ISSUER_SECRET=S... ./stellar-set-domain \
+#        --network public --account GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC \
+#        --home-domain rectangle.co.ke
 # After signing, Horizon's /accounts toml link resolves here and SEP-1 clients
 # (wallets, exchanges, explorers) validate PUSD/PESA from this file.
 
@@ -27,7 +32,7 @@ ACCOUNTS = [
 [DOCUMENTATION]
 ORG_NAME = "Rectangle"
 ORG_URL = "https://www.rectangle.co.ke"
-ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://fe99lo.github.io/pesarail-mesh/"
+ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke (mirror until DNS goes live: https://fe99lo.github.io/pesarail-mesh/)"
 
 [[CURRENCIES]]
 code = "PUSD"
@@ -42,8 +47,8 @@ fixed_number = 10000000
 is_asset_anchored = true
 anchor_asset_type = "fiat"
 anchor_asset = "USD"
-redemption_instructions = "Redeem through the PesaRail desk: pUSD -> bank transfer or M-Pesa via the engine's redeem path (1:1 USD, spreads disclosed per the FX quote engine). Attestations and live network data: https://fe99lo.github.io/pesarail-mesh/"
-image = "https://fe99lo.github.io/pesarail-mesh/assets/pusd-256.png"
+redemption_instructions = "Redeem through the PesaRail desk: pUSD -> bank transfer or M-Pesa via the engine's redeem path (1:1 USD, spreads disclosed per the FX quote engine). Attestations and live network data: https://rectangle.co.ke"
+image = "https://rectangle.co.ke/assets/pusd-256.png"
 
 [[CURRENCIES]]
 code = "PESA"

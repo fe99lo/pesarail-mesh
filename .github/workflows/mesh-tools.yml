@@ -1,0 +1,48 @@
+name: mesh-tools
+# Builds the mesh-leg C++ tools and publishes the signer binary as an artifact.
+#
+# The CEO signing operation (re-pointing the issuer home_domain to
+# rectangle.co.ke) needs ops/cpp/stellar-set-domain compiled. The safest place
+# to hold ISSUER_SECRET is the CEO's own machine — never a runner, never a
+# repo secret — so this workflow builds the binary and attaches it as a
+# downloadable artifact; the CEO runs it locally:
+#
+#   ISSUER_SECRET=S... ./stellar-set-domain --network public \
+#     --account GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC \
+#     --home-domain rectangle.co.ke
+#
+# (The CEO desk also offers an in-browser signer for the same operation —
+# secret stays in the browser tab and is wiped on close.)
+
+on:
+  push:
+    paths: ["ops/cpp/**"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tools
+        run: |
+          g++ -O2 -std=c++17 -Wall -Wextra -o stellar-set-domain ops/cpp/stellar-set-domain.cpp -lcrypto -lcurl
+          g++ -O2 -std=c++17 -Wall -Wextra -o ton-bridge-watch  ops/cpp/ton-bridge-watch.cpp  -lcrypto -lcurl
+          g++ -O2 -std=c++17 -Wall -Wextra -o mesh-relay        ops/cpp/mesh-relay.cpp        -lcurl
+
+      - name: Selftests
+        run: ./ton-bridge-watch --selftest
+
+      - name: Upload signer + tools artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pesarail-mesh-tools-linux-x64
+          path: |
+            stellar-set-domain
+            ton-bridge-watch
+            mesh-relay
+          retention-days: 90

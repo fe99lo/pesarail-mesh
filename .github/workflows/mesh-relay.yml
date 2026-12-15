@@ -1,0 +1,93 @@
+name: mesh-relay
+# The Telegram relay node of the mesh leg — the bot lives here, on the open
+# mesh, with no dedicated server: every scheduled run is a node that polls
+# Telegram once (long-poll), answers commands from PUBLIC sources only
+# (data/*.json snapshots + Stellar Horizon) and persists state:
+#   - poll offset  -> Actions cache (no git noise)
+#   - /link links  -> data/bot-registry.json (committed ONLY when changed)
+#
+# Bot wiring (once, from the CEO desk -> Bot & Channels):
+#   1. paste TG_BOT_TOKEN -> sealed-box PUT into repo secrets
+#   2. "Dispatch relay" — this workflow runs and the bot answers /start.
+# The Rust bot (private repo) remains the full-featured engine for the
+# Render leg; this relay is the always-on mesh substitute (hybrid design).
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mesh-relay
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore node state (offset + cached binaries)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .tg-offset
+            build
+          key: mesh-relay-node-${{ github.run_id }}
+          restore-keys: |
+            mesh-relay-node-
+
+      - name: Compile node tools (C++17)
+        run: |
+          mkdir -p build
+          if [ ! -x build/mesh-relay ] || ! cmp -s build/mesh-relay.ops.sha <(cat ops/cpp/mesh-relay.cpp ops/cpp/ton-bridge-watch.cpp | sha256sum | cut -d' ' -f1); then
+            g++ -O2 -std=c++17 -Wall -Wextra -o build/mesh-relay ops/cpp/mesh-relay.cpp -lcurl
+            g++ -O2 -std=c++17 -o build/ton-bridge-watch ops/cpp/ton-bridge-watch.cpp -lcrypto -lcurl
+            cat ops/cpp/mesh-relay.cpp ops/cpp/ton-bridge-watch.cpp | sha256sum | cut -d' ' -f1 > build/mesh-relay.ops.sha
+            echo "compiled fresh"
+          else
+            echo "binaries cached"
+          fi
+
+      - name: TON bridge watcher cycle (refresh data/ton-bridge.json)
+        run: |
+          ./build/ton-bridge-watch --status --out data/ton-bridge.json || echo "watcher cycle failed (non-fatal)"
+
+      - name: Telegram relay cycle
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+        run: |
+          ./build/mesh-relay --offset-file .tg-offset \
+            --registry data/bot-registry.json --registry-dirty .registry-dirty
+
+      - name: Save node state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .tg-offset
+            build
+          key: mesh-relay-node-${{ github.run_id }}
+
+      - name: Commit registry + bridge snapshot (only on change)
+        run: |
+          if [ -f .registry-dirty ]; then
+            mv .registry-dirty data/bot-registry.json
+            echo "registry changed this cycle"
+          fi
+          git config user.name "pesarail-mesh-relay"
+          git config user.email "relay@users.noreply.github.com"
+          git add data/bot-registry.json data/ton-bridge.json
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "relay node: registry/bridge snapshot $(date -u +%FT%TZ)"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"; sleep 10
+            done
+            exit 1
+          fi

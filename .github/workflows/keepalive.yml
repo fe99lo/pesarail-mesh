@@ -43,7 +43,7 @@ jobs:
           echo "render-leg=$RENDER_LEG" >> "$GITHUB_OUTPUT"
           echo "renderLeg=$RENDER_LEG"
 
-      - name: Probe mesh leg (always) + render leg (when active)
+      - name: Probe mesh leg (always) + custom domain + render leg (when active)
         id: probe
         run: |
           set -u
@@ -52,16 +52,19 @@ jobs:
           I=$(probe "$B/");              M=$(probe "$B/miniapp/")
           T=$(probe "$B/telegram-app/"); P=$(probe "$B/data/prices.json")
           A=$(probe "$B/data/activities.json"); X=$(probe "$B/data/attestation.json")
+          # custom domain: records 000 until the DNS records land, then 200 once
+          # rectangle.co.ke serves the same Pages build (no harm while pending)
+          D=$(probe "https://rectangle.co.ke/")
           RENDER="suspended"; RC=""
           if [ "${{ steps.ops.outputs.render-leg }}" = "active" ]; then
             RENDER="probed"; RC=$(probe "https://pesarail-web-n1rj.onrender.com/api/health") || RC="000"
           fi
           UP=$([ "$I" = "200" ] && [ "$M" = "200" ] && [ "$T" = "200" ] && [ "$P" = "200" ] && [ "$A" = "200" ] && [ "$X" = "200" ] && echo true || echo false)
-          echo "mesh-up=$UP index=$I miniapp=$M shim=$T prices=$P activities=$A attest=$X render=$RENDER renderCode=$RC"
+          echo "mesh-up=$UP index=$I miniapp=$M shim=$T prices=$P activities=$A attest=$X domain=$D render=$RENDER renderCode=$RC"
 
-          python3 - "$I" "$M" "$T" "$P" "$A" "$X" "$UP" "$RENDER" "$RC" <<'PYEOF'
+          python3 - "$I" "$M" "$T" "$P" "$A" "$X" "$D" "$UP" "$RENDER" "$RC" <<'PYEOF'
           import json, datetime, pathlib, sys
-          i, m, t, p, a, x, up, render, rc = sys.argv[1:10]
+          i, m, t, p, a, x, d, up, render, rc = sys.argv[1:11]
           snap = {
             "schema": "mesh.health/v1",
             "checkedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -69,6 +72,7 @@ jobs:
               "up": up == "true",
               "index": i, "miniapp": m, "telegramAppShim": t,
               "prices": p, "activities": a, "attestation": x,
+              "customDomain": d,
             },
             "render": {"leg": "active" if render == "probed" else "suspended", "httpCode": rc or None},
           }

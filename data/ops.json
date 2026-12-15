@@ -1,26 +1,37 @@
 {
   "schema": "mesh.ops/v1",
-  "updatedAt": "2026-12-15T11:30:00Z",
+  "updatedAt": "2026-12-15T14:00:00Z",
   "primaryLeg": "mesh-pages",
   "renderLeg": "suspended",
+  "customDomain": {
+    "domain": "rectangle.co.ke",
+    "status": "configured-on-pages, DNS-pending",
+    "cname": "CNAME file committed (apex rectangle.co.ke); Pages serves it as soon as the DNS records land",
+    "dns": "apex A -> 185.199.108.153 / 185.199.109.153 / 185.199.110.153 / 185.199.111.153 ; www CNAME -> fe99lo.github.io.",
+    "keepaliveProbe": "mesh.keepalive probes https://rectangle.co.ke/ every cycle and records the code in data/health.json (000 until DNS lands)"
+  },
   "render": {
     "service": "pesarail",
     "config": "render.yaml (private repo fe99lo/PesaRail) — UNTOUCHED: env vars, healthCheckPath /api/health, scale settings all preserved",
     "webappUrl": "https://pesarail-web-n1rj.onrender.com",
     "healthPath": "/api/health",
-    "legacyTomlHost": "pesarail-web-oelw.onrender.com (retired — issuer home_domain is being re-pointed to fe99lo.github.io)",
+    "legacyTomlHost": "pesarail-web-oelw.onrender.com (retired — issuer home_domain re-point to rectangle.co.ke via CEO desk signer or ops/cpp/stellar-set-domain)",
     "suspendedAt": "2026-12-15",
     "suspendedBy": "CEO decision — mesh advancement phase",
     "resume": "Unsuspend in the Render dashboard, then flip mesh.ops.renderLeg to \"active\" from the CEO desk (control console) or the CeoDesk CLI. The keepalive workflow resumes pinging /api/health automatically once the flag is active. Render free instance consumes ~720 of 750 free instance-hours if kept awake — keep only one service awake."
   },
   "bot": {
-    "telegram": "pesarail-bot (Rust, long-poll) — needs a host process; keepalive cannot wake it while unhosted. Bot commands and /app miniapp button re-activate when the host is set.",
+    "telegram": "mesh-relay (C++17, ops/cpp/mesh-relay.cpp) — the bot runs ON THE MESH now: GitHub Actions cron */5 runs one poll cycle per invocation, answers /start /app /prices /stats /attestation /link /balance /bridge from public snapshots + Horizon, no host process needed. Full Rust bot (pesarail-bot) remains the Render-leg engine.",
+    "wiring": "CEO desk -> Bot & channels: paste TG_BOT_TOKEN once -> panel re-points menu button + commands to the CURRENT site (kills the retired-Render URLs Telegram still stores), clears the old webhook, stores the token as a sealed-box repo secret (TG_BOT_TOKEN) and dispatches mesh-relay.yml.",
     "miniappUrl": "https://fe99lo.github.io/pesarail-mesh/miniapp/",
+    "miniappUrlCustomDomain": "https://rectangle.co.ke/miniapp/ (once DNS lands)",
     "shimUrl": "https://fe99lo.github.io/pesarail-mesh/telegram-app/",
-    "menuButton": "Run pesarail-bot/set-menu-button.mjs with TG_BOT_TOKEN + MESH_MINIAPP_URL in env once the bot host is live; the /app command already builds {PESARAIL_API_URL}/telegram-app."
+    "menuButton": "Managed by the CEO desk panel (setChatMenuButton -> current origin miniapp) and re-assertable any time from the desk.",
+    "relayWorkflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/mesh-relay.yml",
+    "registry": "data/bot-registry.json — chat->public-address links created by /link; committed only when changed (git as the distributed database)"
   },
   "keepalive": {
     "workflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/keepalive.yml",
-    "cadence": "*/30 on the public repo (free Actions minutes); probes Mesh leg always, Render leg only when renderLeg=active; commits data/health.json on change"
+    "cadence": "*/30 on the public repo (free Actions minutes); probes Mesh leg + rectangle.co.ke always, Render leg only when renderLeg=active; commits data/health.json on change"
   }
 }

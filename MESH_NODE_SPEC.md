@@ -134,11 +134,37 @@ channel never invents numbers.
   (the Render sunset proved the point — the site stayed up because it stopped
   depending on one).
 
-## 9. Implementations
+## 10. The Telegram relay node (live, 2026-12-15)
+
+Phase 1's first *contributing* node is not a browser — it is the Actions runner
+that executes `ops/cpp/mesh-relay.cpp` on a schedule (`mesh-relay.yml`). It
+demonstrates every node property of this spec:
+
+- **uniqueness** — each run is an ephemeral node with its own poll offset state
+  (Actions cache) and a git identity in the commit history;
+- **openness** — everything it reads is public (`data/*.json`, Horizon); its
+  only stateful write is `data/bot-registry.json`, committed publicly;
+- **user-resource program** — the *user resource* here is the free Actions
+  runner of a public repository; Phase 2 generalizes this to any contributor's
+  hardware running the same one-shot cycle locally (`--offset-file` state on
+  their own disk, same public data channel, same git commit interface);
+- **Stellar as the realtime database** — balances, supply, attestation cross-
+  checks all resolve against Horizon at answer time; the repo snapshots are
+  only a cache the node is honest about (failed fetch ⇒ "source failed", never
+  stale fiction).
+
+Command surface: `/start /app /prices /stats /attestation /link /balance /bridge`.
+The miniapp button on every reply binds the Telegram channel to the web channel —
+one identity, both front doors.
+
+## 11. Implementations
 
 | Component | Repo | License | Status |
 |---|---|---|---|
 | Public face + data channel + miniapp | `fe99lo/pesarail-mesh` (this repo) | public data channel | live |
+| Telegram relay node (C++17) | this repo `ops/cpp/mesh-relay.cpp` | public | live (wiring: CEO desk) |
+| TON observer node (C++17) | this repo `ops/cpp/ton-bridge-watch.cpp` (imported from engine `ops/cpp/`) | public | live |
+| Issuer domain signer (C++17) | this repo `ops/cpp/stellar-set-domain.cpp` (imported from engine `ops/cpp/`) | public | ready (CEO op) |
 | Reference node (indexer, claim relay) | `fe99lo/PesaRail → pesarail-node/` | MIT | live for PESA rails |
 | Engine (attestation, mint/burn, bank rails) | `fe99lo/PesaRail` (private) | proprietary — opening planned | live |
 | Miniapp | this repo `/miniapp/` | public page | live |
