@@ -1,0 +1,18 @@
+{
+  "schema": "mesh.attestation/v1",
+  "seq": 2,
+  "period": "2026-12",
+  "chainVerified": true,
+  "publishedAt": "2026-12-15",
+  "metrics": {
+    "fiatBackingUsd": 7865470.52,
+    "totalReservesUsd": 7892176.04,
+    "supplyLedger": 7892176.04,
+    "supplyChain": 7694549.77,
+    "coverageChainPct": 102.5,
+    "coverageAllSourcesPct": 99.66,
+    "gapUsd": 26705.52
+  },
+  "note": "Coverage figures are as published in the attestation snapshot. Coverage on the on-chain basis (102.5%) over-collateralises circulating pUSD; the 99.66% all-sources figure reflects the disclosed ~$26.7k reconciliation gap being worked through unlinked releases, orphan mints and ledger-mirror reviews. Live API: https://www.rectangle.co.ke/api/attestations (unavailable during hosting migration).",
+  "source": "Rectangle attestation snapshot, relayed via fe99lo/pesarail-mesh; pushed by the PesaRail engine on each new attestation."
+}
