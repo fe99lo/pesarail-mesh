@@ -1,15 +1,15 @@
 {
   "schema": "mesh.health/v1",
-  "checkedAt": "2026-12-15T13:40:17Z",
+  "checkedAt": "2026-12-15T19:54:44Z",
   "mesh": {
-    "up": false,
-    "index": "503",
-    "miniapp": "503",
-    "telegramAppShim": "503",
-    "prices": "503",
-    "activities": "503",
-    "attestation": "503",
-    "customDomain": "503"
+    "up": true,
+    "index": "200",
+    "miniapp": "200",
+    "telegramAppShim": "200",
+    "prices": "200",
+    "activities": "200",
+    "attestation": "200",
+    "customDomain": "200"
   },
   "render": {
     "leg": "suspended",
