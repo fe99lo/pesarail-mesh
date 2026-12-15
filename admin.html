@@ -209,6 +209,7 @@ function markFresh(id, ts){ const c=document.getElementById(id); if(!c||!ts) ret
     document.getElementById('pr-body').innerHTML = pr.prices.map(p =>
       `<tr><td class="v">${p.symbol}</td><td>${usd(p.usd)}</td><td>KES ${num(p.kes)}</td><td class="mono">${p.note||''}</td></tr>`).join('');
     document.getElementById('pr-meta').textContent = `USD/KES ${num(pr.kesPerUsd)} · sources: ${Object.values(pr.source||{}).join(', ')} · updated ${ago(pr.updatedAt)}`;
+    document.getElementById('relay-meta').textContent = 'Feeds fetch from public sources (CoinGecko / Binance / CoinCap, open.er-api.com, Stellar Horizon); the scheduled relay commits snapshots to this repo every 30 minutes.';
   } else { document.querySelector('#card-prices .v').textContent = 'unreachable'; }
 
   const act = await jget('data/activities.json');
