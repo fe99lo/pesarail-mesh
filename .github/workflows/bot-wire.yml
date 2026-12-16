@@ -32,7 +32,13 @@ jobs:
           echo "== setMyCommands =="
           curl -s -X POST "$API/setMyCommands" -H 'Content-Type: application/json' -d '{
             "commands": [
-              {"command":"start","description":"Welcome — what the mesh relay can do"},
+              {"command":"mywallet","description":"Your wallet — the original one, linked once"},
+              {"command":"buy","description":"Buy PESA — live wall + fill desk"},
+              {"command":"send","description":"The send lanes"},
+              {"command":"market","description":"Market — wall price + PUSD window"},
+              {"command":"howitworks","description":"How PesaRail works — 4 steps"},
+              {"command":"about","description":"PESA vs PUSD — know the difference"},
+{"command":"start","description":"Welcome — what the mesh relay can do"},
               {"command":"prices","description":"Live XLM/BTC/USDC/USDT/pUSD rates + KSh"},
               {"command":"stats","description":"Live pUSD supply, holders, reserve attestation"},
               {"command":"attestation","description":"Latest reserve attestation snapshot"},

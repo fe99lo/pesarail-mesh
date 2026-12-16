@@ -249,6 +249,140 @@ bool validStrkeyG(const std::string& s) {
     return crc == want;
 }
 
+
+// ---------- the PESA app surface (original bot menu, mesh leg) ----------
+// forward declarations - formatters and balanceText live below this block
+std::string fmt2(double v);
+std::string fmt4(double v);
+std::string balanceText(const std::string& addr);
+
+static const char* APP_MENU_JSON =
+    "[[{\"text\":\"\\xf0\\x9f\\x92\\xbc My Wallet\",\"callback_data\":\"app:wallet\"},"
+    "{\"text\":\"\\xf0\\x9f\\x92\\xb1 Buy PESA\",\"callback_data\":\"app:buy\"}],"
+    "[{\"text\":\"\\xf0\\x9f\\x93\\xa4 Send\",\"callback_data\":\"app:send\"},"
+    "{\"text\":\"\\xf0\\x9f\\x93\\x8a Market\",\"callback_data\":\"app:market\"}],"
+    "[{\"text\":\"\\xf0\\x9f\\x8e\\xaf How it works\",\"callback_data\":\"app:guide\"},"
+    "{\"text\":\"\\xe2\\x84\\xb9\\xef\\xb8\\x8f About\",\"callback_data\":\"app:about\"}]]";
+
+void sendAppKeyboard(const std::string& token, long chatId, const std::string& text,
+                     bool miniappButton, const std::string& miniappUrl) {
+    std::ostringstream body;
+    body << "{\"chat_id\":" << chatId << ",\"text\":\"" << jsonEscape(text) << "\"";
+    std::ostringstream kb;
+    kb << "\"reply_markup\":{\"inline_keyboard\":[";
+    if (miniappButton)
+        kb << "[{\"text\":\"\\xf0\\x9f\\x9a\\x80 Open PESA App\",\"web_app\":{\"url\":\""
+           << jsonEscape(miniappUrl) << "\"}}],";
+    kb << "{\"text\":\"\\xf0\\x9f\\x9a\\x87 rectangle.co.ke\",\"url\":\"https://rectangle.co.ke\"}]}";
+    body << "," << kb.str() << "}";
+    try { tgCall(token, "sendMessage", body.str()); }
+    catch (...) { std::this_thread::sleep_for(std::chrono::seconds(3)); try { tgCall(token, "sendMessage", body.str()); } catch (...) {} }
+}
+
+void sendRawKeyboard(const std::string& token, long chatId, const std::string& text) {
+    std::ostringstream body;
+    body << "{\"chat_id\":" << chatId << ",\"text\":\"" << jsonEscape(text)
+         << "\",\"reply_markup\":{\"inline_keyboard\":" << APP_MENU_JSON << "}}";
+    try { tgCall(token, "sendMessage", body.str()); }
+    catch (...) { std::this_thread::sleep_for(std::chrono::seconds(3)); try { tgCall(token, "sendMessage", body.str()); } catch (...) {} }
+}
+
+void answerCallback(const std::string& token, const std::string& cbId) {
+    if (cbId.empty()) return;
+    std::ostringstream body;
+    body << "{\"callback_query_id\":\"" << jsonEscape(cbId) << "\"}";
+    try { tgCall(token, "answerCallbackQuery", body.str()); } catch (...) {}
+}
+
+// live wall price: best ask on the PESA/XLM orderbook (the wall), Horizon
+std::string wallPriceText(const std::string& mesh) {
+    const std::string ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
+    std::string ob = httpGet("https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum12"
+                             "&selling_asset_code=PESA&selling_asset_issuer=" + ISSUER + "&buying_asset_type=native");
+    std::string asks = jsonStr(ob, "asks");
+    double wall = 0, wallAmt = 0;
+    if (!asks.empty()) {
+        size_t rp, rn;
+        if (findValue(asks, "price", rp, rn)) {
+            try { wall = std::stod(jsonTrim(asks.substr(rp, rn))); } catch (...) {}
+        }
+        if (findValue(asks, "amount", rp, rn)) {
+            try { wallAmt = std::stod(jsonTrim(asks.substr(rp, rn))); } catch (...) {}
+        }
+    }
+    double xlmUsd = 0;
+    std::string p = httpGet(mesh + "/data/prices.json");
+    size_t i = p.find("\"XLM\"");
+    if (i != std::string::npos) {
+        try { xlmUsd = std::stod(jsonTrim(jsonStr(p.substr(i, 200), "usd"))); } catch (...) {}
+    }
+    std::ostringstream o;
+    if (wall > 0) {
+        o << "The wall: " << fmt4(wall) << " XLM/PESA";
+        if (wallAmt > 0) o << " (" << fmt2(wallAmt) << " PESA deep at the ask)";
+        if (xlmUsd > 0) {
+            o << " - about $" << fmt2(wall * xlmUsd) << " per PESA";
+            o << "\nFDV: $" << fmt2(wall * xlmUsd * 100000000.0) << " on the fixed 100,000,000 supply";
+        }
+    } else {
+        o << "The wall orderbook is empty right now - the fill desk window (100-10,000 PESA per fill) is the OTC door.";
+    }
+    return o.str();
+}
+
+std::string appScreen(const std::string& route, const std::string& mesh,
+                      const std::map<std::string, std::string>& registry, long chatId) {
+    if (route == "wallet") {
+        auto it = registry.find(std::to_string(chatId));
+        std::ostringstream o;
+        o << "\\xf0\\x9f\\x92\\xbc My Wallet (the original custodial wallet, not a new one)\n\n";
+        if (it != registry.end()) {
+            o << "Linked address:\n" << it->second << "\n\n" << balanceText(it->second) << "\n";
+        } else {
+            o << "Not linked yet. Every wallet ever created - via this bot or the web sign-in - still exists: link it once with /link G... and this chat reads it live. No new wallet needed.\n";
+        }
+        o << "\\xe2\\x9a\\xa0\\xef\\xb8\\x8f Only send assets PesaRail supports: PESA, PUSD, XLM, USDC, USDT0.";
+        return o.str();
+    }
+    if (route == "buy") {
+        std::ostringstream o;
+        o << "\\xf0\\x9f\\x92\\xb1 Buy PESA\n\n" << wallPriceText(mesh)
+          << "\n\nFill-desk window: 100-10,000 PESA per fill, settled on mainnet."
+          << "\nTap Open PESA App below to buy with PUSD, USDC, USDT0 or XLM in one tap.";
+        return o.str();
+    }
+    if (route == "send") {
+        return "\\xf0\\x9f\\x93\\xa4 Send\n\nTwo lanes, both yours:\n\n"
+               "1 \\xe2\\x80\\xa2 Linked address lane: /history and /balance already read your wallet live. On-chain sends from your own keys work from any Stellar wallet app.\n\n"
+               "2 \\xe2\\x80\\xa2 Custodial lane (platform books): the desk executes it - state the amount and destination here; the CEO desk releases it via the same audit-chained rails the dashboard uses.\n\n"
+               "Money moves like a message.";
+    }
+    if (route == "market") {
+        std::ostringstream o;
+        o << "\\xf0\\x9f\\x93\\x8a Market\n\n" << wallPriceText(mesh)
+          << "\n\nPUSD - Rectangle's digital dollar: 1 PUSD targets $1.00, backed 1:1 by KES held in a licensed bank (settled first, minted second). Always worth $1.00.\n\n"
+          << "The wall is the always-open public door; the fill desk is the OTC door (100-10,000 PESA per fill).";
+        return o.str();
+    }
+    if (route == "guide") {
+        return "\\xf0\\x9f\\x8e\\xaf How PesaRail works - 4 steps\n\n"
+               "1 \\xe2\\x80\\xa2 Wallet - your wallet already exists if you joined via Telegram or the web. /link G... connects it here.\n"
+               "2 \\xe2\\x80\\xa2 Fund - receive PESA, PUSD, XLM, USDC, USDT0. Reserves are yours, refundable.\n"
+               "3 \\xe2\\x80\\xa2 Trade - the wall (public, any size the depth allows) + the fill desk (100-10,000 PESA per fill).\n"
+               "4 \\xe2\\x80\\xa2 Use - PUSD is the money you spend; PESA is the stake you hold.\n\n"
+               "Need help? Just type your question here - the CEO desk reads this bot.";
+    }
+    if (route == "about") {
+        return "\\xe2\\x84\\xb9\\xef\\xb8\\x8f About Rectangle / PesaRail\n\n"
+               "\\xe2\\x80\\xa2 PESA - Rectangle's growth asset: fixed supply of 100,000,000, minted once at genesis, issuer locked. The price is discovered by the open market - it moves up AND down.\n"
+               "\\xe2\\x80\\xa2 PUSD - Rectangle's digital dollar: 1 PUSD targets $1.00 and is backed 1:1 by KES held in a licensed bank. Settled first, minted second. Pegged - always worth $1.00.\n"
+               "\\xe2\\x80\\xa2 Rule of thumb - PUSD is the money you spend (always $1). PESA is the stake you hold (price moves). They are different assets and never interchangeable.\n"
+               "\\xe2\\x80\\xa2 The wall - an always-open public ask on the Stellar orderbook. Anyone in the world can cross it - no account, no permission.\n\n"
+               "This relay is the app on the open mesh: wallet, market, trades - every answer reads public ledgers.";
+    }
+    return "";
+}
+
 // ---------- formatters (live data only, no fallbacks) ----------
 
 std::string fmt2(double v) { char b[64]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
@@ -455,7 +589,7 @@ int main(int argc, char** argv) {
     bool registryChanged = false;
 
     std::ostringstream body;
-    body << "{\"offset\":" << (offset + 1) << ",\"timeout\":20,\"allowed_updates\":[\"message\"]}";
+    body << "{\"offset\":" << (offset + 1) << ",\"timeout\":20,\"allowed_updates\":[\"message\",\"callback_query\"]}";
     std::string updates;
     try { updates = tgCall(token, "getUpdates", body.str()); }
     catch (const std::exception& e) { std::printf("getUpdates failed: %s\n", e.what()); return 0; }
@@ -478,8 +612,26 @@ int main(int argc, char** argv) {
         // chat id: parse inside the "chat" object, never from.id
         std::string chatObj = jsonStr(chunk, "chat");
         long chatId = (chatObj.size() > 2) ? (long)jsonNum(chatObj, "id", 0) : 0;
+        if (chatId == 0) continue;
+
+        // app:* inline-keyboard callbacks (the original bot menu)
+        if (chunk.find("\"callback_query\"") != std::string::npos) {
+            std::string cbId = jsonStr(chunk, "callback_query_id");
+            size_t dp, dn;
+            std::string data;
+            if (findValue(chunk, "data", dp, dn)) data = jsonTrim(chunk.substr(dp, dn));
+            if (data.rfind("app:", 0) == 0) {
+                answerCallback(token, cbId);
+                try {
+                    std::string screen = appScreen(data.substr(4), mesh, registry, chatId);
+                    if (!screen.empty()) sendRawKeyboard(token, chatId, screen);
+                } catch (...) { sendRawKeyboard(token, chatId, "Upstream source failed - try again shortly. The relay never substitutes stale data."); }
+                processed++;
+            }
+            continue;
+        }
         std::string text = jsonStr(chunk, "text");
-        if (chatId == 0 || text.empty()) continue;
+        if (text.empty()) continue;
         if (text[0] != '/') continue;
         std::string cmd = text.substr(1);
         size_t sp = cmd.find_first_of(" @");
@@ -490,18 +642,18 @@ int main(int argc, char** argv) {
         std::string reply;
         bool showMiniapp = false;
         try {
-            if (cmd == "start" || cmd == "help") {
-                reply = "PesaRail relay node (mesh leg) - Rectangle pUSD\n\n"
-                        "/app - open the pUSD Wallet mini app\n"
-                        "/prices - live XLM/BTC/USDC/USDT/pUSD rates\n"
-                        "/stats - pUSD supply + reserve attestation\n"
-                        "/link G... - link your Stellar address (one time)\n"
-                        "/whoami - the address linked to this chat\n"
-                        "/balance - your linked balances (Horizon, live)\n"
-                        "/history - your latest on-chain activity\n"
-                        "/bridge - TON bridge status\n\n"
-                        "One identity everywhere: link your address here once and the same wallet works in the web app and the mini app."
-                        " This node runs on the open mesh - every answer reads public ledgers and public snapshots, no company server involved.";
+            if (cmd == "start" || cmd == "help" || cmd == "menu") {
+                reply = "\xf0\x9f\x91\x8b Welcome to the PESA app. This bot is the whole app - wallet, market, trades and support in one place.\n\n"
+                        "Supply: 100,000,000 PESA, provably fixed (issuer locked).\n\n"
+                        "/mywallet - your wallet (the original one - never a new address)\n"
+                        "/buy - Buy PESA (wall + fill desk, live)\n"
+                        "/send - the send lanes\n"
+                        "/market - Market (wall price, PUSD window)\n"
+                        "/howitworks - the 4 steps\n"
+                        "/about - PESA vs PUSD - know the difference\n"
+                        "/app - open the PESA App (full UI)\n"
+                        "/link G... /whoami /balance /history /prices /stats /bridge\n\n"
+                        "One identity everywhere: link your address once and the same wallet works on rectangle.co.ke and here.";
                 showMiniapp = true;
             } else if (cmd == "app" || cmd == "miniapp") {
                 reply = "pUSD Wallet mini app:\n" + miniapp + "\n\nAlso on the menu button below.";
@@ -549,6 +701,9 @@ int main(int argc, char** argv) {
                 else reply = balanceText(addr);
             } else if (cmd == "bridge") {
                 reply = bridgeText(mesh);
+            } else if (cmd == "mywallet" || cmd == "buy" || cmd == "send" || cmd == "market" || cmd == "howitworks" || cmd == "about") {
+                reply = appScreen(cmd == "mywallet" ? "wallet" : cmd, mesh, registry, chatId);
+                try { sendRawKeyboard(token, chatId, reply); processed++; continue; } catch (...) {}
             } else {
                 continue; // unknown command: stay silent, no spam
             }

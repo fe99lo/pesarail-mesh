@@ -1,0 +1,58 @@
+name: marketing-loop
+# The original 6h marketing sweep (app.ts runMarketingIfDue), mesh leg: one
+# rotating message every 6 hours to every ACTIVE member, with the live wall
+# price from the Horizon orderbook. Sequencing + logs are git files.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "3 */6 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: marketing-loop
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the rotating update to ACTIVE members
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TG_BOT_TOKEN:-}" ]; then echo "TG_BOT_TOKEN not sealed yet"; exit 1; fi
+          API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
+          # live wall price (Horizon orderbook PESA/XLM best ask)
+          WALL=$(curl -s "https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M&buying_asset_type=native" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);a=d.get('asks') or [];print(a[0]['price'] if a else '')")
+          XLMUSD=$(curl -s "https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd" | python3 -c "import json,sys;print(json.load(sys.stdin).get('stellar',{}).get('usd',''))")
+          if [ -n "$WALL" ] && [ -n "$XLMUSD" ]; then
+            PRICE_LINE="📈 PESA trades at \$$(awk -v w="$WALL" -v u="$XLMUSD" 'BEGIN{printf "%.4f", w*u}') — **the wall stands at $WALL XLM/PESA, deep at the ask.**"
+          else
+            PRICE_LINE="📈 The wall orderbook is quiet right now — the fill desk window (100-10,000 PESA per fill) is the OTC door."
+          fi
+          MEMBERS=$(jq -r '.count // 0' data/member-wallets.json 2>/dev/null || echo 0)
+          SEQ_FILE=data/marketing-seq.json
+          SEQ=$(jq -r '.seq // 0' "$SEQ_FILE" 2>/dev/null || echo 0)
+          VARIANT=$(( SEQ % 4 ))
+          case $VARIANT in
+            0) MSG="🚄 **PesaRail community update** — $PRICE_LINE / 🏛 Fill desk: 15,000,000 PESA of the treasury tranche available, 100-10,000 PESA per fill. / 👥 $MEMBERS members strong — early is an advantage. / Open the app below — wallet, market and trades in one place." ;;
+            1) MSG="💡 **Did you know?** — PESA's supply is provably fixed at 100,000,000 — the issuer key was destroyed at genesis. No one can ever mint more. Not even us. / $PRICE_LINE / Your wallet, the market and one-tap buys all live in this bot. Tap below." ;;
+            2) MSG="🛡 **Self-custody discipline, custodial convenience** — Your PesaRail wallet is protected with layered key custody (4 layers, 2 shards) and every payout is audit-chained on Stellar mainnet. / $PRICE_LINE / Check your balance below — takes two taps." ;;
+            3) MSG="🌍 **Why PesaRail** — Moving value across Africa should take seconds, not days — at API speed, with fees you can count on one hand. / $PRICE_LINE / Trade in one tap from the menu below." ;;
+          esac
+          SENT=0; FAILED=0
+          CHATS=$(jq -r '.members[]? | select((.status // "ACTIVE") == "ACTIVE") | .tgId' data/member-wallets.json 2>/dev/null | sort -u)
+          for chat in $CHATS; do
+            curl -s -X POST "$API/sendMessage" -H 'Content-Type: application/json' \
+              -d "$(jq -n --arg c "$chat" --arg m "$MSG" '{chat_id:$c, text:$m, parse_mode:"Markdown", reply_markup:{inline_keyboard:[[{text:"🚀 Open PESA App", url:"https://rectangle.co.ke/telegram-app/"}]]}}')" | grep -q '"ok":true' && SENT=$((SENT+1)) || FAILED=$((FAILED+1))
+            sleep 0.35
+          done
+          echo "variant=$VARIANT sent=$SENT failed=$FAILED wall=$WALL"
+          jq -n --argjson s $((SEQ+1)) '{seq:$s, at:(now|todate)}' > "$SEQ_FILE"
+          printf '{"at":"%s","variant":%d,"sent":%d,"failed":%d}\n' "$(date -u +%FT%TZ)" "$VARIANT" "$SENT" "$FAILED" >> data/marketing-log.jsonl
+          git config user.name "pesarail-ops"
+          git config user.email "ops@users.noreply.github.com"
+          git add data/marketing-seq.json data/marketing-log.jsonl
+          git commit -m "marketing-loop: variant $VARIANT, sent=$SENT failed=$FAILED" || echo "nothing to commit"
+          git push || echo "push deferred to next relay tick"
