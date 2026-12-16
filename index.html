@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PesaRail — the rails behind pUSD · by Rectangle</title>
-<meta name="description" content="PesaRail is the multi-bank deposit rail and reserve-attested stablecoin engine built by Rectangle (rectangle.co.ke) — connecting Kenya's banks, M-Pesa and Stellar into one system for pUSD. Live prices and network activity are relayed to this page without any dedicated server.">
+<meta name="description" content="PesaRail is the multi-bank deposit rail and reserve-attested stablecoin engine built by Rectangle — connecting bank accounts, mobile money and Stellar into one borderless system for pUSD. Live prices and network activity are relayed to this page without any dedicated server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -152,12 +152,13 @@
       PesaRail&nbsp;<small>by Rectangle</small>
     </div>
     <nav class="links">
+      <a href="games/">Games</a>
+      <a href="wallet/">Wallet</a>
       <a href="#rails">Rails</a>
       <a href="#reserves">Reserves</a>
       <a href="#activity">Activity</a>
       <a href="#developers">Developers</a>
       <a href="miniapp/">Miniapp</a>
-      <a href="https://www.rectangle.co.ke">rectangle.co.ke</a>
     </nav>
   </div>
 </header>
@@ -165,11 +166,12 @@
 <div class="hero">
   <div class="wrap">
     <span class="badge" id="att-badge"><span class="dot"></span> Reserve-attested · loading attestation feed…</span>
-    <h1>The deposit rails behind <span class="gr">pUSD</span>, built for Kenya.</h1>
-    <p class="sub">PesaRail is the multi-bank deposit rail and stablecoin engine developed by Rectangle — connecting Kenyan banks, M&#8209;Pesa and the Stellar network into one system that mints, moves and proves pUSD.</p>
+    <h1>The deposit rails behind <span class="gr">pUSD</span>, open to the world.</h1>
+    <p class="sub">PesaRail is the multi-bank deposit rail and stablecoin engine developed by Rectangle — connecting bank accounts, mobile money and the Stellar network into one borderless system that mints, moves and proves pUSD.</p>
     <div class="cta">
-      <a class="btn primary" href="#reserves">Verify the reserves</a>
-      <a class="btn ghost" href="https://www.rectangle.co.ke">rectangle.co.ke</a>
+      <a class="btn primary" href="wallet/">Create a free wallet</a>
+      <a class="btn ghost" href="games/">Play · power the mesh</a>
+      <a class="btn ghost" href="#reserves">Verify the reserves</a>
     </div>
 
     <div class="strip" id="live-strip">
@@ -190,11 +192,11 @@
   <div class="wrap">
     <div class="eyebrow">What PesaRail is</div>
     <h2>A banking-grade rail, not a wrapper.</h2>
-    <p class="lead">PesaRail is a production-grade banking integration platform that moves money into Kenyan bank accounts through real bank APIs, and runs the Stellar-based rail that issues and redeems pUSD. Every deposit lane, wallet and ledger row is designed to be independently verifiable.</p>
+    <p class="lead">PesaRail is a production-grade banking integration platform that moves money into bank accounts through real bank APIs, and runs the Stellar-based rail that issues and redeems pUSD. Every deposit lane, wallet and ledger row is designed to be independently verifiable — anywhere in the world, from any jurisdiction that publishes an open banking API.</p>
     <div class="grid">
       <div class="card">
         <h3>Multi-bank deposit rail</h3>
-        <p>Integrations with <b>8 Kenyan banks</b> plus <b>Safaricom M-Pesa Daraja</b> — real OAuth2, JWS and mTLS signing per each institution's published API specification, with per-bank field validation (M-Pesa MSISDN format, KCB account digits, ISO 20022 pain.001 for Standard Chartered).</p>
+        <p>Integrations with <b>8 partner banks</b> plus <b>mobile-money rails (M-Pesa Daraja)</b> in the launch corridor — real OAuth2, JWS and mTLS signing per each institution's published API specification, with per-rail field validation (MSISDN format, account digits, ISO 20022 pain.001). The connector architecture is jurisdiction-neutral: every new market is a config, not a rewrite.</p>
         <span class="tag">Equity Jenga · KCB Buni · Co-op · StanChart · Absa · NCBA · DTB · I&amp;M</span>
       </div>
       <div class="card">
@@ -306,11 +308,11 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
   <div class="wrap">
     <div class="eyebrow">Roadmap</div>
     <h2>Running with no servers of our own.</h2>
-    <p class="lead">PesaRail is migrating off rented infrastructure. The target architecture — PesaRail Mesh — is a peer-to-peer layer where the platform borrows a slice of each participant browser's compute and storage while they interact, every activity is attributable to a specific node (in the spirit of Bitcoin), and the Stellar network acts as the shared realtime database — consensus without mining, without the energy bill. This GitHub Pages site is both the public face and the entry point.</p>
+    <p class="lead">PesaRail is migrating off rented infrastructure. The target architecture — PesaRail Mesh — is a peer-to-peer layer where the platform borrows a slice of each participant browser's compute and storage while they interact, every activity is attributable to a specific node (in the spirit of Bitcoin), and the Stellar network acts as the shared realtime database — consensus without mining, without the energy bill. This site is fully static and globally cached: both the public face and the entry point, with no dedicated server behind it.</p>
     <div class="grid">
       <div class="card">
         <h3>Phase 1 — This page (live)</h3>
-        <p>The public face of Rectangle, served from the <a href="https://github.com/fe99lo/pesarail-mesh">pesarail-mesh</a> public repository via GitHub Pages — static, globally cached, independent of any hosting provider. The serverless relay keeps prices and network activity flowing to it, and the engine pushes attestations straight into the data channel.</p>
+        <p>The public face of Rectangle — fully static, globally cached, independent of any hosting provider. The serverless relay keeps prices and network activity flowing to it, the engine pushes attestations straight into the data channel, and visitors can open a wallet or run the arcade from the same open surface.</p>
       </div>
       <div class="card">
         <h3>Phase 2 — Mesh nodes</h3>
@@ -331,13 +333,13 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
         <svg width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
         PesaRail&nbsp;<small>by Rectangle</small>
       </div>
-      <p>The deposit rails behind pUSD.<br>Nairobi-born technology for Kenya's digital dollar.</p>
+      <p>The deposit rails behind pUSD.<br>Borderless digital-dollar infrastructure, proven in the open.</p>
     </div>
     <div>
       <p><b>Links</b></p>
-      <p><a href="https://www.rectangle.co.ke">rectangle.co.ke</a></p>
-      <p><a href="https://www.rectangle.co.ke/api/attestations">Reserve attestations API</a></p>
-      <p><a href="https://github.com/fe99lo/pesarail-mesh">GitHub — PesaRail Mesh (this site)</a></p>
+      <p><a href="games/">PesaRail Arcade — power the mesh while you play</a></p>
+      <p><a href="wallet/">Create a pUSD wallet — self-custody, in your browser</a></p>
+      <p><a href="https://github.com/fe99lo/pesarail-mesh">Open source — PesaRail Mesh (source &amp; data channel)</a></p>
       <p><a href="miniapp/">pUSD Miniapp (Telegram-ready)</a></p>
     </div>
   </div>
