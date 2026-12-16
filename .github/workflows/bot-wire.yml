@@ -53,3 +53,14 @@ jobs:
           echo "== setChatMenuButton (web app -> rectangle.co.ke) =="
           curl -s -X POST "$API/setChatMenuButton" -H 'Content-Type: application/json' -d '{"menu_button":{"type":"web_app","text":"PesaRail","web_app":{"url":"https://rectangle.co.ke/miniapp/"}}}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if d.get('ok') else d)"
           echo "== done — menu button now opens https://rectangle.co.ke/miniapp/ =="
+
+      - name: Auto-discover the bot username (getMe → data/bot.json)
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          UN=$(curl -s "https://api.telegram.org/bot${TG_BOT_TOKEN}/getMe" | jq -r '.result.username // ""')
+          if [ -n "$UN" ]; then
+            printf '{"botUsername":"%s","updatedAt":"%s"}\n' "$UN" "$(date -u +%FT%TZ)" > data/bot.json
+            git add data/bot.json && git commit -m "bot: username discovered (@$UN)" || true
+          fi
