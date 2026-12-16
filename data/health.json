@@ -1,11 +1,13 @@
 {
   "schema": "mesh.health/v1",
-  "checkedAt": "2026-12-15T19:54:44Z",
+  "checkedAt": "2026-12-16T06:01:58Z",
   "mesh": {
     "up": true,
     "index": "200",
     "miniapp": "200",
     "telegramAppShim": "200",
+    "games": "200",
+    "wallet": "200",
     "prices": "200",
     "activities": "200",
     "attestation": "200",
