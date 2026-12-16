@@ -356,8 +356,8 @@ async function boot() {
   autofit();
   try { botUser = ((await (await fetch("/data/bot.json")).json()).botUsername || "").replace(/^@/, ""); } catch {}
   try { const p = await (await fetch("/data/prices.json")).json();
-    const f = (p.prices || []).find(x => x.id === "tether"); usdtKes = f?.kes || 0;
-    xlmUsd = (p.prices || []).find(x => x.id === "stellar")?.usd || xlmUsd; } catch {}
+    usdtKes = p.kesPerUsd || (p.prices || []).find(x => x.symbol === "USDT")?.kes || 0;
+    xlmUsd = (p.prices || []).find(x => x.symbol === "XLM")?.usd || xlmUsd; } catch {}
   try { const sides = await wallSides(); wallAsk = sides.ask; wallBid = sides.bid; } catch {}
   paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory();
   setInterval(async () => { try { const s = await wallSides(); wallAsk = s.ask; wallBid = s.bid; } catch {} paintMarket(); refreshBalances(); }, 15000);
