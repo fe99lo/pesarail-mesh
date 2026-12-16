@@ -237,7 +237,17 @@ button:disabled{opacity:.45}
       <div id="stake-msg" class="msg"></div>
     </div>
     <div class="card">
-      <p class="small mut">Yield share begins when protocol fees flow to stakers — until then nothing is promised. Staking moves PESA to the escrow custody with a <span class="mono">STK-</span> memo; positions are read from the ledger. Custodial stakes are executed by the desk (state your intent in chat) — self-custodial staking arrives with the staking contract.</p>
+      <h2>↩️ Unstake / Withdraw</h2>
+      <div class="kv"><span class="k">cooldown</span><span class="v">7 days from your stake date</span></div>
+      <p class="small mut">When your 7-day cooldown has passed, request the withdrawal here — the desk validates the lock-up period from your recorded stake and releases the PESA (plus any accrued yield) back to your wallet.</p>
+      <label for="unstake-amt">Amount to withdraw (PESA)</label>
+      <input id="unstake-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
+      <div class="plan" id="unstake-plan" style="display:none"></div>
+      <div class="btnrow"><button onclick="unstakePlan()">Build withdraw request</button><button class="ghost" onclick="unstakeBot()">Withdraw via the bot</button></div>
+      <div id="unstake-msg" class="msg"></div>
+    </div>
+    <div class="card">
+      <p class="small mut">Yield share begins when protocol fees flow to stakers — until then nothing is promised. Staking moves PESA to the escrow custody with a <span class="mono">STK-</span> memo; unstaking uses an <span class="mono">UNSTK-</span> memo. Positions are read from the ledger. Custodial stakes are executed by the desk (state your intent in chat) — self-custodial staking arrives with the staking contract.</p>
     </div>
   </div>
 
@@ -329,7 +339,14 @@ function linkAddr() {
 }
 
 /* market state */
-let wallAsk = 0, wallBid = 0, xlmUsd = 0, usdtKes = 0;
+let wallAsk = 0, wallBid = 0, wallAskLive = 0, wallBidLive = 0, xlmUsd = 0, usdtKes = 0;
+function applySides(s) {
+  wallAskLive = s.ask; wallBidLive = s.bid;
+  if (s.ask > 0) { wallAsk = s.ask; localStorage.setItem("pesa-wallAsk", String(s.ask)); }
+  else { const c = Number(localStorage.getItem("pesa-wallAsk") || 0); if (c > 0) wallAsk = c; }
+  if (s.bid > 0) { wallBid = s.bid; localStorage.setItem("pesa-wallBid", String(s.bid)); }
+  else { const c = Number(localStorage.getItem("pesa-wallBid") || 0); if (c > 0) wallBid = c; }
+}
 const usdOf = (code, amt) => {
   const a = Number(amt) || 0;
   if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
@@ -358,9 +375,11 @@ async function boot() {
   try { const p = await (await fetch("/data/prices.json")).json();
     usdtKes = p.kesPerUsd || (p.prices || []).find(x => x.symbol === "USDT")?.kes || 0;
     xlmUsd = (p.prices || []).find(x => x.symbol === "XLM")?.usd || xlmUsd; } catch {}
-  try { const sides = await wallSides(); wallAsk = sides.ask; wallBid = sides.bid; } catch {}
+  if (xlmUsd > 0) localStorage.setItem("pesa-xlmUsd", String(xlmUsd));
+  else { const c = Number(localStorage.getItem("pesa-xlmUsd") || 0); if (c > 0) xlmUsd = c; }
+  try { const sides = await wallSides(); applySides(sides); } catch {}
   paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory();
-  setInterval(async () => { try { const s = await wallSides(); wallAsk = s.ask; wallBid = s.bid; } catch {} paintMarket(); refreshBalances(); }, 15000);
+  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} paintMarket(); refreshBalances(); }, 15000);
 }
 
 async function bootIdentity() {
@@ -379,7 +398,7 @@ async function bootIdentity() {
 }
 
 function paintMarket() {
-  const wp = wallAsk ? fmt(wallAsk, 6) + " XLM" : "quiet";
+  const wp = wallAsk ? fmt(wallAsk, 6) + " XLM" + (wallAskLive === 0 ? " (last)" : "") : "quiet";
   $("mk-wall").textContent = wp;
   $("mk-usd").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd, 4) : "—";
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
@@ -587,9 +606,37 @@ function copyAddr() { const a = addr || ""; if (!a) return; navigator.clipboard?
 function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactOccurred?.("light"); }
 window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
+
+function unstakePlan() {
+  const a = Number($("unstake-amt").value);
+  if (!(a > 0)) { $("unstake-msg").textContent = "Enter the amount you want to withdraw."; $("unstake-msg").className = "msg bad"; return; }
+  $("unstake-msg").textContent = ""; $("unstake-plan").style.display = "block";
+  const memo = "UNSTK-" + (addr ? addr.slice(4, 12) : "SET-ADDR");
+  const u = usdOf("PESA", a);
+  $("unstake-plan").innerHTML = `<p class="small"><b>Withdraw request — ${fmt(a)} PESA ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
+    <div class="kv"><span class="k">memo (yours)</span><span class="v mono">${esc(memo)}</span></div>
+    <div class="kv"><span class="k">released to</span><span class="v mono">${addr ? esc(addr.slice(0,12)) + "…" + esc(addr.slice(-6)) : "link your wallet first"}</span></div>
+    <p class="hint">The desk checks your 7-day cooldown from the recorded stake date, then releases PESA to your wallet. Submit only after the cooldown — early requests are rejected.</p>
+    <div class="btnrow"><button class="ghost" onclick="cpy('withdraw ${fmt(a)} PESA · memo ${memo} · to ${addr || "SET-ADDR"}')">Copy request</button></div>`;
+}
+function unstakeBot() {
+  const a = Number($("unstake-amt").value) || 0;
+  if (a > 0) { $("unstake-msg").textContent = "In the bot send: /unstake " + a + (addr ? " · " + addr : ""); $("unstake-msg").className = "msg ok"; }
+  else { $("unstake-msg").textContent = "Enter the amount first."; $("unstake-msg").className = "msg bad"; }
+}
+
 window.stakePlan = stakePlan; window.stakeBot = stakeBot; window.linkAddr = linkAddr;
+window.unstakePlan = unstakePlan; window.unstakeBot = unstakeBot;
 window.copyAddr = copyAddr; window.cpy = cpy; window.go = go;
-function go(v) { document.querySelector(`.tabs div[data-v="${v}"]`)?.click(); }
+function go(v) {
+  document.querySelectorAll(".tabs div").forEach(x => x.classList.remove("on"));
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("on"));
+  const tab = document.querySelector(`.tabs div[data-v="${v}"]`);
+  if (tab) tab.classList.add("on");
+  const view = $("v-" + v); if (view) view.classList.add("on");
+  scrollTo({ top: 0, behavior: "smooth" });
+  tg?.HapticFeedback?.impactOccurred?.("light");
+}
 document.querySelectorAll(".tabs div").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tabs div").forEach(x => x.classList.remove("on"));
   document.querySelectorAll(".view").forEach(x => x.classList.remove("on"));
