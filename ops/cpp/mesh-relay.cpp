@@ -505,6 +505,9 @@ std::string historyText(const std::string& addr) {
                 if (!to.empty() && to == addr) o << "  <- in";
                 else if (!src.empty() && src == addr) o << "  -> out";
                 o << "\n";
+                std::string txh = jsonStr(entry, "transaction_hash");
+                if (txh.size() > 10)
+                    o << "    https://stellar.expert/explorer/public/tx/" << txh << "\n";
             }
             p = e;
         }
@@ -642,7 +645,7 @@ int main(int argc, char** argv) {
         std::string reply;
         bool showMiniapp = false;
         try {
-            if (cmd == "start" || cmd == "help" || cmd == "menu") {
+            if (cmd == "start" || cmd == "star" || cmd == "help" || cmd == "menu") { // "star" catches the common typo
                 reply = "\xf0\x9f\x91\x8b Welcome to the PESA app. This bot is the whole app - wallet, market, trades and support in one place.\n\n"
                         "Supply: 100,000,000 PESA, provably fixed (issuer locked).\n\n"
                         "/mywallet - your wallet (the original one - never a new address)\n"
@@ -705,7 +708,10 @@ int main(int argc, char** argv) {
                 reply = appScreen(cmd == "mywallet" ? "wallet" : cmd, mesh, registry, chatId);
                 try { sendRawKeyboard(token, chatId, reply); processed++; continue; } catch (...) {}
             } else {
-                continue; // unknown command: stay silent, no spam
+                // unknown command: one gentle hint, then silence for non-commands
+                reply = "That command is not one of mine yet - /menu lists everything I answer (it includes /mywallet, /buy, /send, /market, /history, /link, /bridge).";
+                sendMessage(token, chatId, reply, false, miniapp);
+                continue;
             }
         } catch (const std::exception& e) {
             reply = "Upstream source failed (" + std::string(e.what()) + "). The relay never substitutes stale or fabricated data - try again shortly.";
