@@ -16,6 +16,7 @@ h1{font-size:clamp(1.6rem,5vw,2.4rem);margin:26px 0 6px}h2{font-size:1.05rem;mar
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
 .banner{border-color:rgba(251,191,36,.4)}
 .banner h2{color:var(--amber)}
+.expl{font-size:11px;color:#7dd3fc;text-decoration:none}
 .assets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:640px){.assets{grid-template-columns:1fr}}
 .asset{border:1px solid var(--line);border-radius:12px;padding:14px;background:#0a111c}
@@ -135,14 +136,15 @@ async function wallPrice() {
   const asks = ob.asks || [];
   return asks.length ? { price: Number(asks[0].price), amount: Number(asks[0].amount) } : null;
 }
-let xlmUsd = 0;
+let xlmUsd = 0, wall = null;
 async function pollMarket() {
   try {
-    const [wall, cg] = await Promise.all([
+    const [wallNow, cg] = await Promise.all([
       wallPrice().catch(() => null),
       fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd").then(r => r.json()).catch(() => null),
     ]);
     xlmUsd = cg?.stellar?.usd || 0;
+    wall = wallNow;
     let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b></span>`;
     if (wall && xlmUsd) {
       html += `<span>≈ <b>$${fmt(wall.price * xlmUsd)}</b> / PESA</span><span>FDV <b>$${fmt(wall.price * xlmUsd * 1e8, 0)}</b></span>`;
@@ -164,20 +166,31 @@ async function openDashboard() {
     const acc = await (await fetch(`${HZ}/accounts/${addr}`)).json();
     if (!acc.balances) throw new Error("account not found");
     $("dash-addr").textContent = addr;
-    let rows = "";
+    const usdOf = (code, amt) => {
+      const a = Number(amt) || 0;
+      if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
+      if (code === "PESA") return a * (wall?.price || 0) * (xlmUsd || 0);
+      if (code === "XLM") return a * (xlmUsd || 0);
+      return 0;
+    };
+    const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
+    let rows = "", total = 0;
     for (const b of acc.balances || []) {
       const code = b.asset_type === "native" ? "XLM" : (b.asset_code || "?");
-      rows += `<div class="kv"><span class="k">${esc(code)}${b.asset_code ? "" : " · native"}</span><span class="v">${fmt(b.balance)}</span></div>`;
+      const u = usdOf(code, b.balance); total += u;
+      rows += `<div class="kv"><span class="k">${esc(code)}${b.asset_code ? "" : " · native"}</span><span class="v">${fmt(b.balance)}<br><span class="expl">${usdTxt(u)}</span></span></div>`;
     }
-    if (!acc.balances?.length) rows = `<p class="small mut">account not yet funded — fund it to activate</p>`;
+    if (acc.balances?.length) rows = `<div class="kv" style="border-top:none"><span class="k"><b>portfolio value</b></span><span class="v"><b>${usdTxt(total)}</b></span></div>` + rows;
+    else rows = `<p class="small mut">account not yet funded — fund it to activate</p>`;
     $("dash-bal").innerHTML = rows;
     const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=8&order=desc`)).json();
     const recs = pays._embedded?.records || [];
-    let h = '<table><tr><th>when (UTC)</th><th>type</th><th>amount</th><th>direction</th></tr>';
+    let h = '<table><tr><th>when (UTC)</th><th>type</th><th>amount</th><th>direction</th><th></th></tr>';
     for (const p of recs) {
       const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
       const dir = p.source_account === addr ? "out ↗" : "in ↙";
-      h += `<tr><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}</td><td>${dir}</td></tr>`;
+      const u = usdOf(code, p.amount);
+      h += `<tr><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="expl">' + usdTxt(u) + "</span>" : ""}</td><td>${dir}</td><td><a class="expl" target="_blank" rel="noopener" href="https://stellar.expert/explorer/public/tx/${p.transaction_hash}">explorer ↗</a></td></tr>`;
     }
     h += "</table>";
     $("dash-hist").innerHTML = recs.length ? h : '<p class="small mut">no payments yet</p>';
