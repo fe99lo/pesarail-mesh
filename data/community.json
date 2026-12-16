@@ -1,0 +1,26 @@
+{
+  "schema": "mesh.community/v1",
+  "updatedAt": "2026-12-16T07:42:43Z",
+  "note": "Aggregate platform state only. Personal identities stay private: the full roster lives in the private ops branch of the engine repo, and the Telegram relay only ever links an address its own user provides.",
+  "members": {
+    "telegram": 12,
+    "kycProfiles": 7,
+    "custodialWallets": 40,
+    "gameProfiles": 7
+  },
+  "grants": {
+    "records": 33,
+    "pesaGrantedTotal": 1100.0
+  },
+  "onchain": {
+    "network": "stellar-public",
+    "issuer": "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC",
+    "pusdSupply": 7892376.04,
+    "holders": 12
+  },
+  "migration": {
+    "firstJoined": "2026-10-02",
+    "latestJoined": "2026-12-11",
+    "status": "early users preserved; one Telegram identity \u2194 one Stellar address, usable on web, mini app and bot"
+  }
+}
