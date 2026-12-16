@@ -2,43 +2,81 @@
 <html lang="en" class="dark">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Your PESA wallet inside Telegram</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PESA App — PesaRail Miniapp</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;--amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--purple:#7c5cff;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
-.wrap{max-width:560px;margin:0 auto;padding:14px 14px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
+:root{
+  --bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;
+  --amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--purple:#7c5cff;--blue:#7dd3fc;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* autofit vars — the layout engine writes these at runtime */
+  --fs-body:13.5px;--fs-small:12.5px;--fs-hero:2.2rem;--pad:14px;--tab-ic:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.5;font-size:var(--fs-body);
+  padding-bottom:calc(92px + env(safe-area-inset-bottom));
+  min-height:100vh;overflow-x:hidden}
+.wrap{max-width:600px;margin:0 auto;padding:var(--pad) var(--pad) 0;width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0;min-width:0}
 .hero{background:linear-gradient(140deg,#2b1e52,#120e2a 70%);border-color:rgba(124,92,255,.4)}
-.hero .label{color:#c9baff;font-size:12px;font-weight:700;letter-spacing:1px}
-.hero .big{font-size:clamp(1.7rem,8vw,2.2rem);font-weight:800;margin:6px 0}
-.hero .sub{color:var(--mut);font-size:13px}
+.hero .label{color:#c9baff;font-size:11.5px;font-weight:700;letter-spacing:1px}
+.hero .big{font-size:var(--fs-hero);font-weight:800;margin:6px 0}
+.hero .sub{color:var(--mut);font-size:var(--fs-small)}
 .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
-.grid5 div{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+.grid5 div{background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;min-width:0}
 .grid5 .c{color:var(--mut);font-size:11px}.grid5 .b{font-family:var(--mono);font-size:12px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.tiles div{background:#0a111c;border:1px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center;font-size:12.5px;cursor:pointer}
+.tiles div{background:#0a111c;border:1px solid var(--line);border-radius:12px;padding:13px 6px;text-align:center;font-size:12.5px;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center}
 .tiles div:active{transform:scale(.97)}
 h2{font-size:1rem;margin:0 0 8px}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
-.kv .k{color:var(--mut)}.kv .v{font-family:var(--mono);text-align:right;overflow-wrap:anywhere}
-.strip{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:var(--fs-body);align-items:center}
+.kv .k{color:var(--mut);flex-shrink:0}.kv .v{font-family:var(--mono);text-align:right;overflow-wrap:anywhere;min-width:0}
+.strip{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-small)}
 .strip b{font-family:var(--mono)}
 .live{color:var(--green);font-size:11.5px}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th{color:var(--mut);text-align:left;padding:5px 6px}td{padding:5px 6px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;display:block;overflow-x:auto}
+th{color:var(--mut);text-align:left;padding:5px 6px;white-space:nowrap}td{padding:6px;border-top:1px solid var(--line);white-space:nowrap;vertical-align:top}
 .mono{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
-.small{font-size:12.5px}.mut{color:var(--mut)}
-.msg{font-size:13px;margin:6px 0;color:var(--mut)}.msg.bad{color:var(--red)}
-.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
-.tabs div{text-align:center;font-size:11.5px;color:var(--mut);cursor:pointer;padding:4px 10px;border-radius:10px}
+.small{font-size:var(--fs-small)}.mut{color:var(--mut)}
+.msg{font-size:var(--fs-small);margin:6px 0;color:var(--mut)}.msg.bad{color:var(--red)}.msg.ok{color:var(--green)}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:20}
+.tabs div{text-align:center;font-size:11.5px;color:var(--mut);cursor:pointer;padding:6px 10px;border-radius:10px;min-height:48px;min-width:52px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .tabs div.on{color:var(--amber);background:#0a111c}
-.tabs div .ic{font-size:18px;display:block}
+.tabs div .ic{font-size:var(--tab-ic);display:block}
 .view{display:none}.view.on{display:block}
 .pill{display:inline-block;background:#0a111c;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--mut);margin:2px}
-.banner{background:#0a111c;border:1px solid rgba(251,191,36,.35);border-radius:12px;padding:10px 12px;font-size:12.5px;margin:8px 0}
-a{color:#7dd3fc}
+.banner{background:#0a111c;border:1px solid rgba(251,191,36,.35);border-radius:12px;padding:10px 12px;font-size:var(--fs-small);margin:8px 0}
+a{color:var(--blue)}
+/* form controls (event-driven features) */
+label{display:block;font-size:11.5px;color:var(--mut);font-weight:600;letter-spacing:.5px;margin:10px 0 4px;text-transform:uppercase}
+input,select{width:100%;background:#0a111c;border:1px solid var(--line);border-radius:10px;color:var(--ink);
+  font-family:var(--mono);font-size:14px;padding:11px 12px;min-height:44px;outline:none}
+input:focus,select:focus{border-color:var(--amber)}
+input.bad{border-color:var(--red)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{flex:1;min-width:130px;min-height:44px;background:var(--amber);color:#201500;border:none;border-radius:10px;
+  font-weight:700;font-size:14px;cursor:pointer;padding:10px 14px}
+button.ghost{background:#0a111c;color:var(--ink);border:1px solid var(--line)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chipbtn{flex:0 1 auto;background:#0a111c;border:1px solid var(--line);border-radius:999px;color:var(--ink);
+  font-size:12.5px;padding:8px 14px;min-height:36px;cursor:pointer;font-family:var(--mono)}
+.chipbtn.on{border-color:var(--amber);color:var(--amber)}
+.plan{background:#0a111c;border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.plan .mono{font-size:11.5px;word-break:break-all}
+.expl{font-size:11px;color:var(--blue);text-decoration:none}
+.hint{font-size:11px;color:var(--mut);margin-top:4px}
+.ok-num{color:var(--green);font-weight:700}
+/* autofit states — set by the layout engine */
+[data-fit="sm"] .tiles{grid-template-columns:repeat(2,1fr)}
+[data-fit="sm"] .grid5{grid-template-columns:repeat(3,1fr)}
+[data-fit="sm"] .grid5 div:nth-child(n+4){display:none}
+[data-fit="wide"] .wrap{max-width:640px}
+[data-fit="wide"] .tiles{grid-template-columns:repeat(6,1fr)}
 </style>
 </head>
 <body>
@@ -56,12 +94,23 @@ a{color:#7dd3fc}
     </div>
     <div id="mini-banners"></div>
     <div class="card">
-      <h2>Balances (live ledger)</h2>
+      <h2>Balances (live ledger · USD under each asset)</h2>
       <div id="mini-bals"><p class="small mut">resolving identity…</p></div>
     </div>
     <div class="tiles">
-      <div data-go="buy">💱 Buy</div><div data-go="send">📤 Send</div><div data-go="history">🕘 History</div>
-      <div data-go="stake">🔒 Stake</div><div data-go="market">📊 Market</div><div onclick="location.href='/games/'">🎮 PESA STACK</div>
+      <div data-go="buy">💱 Buy</div><div data-go="sell">💱 Sell</div><div data-go="send">📤 Send</div>
+      <div data-go="swap">🔄 Swap</div><div data-go="stake">🔒 Stake</div><div data-go="history">🕘 History</div>
+    </div>
+    <div class="card" id="linkcard" style="display:none">
+      <h2>🔗 Link your wallet</h2>
+      <p class="small mut">This device has no wallet linked yet. Your ORIGINAL wallet comes back when you link — never a new address. In the Telegram bot send <span class="mono">/link G…</span>, or paste your active address here to open its dashboard on the web:</p>
+      <label for="link-addr">Stellar address (G + 56)</label>
+      <input id="link-addr" placeholder="GABCDEFGHIJKLMNOPQRSTUVWXYZ234567890" autocomplete="off" spellcheck="false">
+      <div class="btnrow"><button onclick="linkAddr()">Open dashboard</button><button class="ghost" onclick="location.href='/wallet/'">Create a wallet</button></div>
+      <div id="link-msg" class="msg"></div>
+    </div>
+    <div class="tiles" style="margin-top:2px">
+      <div onclick="location.href='/games/'">🎮 PESA STACK</div><div onclick="go('market')">📊 Market</div><div onclick="go('help')">❓ Help</div>
     </div>
   </div>
 
@@ -71,66 +120,149 @@ a{color:#7dd3fc}
       <h2>📊 Market</h2>
       <div class="kv"><span class="k">the wall (PESA/XLM best ask)</span><span class="v" id="mk-wall">—</span></div>
       <div class="kv"><span class="k">≈ USD per PESA</span><span class="v" id="mk-usd">—</span></div>
+      <div class="kv"><span class="k">best bid (desk buys at)</span><span class="v" id="mk-bid">—</span></div>
       <div class="kv"><span class="k">FDV (100M fixed supply)</span><span class="v" id="mk-fdv">—</span></div>
-      <div class="kv"><span class="k">PUSD window</span><span class="v">$1.00 (pegged, settled first / minted second)</span></div>
-    </div>
-    <div class="card">
-      <h2>💱 Buy PESA</h2>
-      <p class="small mut">Fill-desk window: <b>100–10,000 PESA per fill</b>, settled on mainnet. In this chat: send <span class="mono">/buy</span>. With your own keys: any Stellar wallet crossing the wall. Custodial buys run through the CEO desk rails, audit-chained.</p>
+      <div class="kv"><span class="k">XLM</span><span class="v" id="mk-xlm">—</span></div>
+      <div class="kv"><span class="k">PUSD window</span><span class="v">$1.00 · pegged, redeemable 1:1</span></div>
     </div>
     <div class="card">
       <h2>PESA vs PUSD — know the difference</h2>
       <div class="banner">🟡 <b>PESA — growth asset.</b> Fixed supply of 100,000,000, minted once at genesis — the price is discovered by the open market. Moves up AND down. The stake you hold.</div>
-      <div class="banner" style="border-color:rgba(18,209,142,.35)">🟢 <b>PUSD — stable · $1.</b> 1 PUSD targets $1.00 and is backed 1:1 by KES held in a licensed bank — settled first, minted second. Pegged — always worth $1.00. The money you spend.</div>
+      <div class="banner" style="border-color:rgba(18,209,142,.35)">🟢 <b>PUSD — stable · $1.</b> 1 PUSD targets $1.00 and is backed 1:1 by KES held in a licensed bank — settled first. Pegged — always worth $1.00. The money you spend.</div>
       <p class="small mut">Rule of thumb — PUSD is the money you spend (always $1). PESA is the stake you hold (price moves). Different assets, never interchangeable.</p>
     </div>
   </div>
 
-  <!-- SEND -->
+  <!-- BUY (event-driven) -->
+  <div class="view" id="v-buy">
+    <div class="card">
+      <h2>💱 Buy</h2>
+      <div class="kv"><span class="k">wall price</span><span class="v" id="buy-wall">…</span></div>
+      <div class="chips" id="buy-coin-chips"></div>
+      <label for="buy-amt">Amount (<span id="buy-coin-label">PESA</span>)</label>
+      <input id="buy-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
+      <div class="chips" id="buy-quick"></div>
+      <div class="plan" id="buy-plan" style="display:none"></div>
+      <div class="btnrow">
+        <button onclick="buyCalc()">Price it</button>
+        <button class="ghost" onclick="buyBot()">Buy via the bot</button>
+      </div>
+      <div id="buy-msg" class="msg"></div>
+      <p class="hint" id="buy-lane"></p>
+    </div>
+    <div class="card">
+      <h2>How the buy settles</h2>
+      <p class="small mut"><b>Fill desk:</b> 100–10,000 PESA per fill, settled on mainnet — say <span class="mono">/buy</span> in the bot. <b>On the wall:</b> with your own keys, any Stellar wallet can cross the public ask — the plan card above gives the exact asset code, issuer and trustline steps. Custodial buys run through the CEO desk rails, audit-chained.</p>
+    </div>
+  </div>
+
+  <!-- SELL (event-driven) -->
+  <div class="view" id="v-sell">
+    <div class="card">
+      <h2>💱 Sell</h2>
+      <div class="kv"><span class="k">desk buys PESA at (best bid)</span><span class="v" id="sell-bid">…</span></div>
+      <div class="kv"><span class="k">PUSD redemption</span><span class="v">$1.00 · 1:1 through the desk</span></div>
+      <label for="sell-coin">Asset</label>
+      <select id="sell-coin"><option>PESA</option><option>PUSD</option></select>
+      <label for="sell-amt">Amount</label>
+      <input id="sell-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
+      <div class="plan" id="sell-plan" style="display:none"></div>
+      <div class="btnrow"><button onclick="sellCalc()">Price it</button><button class="ghost" onclick="sellBot()">Sell via the bot</button></div>
+      <div id="sell-msg" class="msg"></div>
+      <p class="hint">Sells are OTC: the desk fills 100–10,000 PESA per order; PUSD redeems 1:1 against the licensed bank account.</p>
+    </div>
+  </div>
+
+  <!-- SEND (event-driven) -->
   <div class="view" id="v-send">
     <div class="card">
       <h2>📤 Send</h2>
-      <p class="small mut"><b>Your lane:</b> any Stellar wallet app sends from your own keys; this mini app and the bot read the results live.</p>
-      <p class="small mut"><b>Custodial lane (platform books):</b> state the amount and destination in the chat — the CEO desk releases it through the same audit-chained rails as the dashboard. Money moves like a message.</p>
+      <label for="send-coin">Asset</label>
+      <select id="send-coin"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+      <label for="send-dest">Destination address (G + 56)</label>
+      <input id="send-dest" placeholder="G…" autocomplete="off" spellcheck="false">
+      <label for="send-amt">Amount</label>
+      <input id="send-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 250">
+      <label for="send-memo">Memo (optional)</label>
+      <input id="send-memo" placeholder="reference for the receiver">
+      <div class="plan" id="send-plan" style="display:none"></div>
+      <div class="btnrow">
+        <button onclick="sendPlan()">Build send plan</button>
+        <button class="ghost" onclick="sendBot()">Send via the bot</button>
+      </div>
+      <div id="send-msg" class="msg"></div>
     </div>
     <div class="card">
       <h2>Receive</h2>
       <div class="kv"><span class="k">your address (tap to copy)</span><span class="v mono" id="send-addr" onclick="copyAddr()">—</span></div>
-      <p class="small mut">Supports PESA, PUSD, XLM, USDC, USDT0. Only send assets PesaRail supports.</p>
+      <p class="small mut">Supports PESA, PUSD, XLM, USDC, USDT0. Only send assets PesaRail supports. Share your address; incoming payments appear in History within seconds.</p>
+    </div>
+    <div class="card">
+      <h2>Which lane moves my money?</h2>
+      <p class="small mut"><b>Self-custody:</b> your keys, any Stellar wallet — use the plan card's exact details. <b>Custodial (platform books):</b> state the amount and destination in the bot chat — the CEO desk releases it through the same audit-chained rails as the dashboard. The relay answers in minutes; every release lands in your History.</p>
     </div>
   </div>
 
-  <!-- STAKE -->
+  <!-- SWAP (event-driven) -->
+  <div class="view" id="v-swap">
+    <div class="card">
+      <h2>🔄 Swap</h2>
+      <div class="kv"><span class="k">PESA → XLM</span><span class="v">cross the wall ask · <span id="swap-ask">…</span></span></div>
+      <div class="kv"><span class="k">XLM → PESA</span><span class="v">same wall · <span id="swap-ask2">…</span></span></div>
+      <label for="swap-from">From</label>
+      <select id="swap-from"><option>PESA</option><option>XLM</option></select>
+      <label for="swap-amt">Amount</label>
+      <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
+      <div class="plan" id="swap-plan" style="display:none"></div>
+      <div class="btnrow"><button onclick="swapCalc()">Compute swap</button><button class="ghost" onclick="swapBot()">Swap via the bot</button></div>
+      <div id="swap-msg" class="msg"></div>
+    </div>
+    <div class="card">
+      <h2>Why no PESA ↔ PUSD swap?</h2>
+      <div class="banner">🚫 They are different assets and never interchangeable — PUSD is the money you spend (always $1, backed 1:1 by KES); PESA is the stake you hold (price moves). Swap PESA↔XLM on the wall; get PUSD through the desk.</div>
+    </div>
+  </div>
+
+  <!-- STAKE (event-driven) -->
   <div class="view" id="v-stake">
     <div class="card">
       <h2>🔒 Stake</h2>
-      <div class="kv"><span class="k">escrow (PESA Staking Escrow)</span><span class="v mono">GA5IDSPHTSW6LUX2…</span></div>
+      <div class="kv"><span class="k">escrow balance (live)</span><span class="v" id="stake-esc">—</span></div>
       <div class="kv"><span class="k">cooldown</span><span class="v">7 days</span></div>
       <div class="kv"><span class="k">minimum</span><span class="v">100 PESA</span></div>
+      <label for="stake-amt">Amount (PESA, ≥ 100)</label>
+      <input id="stake-amt" type="number" inputmode="decimal" min="100" placeholder="e.g. 500">
+      <div class="plan" id="stake-plan" style="display:none"></div>
+      <div class="btnrow"><button onclick="stakePlan()">Build stake plan</button><button class="ghost" onclick="stakeBot()">Stake via the bot</button></div>
+      <div id="stake-msg" class="msg"></div>
     </div>
     <div class="card">
-      <p class="small mut">Yield share begins when protocol fees flow to stakers — until then nothing is promised. Staking moves PESA to the escrow custody with a <span class="mono">STK-</span> memo; the escrow balance and your positions are read from the ledger. Stakes are executed by the desk (state your intent in chat) — self-custodial staking arrives with the staking contract.</p>
-      <div class="kv"><span class="k">escrow balance (live)</span><span class="v" id="stake-esc">—</span></div>
+      <p class="small mut">Yield share begins when protocol fees flow to stakers — until then nothing is promised. Staking moves PESA to the escrow custody with a <span class="mono">STK-</span> memo; positions are read from the ledger. Custodial stakes are executed by the desk (state your intent in chat) — self-custodial staking arrives with the staking contract.</p>
     </div>
   </div>
 
   <!-- HISTORY -->
   <div class="view" id="v-history">
-    <div class="card"><h2>🕘 History (live ledger)</h2><div id="hist" class="small mut">resolving identity…</div></div>
+    <div class="card">
+      <h2>🕘 History (live ledger)</h2>
+      <p class="small mut">Every transaction this address touched, newest first — tap <b>explorer</b> to open it on Stellar Expert.</p>
+      <div id="hist" class="small mut">resolving identity…</div>
+    </div>
   </div>
 
   <!-- HELP -->
   <div class="view" id="v-help">
     <div class="card"><h2>❓ Help</h2>
-      <p class="small mut">The 4 steps: Wallet → Fund → Trade → Use. Your wallet already exists if you joined via Telegram or web — no new address needed. Type a question in the chat and the CEO desk reads it. The web wallet lives at rectangle.co.ke/wallet/.</p>
-      <div><span class="pill">wallet</span><span class="pill">buy</span><span class="pill">sell</span><span class="pill">swap</span><span class="pill">send</span><span class="pill">stake</span><span class="pill">points</span><span class="pill">history</span></div>
+      <p class="small mut">The 4 steps: Wallet → Fund → Trade → Use. Your wallet already exists if you joined via Telegram or web — no new address needed. Link it once with <span class="mono">/link G…</span> in the bot, or paste your address on Home — the same dashboard opens here and in the bot. Type a question in the chat and the CEO desk reads it.</p>
+      <div><span class="pill">wallet</span><span class="pill">buy</span><span class="pill">sell</span><span class="pill">swap</span><span class="pill">send</span><span class="pill">stake</span><span class="pill">history</span></div>
+      <div class="btnrow"><button class="ghost" onclick="location.href='/wallet/'">Open the web wallet</button></div>
     </div>
   </div>
 </div>
 
 <div class="tabs">
   <div class="on" data-v="home"><span class="ic">💜</span>Home</div>
-  <div data-v="market"><span class="ic">💱</span>Buy</div>
+  <div data-v="buy"><span class="ic">💱</span>Buy</div>
   <div data-v="send"><span class="ic">📤</span>Send</div>
   <div data-v="stake"><span class="ic">🔒</span>Stake</div>
   <div data-v="history"><span class="ic">🕘</span>History</div>
@@ -139,104 +271,334 @@ a{color:#7dd3fc}
 <script type="module">
 const HZ = "https://horizon.stellar.org";
 const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
-const ESCROW = "GA5IDSPHTSW6LUX2";
+const ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
+const validG = a => /^G[A-Z2-7]{55}$/.test(String(a || "").trim().toUpperCase());
 
+/* ============ SCREEN-SIZE AUTOFIT ENGINE ============
+   Detects viewport class + orientation + Telegram's stable viewport and
+   rewrites the layout vars; re-runs on every resize / orientation change
+   / Telegram viewport change so cards never overflow and fonts stay legible. */
+function autofit() {
+  const de = document.documentElement;
+  const w = Math.min(innerWidth, tg?.viewportStableWidth || innerWidth);
+  const h = Math.min(innerHeight, tg?.viewportStableHeight || innerHeight);
+  let fit = "md";
+  if (w < 360) fit = "sm"; else if (w > 760) fit = "wide";
+  de.dataset.fit = fit;
+  const scale = w < 360 ? 0.92 : w < 768 ? 1 : 1.06;
+  de.style.setProperty("--fs-body", (13.5 * scale).toFixed(1) + "px");
+  de.style.setProperty("--fs-small", (12.5 * scale).toFixed(1) + "px");
+  de.style.setProperty("--fs-hero", (w < 360 ? 1.8 : w > 760 ? 2.4 : 2.2) + "rem");
+  de.style.setProperty("--pad", (w < 360 ? 10 : 14) + "px");
+  de.style.setProperty("--tab-ic", (w < 360 ? 16 : 18) + "px");
+  de.dataset.orient = w > h ? "landscape" : "portrait";
+}
+addEventListener("resize", autofit);
+addEventListener("orientationchange", () => setTimeout(autofit, 120));
+try { tg?.onEvent?.("viewportChanged", autofit); } catch {}
+autofit();
+
+/* identity: Telegram session → saved web link → roster → registry → URL param */
 const tg = window.Telegram?.WebApp;
 try { tg?.ready(); tg?.expand(); } catch {}
 const tgUser = tg?.initDataUnsafe?.user;
 const myTgId = tgUser ? String(tgUser.id) : (new URLSearchParams(location.search).get("chat") || "");
+let addr = localStorage.getItem("pesa-addr") || new URLSearchParams(location.search).get("addr") || "";
 
 async function resolveAddress() {
-  // 1) member roster sync (platform members with custodial wallets)
-  try {
-    const j = await (await fetch("/data/member-wallets.json")).json();
+  if (validG(addr)) return addr;
+  try { const j = await (await fetch("/data/member-wallets.json")).json();
     const m = (j.members || []).find(x => x.tgId === myTgId && x.address);
-    if (m) return m.address;
-  } catch {}
-  // 2) relay /link registry
-  try {
-    const r = await (await fetch("https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/data/bot-registry.json")).json();
+    if (m) return m.address; } catch {}
+  try { const r = await (await fetch("https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/data/bot-registry.json")).json();
     const l = (r.links || []).find(x => String(x.tgId) === myTgId && x.address);
-    if (l) return l.address;
-  } catch {}
+    if (l) return l.address; } catch {}
   return "";
 }
+function linkAddr() {
+  const a = $("link-addr").value.trim().toUpperCase();
+  if (!validG(a)) { $("link-msg").textContent = "Not a valid Stellar public key — it starts with G and is exactly 56 characters."; $("link-msg").className = "msg bad"; $("link-addr").classList.add("bad"); return; }
+  $("link-addr").classList.remove("bad");
+  addr = a; localStorage.setItem("pesa-addr", a);
+  $("link-msg").textContent = "Linked on this device — loading your dashboard…"; $("link-msg").className = "msg ok";
+  setTimeout(bootIdentity, 400);
+}
 
-let addr = "";
+/* market state */
+let wallAsk = 0, wallBid = 0, xlmUsd = 0, usdtKes = 0;
+const usdOf = (code, amt) => {
+  const a = Number(amt) || 0;
+  if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
+  if (code === "PESA") return a * wallAsk * (xlmUsd || 0);
+  if (code === "XLM") return a * (xlmUsd || 0);
+  return 0;
+};
+const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
+
+async function wallSides() {
+  const asset = `credit_alphanum12&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}`;
+  const askQ = `selling_asset_type=${asset}&buying_asset_type=native`;
+  const bidQ = `selling_asset_type=native&buying_asset_type=${asset}`;
+  const [oa, ob] = await Promise.all([
+    fetch(`${HZ}/order_book?${askQ}`).then(r => r.json()).catch(() => null),
+    fetch(`${HZ}/order_book?${bidQ}`).then(r => r.json()).catch(() => null),
+  ]);
+  return { ask: oa?.asks?.length ? Number(oa.asks[0].price) : 0,
+           bid: ob?.bids?.length ? Number(ob.bids[0].price) : 0 };
+}
+
+let botUser = "";
 async function boot() {
-  $("home-addr").textContent = myTgId ? ("telegram id " + myTgId + " · " + (tgUser ? "@" + (tgUser.username || tgUser.first_name) : "mini app")) : "open via Telegram for identity";
-  addr = await resolveAddress();
-  if (addr) { $("home-addr").textContent = "your wallet: " + addr.slice(0, 12) + "…" + addr.slice(-6); $("send-addr").textContent = addr; await refreshBalances(); await refreshHistory(); }
-  else { $("mini-bals").innerHTML = '<p class="small mut">No wallet resolved for this chat yet. Send /link G… in the bot — your ORIGINAL wallet comes back, never a new one. New here? Create one at rectangle.co.ke/wallet/.</p>'; $("hist").textContent = "no linked address yet"; }
-  await pollMarket(); await refreshEscrow();
+  autofit();
+  try { botUser = ((await (await fetch("/data/bot.json")).json()).botUsername || "").replace(/^@/, ""); } catch {}
+  try { const p = await (await fetch("/data/prices.json")).json();
+    const f = (p.prices || []).find(x => x.id === "tether"); usdtKes = f?.kes || 0;
+    xlmUsd = (p.prices || []).find(x => x.id === "stellar")?.usd || xlmUsd; } catch {}
+  try { const sides = await wallSides(); wallAsk = sides.ask; wallBid = sides.bid; } catch {}
+  paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory();
+  setInterval(async () => { try { const s = await wallSides(); wallAsk = s.ask; wallBid = s.bid; } catch {} paintMarket(); refreshBalances(); }, 15000);
+}
+
+async function bootIdentity() {
+  if (!addr) { addr = await resolveAddress(); }
+  if (addr) {
+    $("linkcard").style.display = "none";
+    $("home-addr").textContent = "your wallet: " + addr.slice(0, 12) + "…" + addr.slice(-6);
+    $("send-addr").textContent = addr;
+    refreshBalances(); refreshHistory();
+  } else {
+    $("linkcard").style.display = "block";
+    $("home-addr").textContent = myTgId ? ("telegram id " + myTgId + " · " + (tgUser ? "@" + (tgUser.username || tgUser.first_name) : "mini app")) : "web session — link an address below";
+    $("mini-bals").innerHTML = '<p class="small mut">No wallet linked on this device or chat yet — paste your address below to open its live dashboard.</p>';
+    $("hist").textContent = "no linked address yet";
+  }
+}
+
+function paintMarket() {
+  const wp = wallAsk ? fmt(wallAsk, 6) + " XLM" : "quiet";
+  $("mk-wall").textContent = wp;
+  $("mk-usd").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd, 4) : "—";
+  $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
+  $("mk-fdv").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd * 1e8, 0) : "—";
+  $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
+  $("mini-strip").innerHTML = `<span>wall <b>${wp}</b></span>` + (wallAsk && xlmUsd ? `<span>≈ <b>$${fmt(wallAsk * xlmUsd, 4)}</b></span>` : "") + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
+  $("buy-wall").textContent = wp;
+  $("sell-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
+  $("swap-ask").textContent = wp; $("swap-ask2").textContent = wallAsk ? (wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "quiet") : "…";
 }
 
 async function refreshBalances() {
+  if (!addr) return;
   try {
     const acc = await (await fetch(`${HZ}/accounts/${addr}`)).json();
-    const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? b.balance : "0"; };
-    const pesa = Number(bal("PESA"));
+    const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? Number(b.balance) : 0; };
+    const pesa = bal("PESA");
     $("home-pesa").textContent = fmt(pesa) + " PESA";
-    const wall = Number(($("mk-wall").textContent || "0").replace(/[^0-9.]/g, "")) || 0;
-    $("home-usd").textContent = (wall && Number.isFinite(wall) ? "≈ $" + fmt(pesa * wall) + " · " : "") + "supply fixed at 100M, issuer locked";
-    const grid = [["PESA", bal("PESA")], ["PUSD", bal("PUSD")], ["XLM", bal("XLM")], ["USDC", bal("USDC")], ["USDT0", bal("USDT0")]];
-    $("mini-bals").innerHTML = '<div class="grid5">' + grid.map(([c, b]) => `<div><div class="c">${c}</div><div class="b">${fmt(b)}</div></div>`).join("") + "</div>";
+    $("home-usd").textContent = (wallAsk && xlmUsd ? "≈ $" + fmt(pesa * wallAsk * xlmUsd, 2) + " · " : "") + "supply fixed at 100M, issuer locked";
+    const assets = ["PESA", "PUSD", "XLM", "USDC", "USDT0"];
+    let total = 0, rows = "";
+    for (const c of assets) { const b = bal(c); const u = usdOf(c, b); total += u;
+      rows += `<tr><td>${c}</td><td class="mono">${fmt(b)}</td><td class="mono">${usdTxt(u)}</td></tr>`; }
+    const xlmBal = bal("XLM");
+    $("mini-bals").innerHTML = `<div class="kv" style="border-top:none"><span class="k">portfolio value</span><span class="v ok-num">${usdTxt(total)}</span></div><table><tr><th>asset</th><th>balance</th><th>USD</th></tr>${rows}</table><p class="hint">XLM native balance ${fmt(xlmBal)} (shown above); base reserve rows appear only on-chain.</p>`;
   } catch {
     $("mini-bals").innerHTML = '<p class="small mut">account not on mainnet yet — fund it to activate.</p>';
   }
 }
 
-async function wallPrice() {
-  const ob = await (await fetch(`${HZ}/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`)).json();
-  return (ob.asks || []).length ? Number(ob.asks[0].price) : 0;
-}
-let xlmUsd = 0;
-async function pollMarket() {
-  try {
-    const [wall, cg] = await Promise.all([wallPrice().catch(() => 0), fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd").then(r => r.json()).catch(() => null)]);
-    xlmUsd = cg?.stellar?.usd || 0;
-    $("mk-wall").textContent = wall ? fmt(wall, 6) + " XLM" : "quiet";
-    $("mk-usd").textContent = wall && xlmUsd ? "$" + fmt(wall * xlmUsd) : "—";
-    $("mk-fdv").textContent = wall && xlmUsd ? "$" + fmt(wall * xlmUsd * 1e8, 0) : "—";
-    $("mini-strip").innerHTML = `<span>wall <b>${wall ? fmt(wall, 6) + " XLM" : "quiet"}</b></span>` + (wall && xlmUsd ? `<span>≈ <b>$${fmt(wall * xlmUsd)}</b></span>` : "") + `<span>PUSD <b>$1.00</b></span><span class="live">● live</span>`;
-    await refreshBalances();
-  } catch {}
-}
-setInterval(pollMarket, 10000);
-
 async function refreshEscrow() {
-  try {
-    const acc = await (await fetch(`${HZ}/accounts/${ESCROW}`)).json();
+  try { const acc = await (await fetch(`${HZ}/accounts/${ESCROW}`)).json();
     const b = (acc.balances || []).find(x => x.asset_code === "PESA");
     $("stake-esc").textContent = b ? fmt(b.balance) + " PESA" : "—";
   } catch { $("stake-esc").textContent = "—"; }
 }
 
+/* ============ HISTORY: every tx + explorer link ============ */
+const explorer = h => `https://stellar.expert/explorer/public/tx/${h}`;
 async function refreshHistory() {
+  if (!addr) return;
   try {
-    const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=15&order=desc`)).json();
+    const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=25&order=desc`)).json();
     const recs = pays._embedded?.records || [];
-    let h = '<table><tr><th>when</th><th>amount</th><th>dir</th></tr>';
+    let h = '<table><tr><th>when</th><th>amount</th><th>dir</th><th></th></tr>';
     for (const p of recs) {
       const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
-      h += `<tr><td>${esc((p.created_at || "").slice(0, 16).replace("T", " "))}</td><td>${fmt(p.amount)} ${esc(code)}</td><td>${p.source_account === addr ? "out" : "in"}</td></tr>`;
+      const dir = p.source_account === addr ? "out" : "in";
+      const u = usdOf(code, p.amount);
+      const from = p.source_account === addr ? "" : (p.source_account || "");
+      h += `<tr><td>${esc((p.created_at || "").slice(0, 16).replace("T", " "))}</td>` +
+           `<td class="mono">${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="hint">' + usdTxt(u) + "</span>" : ""}</td>` +
+           `<td>${dir === "in" ? "⬅ in" : "out ➡"}${from ? '<br><span class="hint">' + esc(from.slice(0, 8)) + "…" + esc(from.slice(-4)) + "</span>" : ""}</td>` +
+           `<td><a class="expl" target="_blank" rel="noopener" href="${explorer(p.transaction_hash)}">explorer ↗</a></td></tr>`;
     }
-    $("hist").innerHTML = recs.length ? h + "</table>" : "no payments yet";
+    $("hist").innerHTML = recs.length ? h + "</table>" : "no payments yet — fund the address and they land here live";
   } catch { $("hist").textContent = "ledger read failed — try again"; }
 }
 
+/* ============ BUY ============ */
+let buyCoin = "PESA";
+function coinChips(el, coins, cur, set) {
+  el.innerHTML = coins.map(c => `<button class="chipbtn${c === cur ? " on" : ""}" type="button" data-c="${c}">${c}</button>`).join("");
+  el.querySelectorAll(".chipbtn").forEach(b => b.onclick = () => { set(b.dataset.c); tg?.HapticFeedback?.impactOccurred?.("light"); });
+}
+function paintBuy() {
+  coinChips($("buy-coin-chips"), ["PESA", "PUSD"], buyCoin, c => { buyCoin = c; paintBuy(); $("buy-msg").textContent = ""; $("buy-plan").style.display = "none"; });
+  $("buy-coin-label").textContent = buyCoin;
+  $("buy-quick").innerHTML = ["100", "500", "1000", "5000"].map(v => `<button class="chipbtn" type="button" onclick="document.getElementById('buy-amt').value='${v}';buyCalc()">${v}</button>`).join("");
+  $("buy-lane").innerHTML = buyCoin === "PESA"
+    ? "Fill desk window: <b>100–10,000 PESA per fill</b> · or cross the wall with your own keys."
+    : "PUSD is the platform dollar — $1.00, backed 1:1 by KES. Acquire it through the desk; redemption is always 1:1.";
+}
+function buyCalc() {
+  const a = Number($("buy-amt").value);
+  if (!(a > 0)) { $("buy-msg").textContent = "Enter an amount first."; $("buy-msg").className = "msg bad"; return; }
+  $("buy-msg").textContent = ""; $("buy-plan").style.display = "block";
+  if (buyCoin === "PESA") {
+    if (a < 100) $("buy-plan").innerHTML = '<p class="small mut">Fill-desk minimum is 100 PESA. Below 100, cross the wall with your own Stellar wallet — plan below is exact for that.</p>';
+    const cost = a * wallAsk, costUsd = xlmUsd ? cost * xlmUsd : 0;
+    $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} PESA</b></p>
+      <div class="kv"><span class="k">wall price</span><span class="v">${wallAsk ? fmt(wallAsk, 6) + " XLM" : "quiet"}</span></div>
+      <div class="kv"><span class="k">cost (XLM)</span><span class="v">${cost ? fmt(cost, 6) + " XLM" : "—"}</span></div>
+      <div class="kv"><span class="k">cost (USD)</span><span class="v">${usdTxt(costUsd)}</span></div>
+      <div class="kv"><span class="k">cost (KES)</span><span class="v">${xlmUsd && usdtKes ? "KES " + fmt(costUsd * usdtKes, 2) : "—"}</span></div>
+      <p class="mono mut" style="margin-top:6px">asset: PESA · issuer ${PESA_ISSUER.slice(0, 12)}…${PESA_ISSUER.slice(-6)}<br>trustline required before receiving (your wallet offers "add asset PESA")</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('PESA|x ${wallAsk} XLM per PESA|buy ${fmt(a)} PESA ≈ ${cost ? fmt(cost, 6) : "?"} XLM')">Copy plan</button></div>`;
+  } else {
+    const kes = usdtKes ? a * usdtKes : 0;
+    $("buy-plan").innerHTML = `<p class="small"><b>Plan — acquire ${fmt(a)} PUSD</b></p>
+      <div class="kv"><span class="k">price</span><span class="v">$1.00 (pegged)</span></div>
+      <div class="kv"><span class="k">≈ KES</span><span class="v">${kes ? "KES " + fmt(kes, 2) : "—"}</span></div>
+      <p class="mono mut" style="margin-top:6px">settled first, redeemable 1:1 — the desk window prices it at $1.00 always</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('${fmt(a)} PUSD = $${fmt(a, 2)} = KES ${kes ? fmt(kes, 2) : "?"}')">Copy plan</button></div>`;
+  }
+}
+function botLink(cmd) {
+  return botUser ? `https://t.me/${botUser}?start=${cmd}` : "";
+}
+function buyBot() {
+  const a = Number($("buy-amt").value) || 0;
+  const msg = buyCoin === "PESA" ? `Buy PESA — ${a || "(amount)"} PESA at the wall price. My address: ${addr || "(link first)"}` : `Buy PUSD — ${a || "(amount)"} PUSD. My address: ${addr || "(link first)"}`;
+  const l = botLink("buy");
+  if (l) { location.href = l; } else { $("buy-msg").textContent = "Open the bot and send: /buy " + (a || "") + " " + buyCoin; $("buy-msg").className = "msg ok"; }
+}
+
+/* ============ SELL ============ */
+function sellCalc() {
+  const c = $("sell-coin").value, a = Number($("sell-amt").value);
+  if (!(a > 0)) { $("sell-msg").textContent = "Enter an amount first."; $("sell-msg").className = "msg bad"; return; }
+  $("sell-msg").textContent = ""; $("sell-plan").style.display = "block";
+  if (c === "PESA") {
+    const proceeds = a * wallBid, u = xlmUsd ? proceeds * xlmUsd : 0;
+    $("sell-plan").innerHTML = `<p class="small"><b>Plan — sell ${fmt(a)} PESA</b></p>
+      <div class="kv"><span class="k">desk bid</span><span class="v">${wallBid ? fmt(wallBid, 6) + " XLM" : "quiet"}</span></div>
+      <div class="kv"><span class="k">proceeds (XLM)</span><span class="v">${proceeds ? fmt(proceeds, 6) : "—"}</span></div>
+      <div class="kv"><span class="k">proceeds (USD)</span><span class="v">${usdTxt(u)}</span></div>
+      <p class="hint">OTC window 100–10,000 PESA per order; the desk confirms price at fill.</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('sell ${fmt(a)} PESA ≈ ${proceeds ? fmt(proceeds, 6) : "?"} XLM')">Copy plan</button></div>`;
+  } else {
+    const kes = usdtKes ? a * usdtKes : 0;
+    $("sell-plan").innerHTML = `<p class="small"><b>Plan — redeem ${fmt(a)} PUSD</b></p>
+      <div class="kv"><span class="k">redemption</span><span class="v">$${fmt(a, 2)} (1:1)</span></div>
+      <div class="kv"><span class="k">≈ KES to your bank</span><span class="v">${kes ? "KES " + fmt(kes, 2) : "—"}</span></div>
+      <p class="hint">PUSD redeems 1:1 against the licensed bank account through the desk.</p>`;
+  }
+}
+function sellBot() {
+  const c = $("sell-coin").value, a = Number($("sell-amt").value) || 0;
+  $("sell-msg").textContent = "In the bot send: /sell " + (a || "") + " " + c + (addr ? " · address " + addr : "");
+  $("sell-msg").className = "msg ok";
+}
+
+/* ============ SEND ============ */
+function sendPlan() {
+  const c = $("send-coin").value, d = $("send-dest").value.trim().toUpperCase(), a = Number($("send-amt").value), m = $("send-memo").value.trim();
+  if (!validG(d)) { $("send-msg").textContent = "Destination must be a G-address (56 chars)."; $("send-msg").className = "msg bad"; $("send-dest").classList.add("bad"); return; }
+  $("send-dest").classList.remove("bad");
+  if (!(a > 0)) { $("send-msg").textContent = "Enter an amount."; $("send-msg").className = "msg bad"; return; }
+  $("send-msg").textContent = ""; $("send-msg").className = "msg";
+  const iss = c === "XLM" ? "native" : c === "PESA" ? PESA_ISSUER : (c === "PUSD" ? "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" : c === "USDC" ? "GA5XIGA5C7QTPTXQ3DSLF7UK4VPNDPVDQ5ZYK3B7LLL3JGUBHTXMMHHOO" : "—");
+  const u = usdOf(c, a);
+  $("send-plan").style.display = "block";
+  $("send-plan").innerHTML = `<p class="small"><b>Send plan — ${fmt(a)} ${c} ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
+    <div class="kv"><span class="k">asset</span><span class="v">${c}${c === "XLM" ? " (native)" : ""}</span></div>
+    ${c === "XLM" ? "" : `<div class="kv"><span class="k">issuer</span><span class="v mono" style="word-break:break-all">${esc(iss)}</span></div>`}
+    <div class="kv"><span class="k">destination</span><span class="v mono" style="word-break:break-all">${esc(d)}</span></div>
+    <div class="kv"><span class="k">amount</span><span class="v">${fmt(a)} ${c}</span></div>
+    ${m ? `<div class="kv"><span class="k">memo</span><span class="v mono">${esc(m)}</span></div>` : ""}
+    <div class="btnrow"><button class="ghost" onclick="cpy('${c} ${fmt(a)} -> ${esc(d)}${m ? " memo:" + esc(m) : ""}')">Copy details</button></div>`;
+}
+function sendBot() {
+  const c = $("send-coin").value, d = $("send-dest").value.trim(), a = Number($("send-amt").value) || 0;
+  if (d && a > 0) {
+    $("send-msg").textContent = "In the bot send: /send " + d + " " + a + " " + c;
+    $("send-msg").className = "msg ok";
+  } else {
+    $("send-msg").textContent = "Fill destination and amount first — the bot chat moves custodial balances.";
+    $("send-msg").className = "msg bad";
+  }
+}
+
+/* ============ SWAP ============ */
+function swapCalc() {
+  const from = $("swap-from").value, a = Number($("swap-amt").value);
+  if (!(a > 0)) { $("swap-msg").textContent = "Enter an amount."; $("swap-msg").className = "msg bad"; return; }
+  $("swap-msg").textContent = ""; $("swap-plan").style.display = "block";
+  if (from === "PESA") {
+    const out = a * wallAsk, u = xlmUsd ? out * xlmUsd : 0;
+    $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} PESA → ${out ? fmt(out, 6) : "—"} XLM</b></p>
+      <div class="kv"><span class="k">rate</span><span class="v">${wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "wall quiet"}</span></div>
+      <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out, 6) + " XLM" : "—"}</span></div>
+      <div class="kv"><span class="k">≈ USD</span><span class="v">${usdTxt(u)}</span></div>
+      <p class="hint">Executed by crossing the public wall ask with your own wallet, or OTC via the bot for 100–10,000 PESA.</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} PESA -> ${out ? fmt(out, 6) : "?"} XLM @ ${wallAsk || "?"}')">Copy plan</button></div>`;
+  } else {
+    const out = wallAsk ? a / wallAsk : 0;
+    $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} XLM → ${out ? fmt(out) : "—"} PESA</b></p>
+      <div class="kv"><span class="k">rate</span><span class="v">${wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "wall quiet"}</span></div>
+      <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out) + " PESA" : "—"}</span></div>
+      <p class="hint">Trustline to PESA (issuer below) must exist first — any Stellar wallet does this in "add asset".</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} XLM -> ${out ? fmt(out) : "?"} PESA · issuer ${PESA_ISSUER}')">Copy plan</button></div>`;
+  }
+}
+function swapBot() { $("swap-msg").textContent = "In the bot send: /market — then state your swap (amount + direction)."; $("swap-msg").className = "msg ok"; }
+
+/* ============ STAKE ============ */
+function stakePlan() {
+  const a = Number($("stake-amt").value);
+  if (!(a >= 100)) { $("stake-msg").textContent = "Minimum stake is 100 PESA."; $("stake-msg").className = "msg bad"; return; }
+  $("stake-msg").textContent = ""; $("stake-plan").style.display = "block";
+  const memo = "STK-" + (addr ? addr.slice(4, 12) : "SET-ADDR");
+  const u = usdOf("PESA", a);
+  $("stake-plan").innerHTML = `<p class="small"><b>Stake plan — ${fmt(a)} PESA ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
+    <div class="kv"><span class="k">escrow</span><span class="v mono">GA5IDSPHTSW6LUX2…(escrow custody)</span></div>
+    <div class="kv"><span class="k">memo (yours)</span><span class="v mono">${esc(memo)}</span></div>
+    <div class="kv"><span class="k">cooldown</span><span class="v">7 days</span></div>
+    <p class="hint">Send exactly this amount with exactly this memo — the ledger matches positions by memo. Custodial: say it in the bot and the desk executes.</p>
+    <div class="btnrow"><button class="ghost" onclick="cpy('stake ${fmt(a)} PESA · escrow ${ESCROW} · memo ${memo}')">Copy plan</button></div>`;
+}
+function stakeBot() { const a = Number($("stake-amt").value) || 0; $("stake-msg").textContent = a >= 100 ? "In the bot send: /stake " + a + (addr ? " · " + addr : "") : "Minimum 100 PESA."; $("stake-msg").className = "msg ok"; }
+
+/* plumbing */
 function copyAddr() { const a = addr || ""; if (!a) return; navigator.clipboard?.writeText(a); tg?.HapticFeedback?.impactOccurred?.("light"); }
+function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactOccurred?.("light"); }
+window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
+window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
+window.stakePlan = stakePlan; window.stakeBot = stakeBot; window.linkAddr = linkAddr;
+window.copyAddr = copyAddr; window.cpy = cpy; window.go = go;
+function go(v) { document.querySelector(`.tabs div[data-v="${v}"]`)?.click(); }
 document.querySelectorAll(".tabs div").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tabs div").forEach(x => x.classList.remove("on"));
   document.querySelectorAll(".view").forEach(x => x.classList.remove("on"));
   t.classList.add("on"); $("v-" + t.dataset.v).classList.add("on");
+  scrollTo({ top: 0, behavior: "smooth" });
   tg?.HapticFeedback?.impactOccurred?.("light");
 });
-document.querySelectorAll(".tiles [data-go]").forEach(t => t.onclick = () => document.querySelector(`.tabs div[data-v="${t.dataset.go}"]`).click());
+document.querySelectorAll(".tiles [data-go]").forEach(t => t.onclick = () => go(t.dataset.go));
 try { tg?.BackButton?.hide(); } catch {}
+paintBuy();
 boot();
 </script>
 </body>
