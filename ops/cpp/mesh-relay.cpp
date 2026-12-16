@@ -343,6 +343,42 @@ std::string balanceText(const std::string& addr) {
     return o.str();
 }
 
+/* last payments for an address (public Horizon, read-only) */
+std::string historyText(const std::string& addr) {
+    std::string h = httpGet("https://horizon.stellar.org/accounts/" + addr + "/payments?limit=6&order=desc");
+    std::ostringstream o;
+    o << "Latest activity for " << addr.substr(0, 12) << "...\n";
+    bool any = false;
+    size_t i = h.find("\"records\"");
+    if (i != std::string::npos) {
+        std::string rest = h.substr(i);
+        size_t p = rest.find('[');
+        p++;
+        while (p < rest.size() && rest[p] != ']') {
+            while (p < rest.size() && rest[p] != '{' && rest[p] != ']') p++;
+            if (rest[p] == ']') break;
+            size_t e = skipValue(rest, p);
+            std::string entry = rest.substr(p, e - p);
+            std::string amount = jsonTrim(jsonStr(entry, "amount"));
+            std::string kind = jsonStr(entry, "asset_type");
+            std::string code = (kind == "native") ? "XLM" : jsonStr(entry, "asset_code");
+            std::string type = jsonStr(entry, "type");
+            std::string src = jsonStr(entry, "source_account");
+            std::string to = jsonStr(entry, "to");
+            if (!amount.empty()) {
+                any = true;
+                o << (type == "payment" ? "payment" : type) << " " << amount << " " << (code.empty() ? "asset" : code);
+                if (!to.empty() && to == addr) o << "  <- in";
+                else if (!src.empty() && src == addr) o << "  -> out";
+                o << "\n";
+            }
+            p = e;
+        }
+    }
+    if (!any) o << "(no recent payments found)\n";
+    return o.str();
+}
+
 std::string bridgeText(const std::string& mesh) {
     std::string t = httpGet(mesh + "/data/ton-bridge.json");
     std::ostringstream o;
@@ -459,10 +495,13 @@ int main(int argc, char** argv) {
                         "/app - open the pUSD Wallet mini app\n"
                         "/prices - live XLM/BTC/USDC/USDT/pUSD rates\n"
                         "/stats - pUSD supply + reserve attestation\n"
-                        "/link G... - link your Stellar address\n"
+                        "/link G... - link your Stellar address (one time)\n"
+                        "/whoami - the address linked to this chat\n"
                         "/balance - your linked balances (Horizon, live)\n"
+                        "/history - your latest on-chain activity\n"
                         "/bridge - TON bridge status\n\n"
-                        "This node runs on the open mesh: every answer reads public ledgers and public snapshots, no company server involved.";
+                        "One identity everywhere: link your address here once and the same wallet works in the web app and the mini app."
+                        " This node runs on the open mesh - every answer reads public ledgers and public snapshots, no company server involved.";
                 showMiniapp = true;
             } else if (cmd == "app" || cmd == "miniapp") {
                 reply = "pUSD Wallet mini app:\n" + miniapp + "\n\nAlso on the menu button below.";
@@ -481,6 +520,25 @@ int main(int argc, char** argv) {
                     registryChanged = true;
                     reply = "Linked " + arg.substr(0, 12) + "... to this chat.\n/balance now reads it live from Horizon. The link is a public git commit - no secrets involved.";
                 }
+            } else if (cmd == "whoami") {
+                auto it = registry.find(std::to_string(chatId));
+                if (it != registry.end()) {
+                    reply = "This chat is linked to " + it->second + "\n/balance and /history read it live. /link G... to switch addresses.";
+                } else {
+                    reply = "No address linked yet. Send /link GXXXX... (56 chars, starts with G) - create one with /app if you need a wallet.";
+                    showMiniapp = true;
+                }
+            } else if (cmd == "id") {
+                reply = "Your mesh identity on this relay: chat " + std::to_string(chatId) + "\n"
+                        "Link your Stellar address with /link G... - the same address is your wallet on rectangle.co.ke and in the mini app.";
+            } else if (cmd == "history") {
+                std::string addr = arg;
+                if (addr.empty()) {
+                    auto it = registry.find(std::to_string(chatId));
+                    if (it != registry.end()) addr = it->second;
+                }
+                if (addr.empty()) reply = "No address linked. Send /link GXXXX... first (or /history GXXXX...).";
+                else reply = historyText(addr);
             } else if (cmd == "balance") {
                 std::string addr = arg;
                 if (addr.empty()) {
