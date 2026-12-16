@@ -127,8 +127,8 @@ const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionD
 
 let botUser = "";
 try { const b = await (await fetch("/data/bot.json")).json(); botUser = (b.botUsername || "").replace(/^@/, ""); } catch {}
-if (botUser) { $("tg-link").href = "https://t.me/" + botUser; $("tg-link").textContent = "t.me/" + botUser + " ↗"; }
-else { $("tg-link").href = "#"; $("tg-link").textContent = "bot username pending — /data/bot.json"; }
+if (botUser) { $("tg-link").href = "https://t.me/" + botUser + "?start=wallet"; $("tg-link").textContent = "t.me/" + botUser + " ↗"; }
+else { $("tg-link").href = "/telegram-app/"; $("tg-link").textContent = "open the PESA App (bot username pending — set data/bot.json)"; }
 
 async function wallPrice() {
   const ob = await (await fetch(`${HZ}/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`)).json();
