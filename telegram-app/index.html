@@ -7,7 +7,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;--amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--purple:#7c5cff;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;padding-bottom:74px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .wrap{max-width:560px;margin:0 auto;padding:14px 14px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
 .hero{background:linear-gradient(140deg,#2b1e52,#120e2a 70%);border-color:rgba(124,92,255,.4)}
@@ -32,7 +32,7 @@ th{color:var(--mut);text-align:left;padding:5px 6px}td{padding:5px 6px;border-to
 .small{font-size:12.5px}.mut{color:var(--mut)}
 .msg{font-size:13px;margin:6px 0;color:var(--mut)}.msg.bad{color:var(--red)}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
-.tabs div{text-align:center;font-size:11px;color:var(--mut);cursor:pointer;padding:4px 10px;border-radius:10px}
+.tabs div{text-align:center;font-size:11.5px;color:var(--mut);cursor:pointer;padding:4px 10px;border-radius:10px}
 .tabs div.on{color:var(--amber);background:#0a111c}
 .tabs div .ic{font-size:18px;display:block}
 .view{display:none}.view.on{display:block}
