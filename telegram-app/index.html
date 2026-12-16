@@ -277,6 +277,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp
 const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
 const validG = a => /^G[A-Z2-7]{55}$/.test(String(a || "").trim().toUpperCase());
 
+/* identity: Telegram session → saved web link → roster → registry → URL param */
+const tg = window.Telegram?.WebApp;
+try { tg?.ready(); tg?.expand(); } catch {}
+const tgUser = tg?.initDataUnsafe?.user;
+const myTgId = tgUser ? String(tgUser.id) : (new URLSearchParams(location.search).get("chat") || "");
+let addr = localStorage.getItem("pesa-addr") || new URLSearchParams(location.search).get("addr") || "";
+
 /* ============ SCREEN-SIZE AUTOFIT ENGINE ============
    Detects viewport class + orientation + Telegram's stable viewport and
    rewrites the layout vars; re-runs on every resize / orientation change
@@ -301,12 +308,6 @@ addEventListener("orientationchange", () => setTimeout(autofit, 120));
 try { tg?.onEvent?.("viewportChanged", autofit); } catch {}
 autofit();
 
-/* identity: Telegram session → saved web link → roster → registry → URL param */
-const tg = window.Telegram?.WebApp;
-try { tg?.ready(); tg?.expand(); } catch {}
-const tgUser = tg?.initDataUnsafe?.user;
-const myTgId = tgUser ? String(tgUser.id) : (new URLSearchParams(location.search).get("chat") || "");
-let addr = localStorage.getItem("pesa-addr") || new URLSearchParams(location.search).get("addr") || "";
 
 async function resolveAddress() {
   if (validG(addr)) return addr;
