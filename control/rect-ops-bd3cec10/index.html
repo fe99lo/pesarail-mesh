@@ -82,10 +82,36 @@
 <div id="gate">
   <div class="gatecard">
     <h1>🔒 CEO desk — Rectangle</h1>
-    <p class="mut small">Unlisted ops console. Enter the desk passcode to continue. The gate is a visibility lock; authority to write comes from the PAT you supply inside (scope: this repo only).</p>
-    <input id="pass" type="password" placeholder="passcode" autocomplete="off">
+    <p class="mut small">Unlisted ops console. The passcode unlocks an encrypted vault stored inside this repo:
+    PBKDF2-600,000 rounds derive an AES-256-GCM key from it — no passcode hash is published anywhere, so a wrong
+guess reveals nothing. The vault holds your mesh PAT; after setup, the passcode alone restores the full desk.
+    Sessions auto-lock after 30 minutes.</p>
+    <input id="pass" type="password" placeholder="desk passcode" autocomplete="off">
     <button onclick="tryUnlock()">Unlock desk</button>
     <div id="gate-msg" class="msg"></div>
+    <div style="margin-top:12px"><a href="#" onclick="showSetup();return false;" class="small mut">First-time setup or reset →</a></div>
+    <div id="setup" style="display:none; margin-top:14px">
+      <p class="mut small">Create (or replace) the vault: choose a passcode of <b>12+ characters</b> and paste a mesh-scoped PAT once. From then on the passcode is all you need. Replacing an existing vault requires a valid PAT — that is the recovery path if a passcode is ever forgotten.</p>
+      <input id="new-pass" type="password" placeholder="new passcode (12+ chars)" autocomplete="new-password" style="margin-top:8px">
+      <input id="new-pass2" type="password" placeholder="repeat passcode" autocomplete="new-password" style="margin-top:8px">
+      <input id="new-pat" type="password" placeholder="github_pat_… (Contents + Actions + Secrets: write, repo: pesarail-mesh)" autocomplete="off" style="margin-top:8px">
+      <button onclick="setupDesk()">Create vault</button>
+      <div id="setup-msg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-modal" style="display:none; position:fixed; inset:0; background:rgba(4,8,16,.8); z-index:100; align-items:center; justify-content:center">
+  <div class="gatecard" style="max-width:430px; margin:20px">
+    <h1>⚠ Signing prompt</h1>
+    <p class="mut small" id="confirm-title" style="font-size:14.5px; color:var(--text)"></p>
+    <p class="mut small" id="confirm-detail"></p>
+    <p class="mut small">Type <b style="color:var(--warn)">CONFIRM</b> to proceed.</p>
+    <input id="confirm-input" type="password" placeholder="CONFIRM" autocomplete="off">
+    <div style="display:flex; gap:10px; margin-top:10px">
+      <button class="ghost" onclick="confirmResolve(false)">Cancel</button>
+      <button onclick="confirmResolve(true)">Proceed</button>
+    </div>
   </div>
 </div>
 
@@ -109,8 +135,8 @@
   <section class="hero">
     <h1>Rectangle control console.</h1>
     <p class="lede">Hybrid system, phase 2. The mesh Pages leg is primary; the Render leg is preserved and can be resumed at any time. Writes go through the GitHub Contents API — every change is a signed commit and lands in the hash-chained CEO journal.</p>
-    <div class="warnbox"><b>PAT:</b> paste a mesh-scoped token to unlock write actions (sessionStorage only, never logged). Read panels work without it.
-      <input id="pat" type="password" placeholder="github_pat_…  (Contents: Read and write, repo: pesarail-mesh)" autocomplete="off">
+    <div class="warnbox"><b>PAT:</b> normally supplied automatically from the encrypted vault when you unlock the desk — this field is the manual fallback (sessionStorage only, never logged). Read panels work without it.
+      <input id="pat" type="password" placeholder="github_pat_…  (Contents + Actions + Secrets: write, repos: pesarail-mesh / PesaRail)" autocomplete="off">
       <div id="pat-status" class="msg"></div>
     </div>
   </section>
@@ -352,7 +378,13 @@ function blake2b(outlen, input){
 <script>
 const D = '../../data/';
 const API = 'https://api.github.com/repos/fe99lo/pesarail-mesh/contents/';
-const GATE_HASH = 'f357bdb72aaa8b9d343e2adf77f3fd6864af84ee96ab50217b7778f95f9c7bf8';
+/* Vault-based auth: the passcode never ships as a hash. It derives an AES-GCM
+   key that decrypts control/rect-ops-bd3cec10/vault.enc in this repo.
+   Wrong passcodes fail GCM authentication without learning anything usable. */
+const VAULT_RAW = 'https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/control/rect-ops-bd3cec10/vault.enc';
+const VAULT_PATH = 'control/rect-ops-bd3cec10/vault.enc';
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const PBKDF2_ROUNDS = 600000;
 const $ = id => document.getElementById(id);
 const nowISO = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -383,22 +415,130 @@ async function ghPut(file, text, message){
   return (await r.json()).commit.sha;
 }
 
-/* ---- gate ---- */
-async function tryUnlock(){
-  const v = $('pass').value;
-  if (!v) { $('gate-msg').textContent = 'enter the passcode'; return; }
-  const h = await sha256hex(v);
-  if (h !== GATE_HASH) { $('gate-msg').textContent = 'wrong passcode'; return; }
-  sessionStorage.setItem('rect-gate', '1');
+/* generic-path Contents API write (used by the vault setup for any repo path) */
+async function ghPutPath(path, text, message, tokenOverride){
+  const p = tokenOverride || pat();
+  if (!p) throw new Error('no PAT — unlock the desk or paste a token first');
+  const r0 = await fetch(API + path, {headers:{'Authorization':'Bearer ' + p, 'Accept':'application/vnd.github+json'}});
+  let sha;
+  if (r0.ok) sha = (await r0.json()).sha;
+  else if (r0.status !== 404) throw new Error('PAT cannot read ' + path + ' (HTTP ' + r0.status + ' — check scope)');
+  const r = await fetch(API + path, {
+    method:'PUT',
+    headers:{'Authorization':'Bearer ' + p, 'Accept':'application/vnd.github+json', 'Content-Type':'application/json'},
+    body: JSON.stringify({message, content: b64(text), sha, branch:'main'})
+  });
+  if (!r.ok) throw new Error('PUT ' + path + ' -> HTTP ' + r.status + ' — the token needs Contents:write on pesarail-mesh');
+  return (await r.json()).commit.sha;
+}
+
+/* ---- gate: PBKDF2 + AES-GCM vault ---- */
+function rawToB64(u8){ return btoa([...u8].map(c => String.fromCharCode(c)).join('')); }
+function b64ToRaw(s){ return new Uint8Array([...atob(s)].map(c => c.charCodeAt(0))); }
+async function deriveVaultKey(pass, salt, iterations){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt, iterations, hash:'SHA-256'}, base,
+    {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function fetchVault(){
+  const r = await fetch(VAULT_RAW + '?t=' + Date.now(), {cache:'no-store'});
+  if (r.status === 404) return null;          /* first run — setup needed */
+  if (!r.ok) throw new Error('vault fetch HTTP ' + r.status);
+  return r.json();
+}
+async function decryptVault(vault, pass){
+  const key = await deriveVaultKey(pass, b64ToRaw(vault.salt), vault.iterations || PBKDF2_ROUNDS);
+  const raw = b64ToRaw(vault.ct);
+  const iv = raw.slice(0, 12), ct = raw.slice(12);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function openDesk(patValue){
+  sessionStorage.setItem('rect-gate', String(Date.now()));
+  if (patValue) sessionStorage.setItem('rect-pat', patValue);
   $('gate').style.display = 'none';
   $('desk').style.display = 'block';
+  if (patValue && $('pat')) $('pat').value = patValue;
   boot();
 }
-function lockDesk(){ sessionStorage.removeItem('rect-gate'); location.reload(); }
+async function tryUnlock(){
+  const v = $('pass').value;
+  if (!v) { $('gate-msg').textContent = 'enter the desk passcode'; return; }
+  $('gate-msg').textContent = 'deriving key (600k rounds)…';
+  try{
+    const vault = await fetchVault();
+    if (!vault){
+      $('gate-msg').textContent = 'no vault exists yet — use “First-time setup or reset” below';
+      return;
+    }
+    const payload = await decryptVault(vault, v);
+    if (!payload || payload.magic !== 'PESARAIL-DESK-V1') throw new Error('bad payload');
+    $('pass').value = '';
+    openDesk(payload.pat || '');
+  }catch(e){
+    $('gate-msg').textContent = 'wrong passcode (or vault unreadable)';
+  }
+}
+function showSetup(){
+  $('setup').style.display = $('setup').style.display === 'none' ? 'block' : 'none';
+  $('gate-msg').textContent = '';
+}
+async function setupDesk(){
+  const p1 = $('new-pass').value, p2 = $('new-pass2').value, tk = $('new-pat').value.trim();
+  if (p1.length < 12){ $('setup-msg').textContent = 'passcode must be at least 12 characters'; $('setup-msg').className = 'msg bad'; return; }
+  if (p1 !== p2){ $('setup-msg').textContent = 'passcodes do not match'; $('setup-msg').className = 'msg bad'; return; }
+  if (!/^(github_pat_|ghp_)/.test(tk)){ $('setup-msg').textContent = 'paste a valid mesh PAT (github_pat_…)'; $('setup-msg').className = 'msg bad'; return; }
+  $('setup-msg').textContent = 'deriving key and sealing vault…';
+  try{
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveVaultKey(p1, salt, PBKDF2_ROUNDS);
+    const pt = new TextEncoder().encode(JSON.stringify({magic:'PESARAIL-DESK-V1', pat:tk, createdAt: nowISO()}));
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, pt);
+    const all = new Uint8Array(12 + ct.byteLength);
+    all.set(iv, 0); all.set(new Uint8Array(ct), 12);
+    const vault = {v:1, kdf:'PBKDF2-SHA256', iterations:PBKDF2_ROUNDS, salt:rawToB64(salt), ct:rawToB64(all), createdAt: nowISO()};
+    await ghPutPath(VAULT_PATH, JSON.stringify(vault, null, 2) + '\n', 'desk: vault created/replaced (encrypted passcode vault)', tk);
+    $('setup-msg').textContent = 'vault sealed — unlocking desk…';
+    $('new-pass').value = ''; $('new-pass2').value = ''; $('new-pat').value = '';
+    openDesk(tk);
+  }catch(e){
+    $('setup-msg').textContent = 'setup failed: ' + e.message;
+    $('setup-msg').className = 'msg bad';
+  }
+}
+function sessionAlive(){
+  const t = Number(sessionStorage.getItem('rect-gate') || 0);
+  return t > 0 && (Date.now() - t) < SESSION_TTL_MS;
+}
+function touchSession(){
+  if (sessionStorage.getItem('rect-gate')) sessionStorage.setItem('rect-gate', String(Date.now()));
+}
+function lockDesk(){ sessionStorage.removeItem('rect-gate'); sessionStorage.removeItem('rect-pat'); location.reload(); }
+['click','keydown'].forEach(ev => document.addEventListener(ev, touchSession, {passive:true}));
+setInterval(() => { if ($('desk').style.display === 'block' && !sessionAlive()) lockDesk(); }, 60000);
+/* ---- signing prompt ---- */
+let confirmPromise = null;
+function requireConfirm(title, detail){
+  $('confirm-title').textContent = title;
+  $('confirm-detail').textContent = detail || '';
+  $('confirm-input').value = '';
+  $('confirm-modal').style.display = 'flex';
+  setTimeout(() => $('confirm-input').focus(), 50);
+  confirmPromise = new Promise(resolve => { confirmPromise._resolve = resolve; });
+  return confirmPromise;
+}
+function confirmResolve(proceed){
+  if (proceed && $('confirm-input').value !== 'CONFIRM') return;
+  $('confirm-modal').style.display = 'none';
+  if (confirmPromise && confirmPromise._resolve) confirmPromise._resolve(proceed);
+  confirmPromise = null;
+}
 $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 $('pat').addEventListener('input', e => { sessionStorage.setItem('rect-pat', e.target.value.trim()); });
 (async function(){
-  if (sessionStorage.getItem('rect-gate') === '1'){
+  if (sessionStorage.getItem('rect-gate') && sessionAlive()){
     $('gate').style.display = 'none'; $('desk').style.display = 'block';
     if (sessionStorage.getItem('rect-pat')) $('pat').value = sessionStorage.getItem('rect-pat');
     boot();
@@ -418,6 +558,9 @@ async function appendJournal(){
   const j = await loadJournal(); if (!j) return;
   const note = $('j-note').value.trim();
   if (!note) { $('j-msg').textContent = 'write a note first'; $('j-msg').className='msg bad'; return; }
+  const okGo = await requireConfirm('Append to the CEO journal (seq ' + (j.entries[j.entries.length - 1].seq + 1) + ')',
+    'Appends a hash-chained entry to data/ceo-journal.json: "' + note.slice(0, 90) + (note.length > 90 ? '…' : '') + '". Journal entries are permanent — they chain to every future and past entry.');
+  if (!okGo){ $('j-msg').textContent = 'cancelled — nothing appended'; $('j-msg').className='msg mut'; return; }
   const last = j.entries[j.entries.length - 1];
   const seq = last.seq + 1, ts = nowISO();
   const hash = await sha256hex(seq + '|' + ts + '|' + note + '|' + last.hash);
@@ -470,6 +613,9 @@ async function pushAttestation(){
   let obj;
   try{ obj = JSON.parse($('att-json').value); }
   catch(e){ $('att-msg').textContent = 'invalid JSON: ' + e.message; $('att-msg').className='msg bad'; return; }
+  const okGo = await requireConfirm('Push data/attestation.json (seq ' + (obj.seq || '?') + ')',
+    'Replaces the public attestation snapshot with the JSON in this panel — the numbers the whole site displays. Push only snapshots produced by the PesaRail engine; the attestation is hash-chained and auditable.');
+  if (!okGo){ $('att-msg').textContent = 'cancelled — nothing pushed'; $('att-msg').className='msg mut'; return; }
   try{
     const sha = await ghPut('attestation.json', JSON.stringify(obj, null, 2) + '\n', 'attest: manual push from CEO desk (seq ' + (obj.seq || '?') + ')');
     $('att-msg').textContent = 'committed ' + sha.slice(0,10) + '…';
@@ -491,6 +637,9 @@ async function pushPartners(){
   let obj;
   try{ obj = JSON.parse($('pr-json').value); }
   catch(e){ $('pr-msg').textContent = 'invalid JSON: ' + e.message; $('pr-msg').className='msg bad'; return; }
+  const okGo = await requireConfirm('Push data/partners.json',
+    'Replaces the public rail & partner board with the JSON in this panel (' + ((obj.rails || []).length) + ' rails listed). It feeds the Rails section on the public site.');
+  if (!okGo){ $('pr-msg').textContent = 'cancelled — nothing pushed'; $('pr-msg').className='msg mut'; return; }
   try{
     const sha = await ghPut('partners.json', JSON.stringify(obj, null, 2) + '\n', 'partners: board updated from CEO desk');
     $('pr-msg').textContent = 'committed ' + sha.slice(0,10) + '…'; $('pr-msg').className='msg ok';
@@ -594,6 +743,9 @@ async function issuerSetHomeDomain(){
   if (!ISSUER_SEC) { $('is-msg').textContent = 'paste ISSUER_SECRET first'; $('is-msg').className = 'msg bad'; return; }
   const domain = $('is-domain').value.trim();
   if (!domain || domain.includes('/') || domain.includes(':')) { $('is-msg').textContent = 'homeDomain must be a bare FQDN (no path, no scheme)'; $('is-msg').className = 'msg bad'; return; }
+  const okGo = await requireConfirm('Sign SET_OPTIONS · home_domain → ' + domain,
+    'The issuer account of pUSD will publish ' + domain + ' as its home domain. The secret you typed signs the transaction in this tab and the signed envelope goes straight to Stellar Horizon — it is never sent anywhere else. After this, Horizon resolves the issuer to the TOML served by this site.');
+  if (!okGo){ $('is-msg').textContent = 'cancelled — nothing signed'; $('is-msg').className = 'msg mut'; return; }
   $('is-msg').textContent = 'building…';
   try{
     const kp = Sdk.Keypair.fromSecret(ISSUER_SEC);
@@ -617,6 +769,9 @@ async function partnerOnboard(){
   ISSUER_SEC = $('is-secret').value.trim();
   const name = $('pb-name').value.trim();
   if (!name) { $('pb-msg').textContent = 'partner name required'; $('pb-msg').className = 'msg bad'; return; }
+  const okGo = await requireConfirm('Onboard partner: ' + name,
+    'Adds ' + name + ' to data/partners.json in the mesh repo as a provisioned rail' + ($('pb-newacct').checked ? ', and creates + funds a fresh Stellar account (2 XLM) signed by the issuer account.' : '. No account creation was ticked, so no signing operation happens.') + ' The write lands as a signed commit and a journal entry.');
+  if (!okGo){ $('pb-msg').textContent = 'cancelled — nothing changed'; $('pb-msg').className = 'msg mut'; return; }
   try{
     let g = '', s = '', onboardNote = 'board entry only';
     if ($('pb-newacct').checked){
@@ -689,6 +844,9 @@ async function botWire(){
 async function botSaveSecret(){
   TG_TOKEN = $('tg-token').value.trim();
   if (!TG_TOKEN) { $('tg-msg').textContent = 'paste TG_BOT_TOKEN'; $('tg-msg').className = 'msg bad'; return; }
+  const okGo = await requireConfirm('Seal TG_BOT_TOKEN as a repo secret',
+    'The bot token is encrypted in this tab with a libsodium sealed box against the repo public key, then stored as the Actions secret TG_BOT_TOKEN on fe99lo/pesarail-mesh. Nobody can read it back — not the repo, not the desk, not GitHub support; workflows reference it as secrets.TG_BOT_TOKEN. The token is cleared from this tab afterwards.');
+  if (!okGo){ $('tg-msg').textContent = 'cancelled — token not stored'; $('tg-msg').className = 'msg mut'; return; }
   try{
     await secretPut('fe99lo', 'pesarail-mesh', 'TG_BOT_TOKEN', TG_TOKEN);
     $('tg-msg').textContent = 'TG_BOT_TOKEN stored as a sealed-box repo secret';
@@ -705,6 +863,9 @@ async function botDispatchRelay(){
 }
 async function originFlip(){
   const origin = $('ao-select').value;
+  const okGo = await requireConfirm('Update APP_ORIGIN secret → ' + origin,
+    'Writes the Actions secret APP_ORIGIN on fe99lo/PesaRail. The Render leg stays suspended either way — this only decides which origin the engine uses when the leg is resumed (hybrid toggle).');
+  if (!okGo){ $('ao-msg').textContent = 'cancelled — secret unchanged'; $('ao-msg').className = 'msg mut'; return; }
   try{
     await secretPut('fe99lo', 'PesaRail', 'APP_ORIGIN', origin);
     $('ao-msg').textContent = 'APP_ORIGIN -> ' + origin + ' (engine repo secret updated; Render leg unaffected until resumed)';
@@ -724,6 +885,9 @@ async function loadTon(){
 async function tonProvision(){
   const addr = $('ton-addr').value.trim();
   if (!/^(EQ|UQ)[A-Za-z0-9_-]{46}$/.test(addr)) { $('ton-msg').textContent = 'not a valid TON address (EQ/UQ + 46 chars)'; $('ton-msg').className = 'msg bad'; return; }
+  const okGo = await requireConfirm('Record TON custody provisioned',
+    'Writes custodyProvisioned=true and the address ' + addr + ' into data/ton-bridge.json in the mesh repo. The bridge desk watcher will treat deposits to this address as observed custody events.');
+  if (!okGo){ $('ton-msg').textContent = 'cancelled — nothing recorded'; $('ton-msg').className = 'msg mut'; return; }
   try{
     const t = await jget(D + 'ton-bridge.json');
     t.custodyAddress = addr; t.custodyProvisioned = true; t.updatedAt = nowISO();
@@ -736,7 +900,7 @@ async function tonProvision(){
 }
 
 function boot(){
-  $('pat-status').textContent = pat() ? 'PAT present in this tab session.' : 'Read-only mode — paste a PAT to enable writes.';
+  $('pat-status').textContent = pat() ? 'PAT active (from the encrypted vault or pasted this session).' : 'Read-only mode — the vault has no PAT yet; run First-time setup on the gate, or paste a token here.';
   $('pat-status').className = 'msg mut';
   loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon();
   loadTon();
