@@ -1,41 +1,41 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-15T12:22:33Z",
+  "updatedAt": "2026-12-16T04:12:59Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
   },
-  "kesPerUsd": 130.269824,
+  "kesPerUsd": 130.312603,
   "prices": [
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.118616,
-      "kes": 15.4521
+      "usd": 0.116666,
+      "kes": 15.2031
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 45448.0,
-      "kes": 5920502.9612
+      "usd": 44952.0,
+      "kes": 5857812.1301
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999662,
-      "kes": 130.2258
+      "usd": 0.999568,
+      "kes": 130.2563
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.99924,
-      "kes": 130.1708
+      "usd": 0.998969,
+      "kes": 130.1783
     },
     {
       "symbol": "pUSD",
       "name": "Rectangle pUSD (hard peg)",
       "usd": 1.0,
-      "kes": 130.2698,
+      "kes": 130.3126,
       "note": "pegged 1:1 to USD"
     }
   ]
