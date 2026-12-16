@@ -1354,7 +1354,8 @@ const TAB_GROUPS = [
 function buildTabs() {
   const grid = document.querySelector("#desk .grid");
   if (!grid) return;
-  const cards = [...grid.querySelectorAll(":scope > .card")];
+  if (document.querySelector("#tabbar button")) return; // idempotent
+  const cards = [...document.querySelectorAll("#desk .card")];
   const panes = TAB_GROUPS.map(g => { const p = document.createElement("div"); p.className = "tabpane"; return p; });
   const fallback = document.createElement("div"); fallback.className = "tabpane";
   cards.forEach(card => {
@@ -1380,9 +1381,9 @@ function buildTabs() {
     sessionStorage.setItem("rect-tab", String(i));
   }
 }
+buildTabs();
 
 function boot(){
-  buildTabs();
   $('pat-status').textContent = pat() ? 'PAT active (from the encrypted vault or pasted this session).' : 'Read-only mode — the vault has no PAT yet; run First-time setup on the gate, or paste a token here.';
   $('pat-status').className = 'msg mut';
   loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon(); loadTreasury(); loadMoneyTrail();
