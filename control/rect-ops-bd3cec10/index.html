@@ -184,10 +184,32 @@ guess reveals nothing. The vault holds your mesh PAT; after setup, the passcode 
       <h2>Telegram leg</h2>
       <div class="kv"><span class="k">miniapp</span><span class="v small"><a href="../../miniapp/">/miniapp/ · live</a></span></div>
       <div class="kv"><span class="k">bot</span><span id="tg-bot" class="small">…</span></div>
+      <div class="kv"><span class="k">relay host</span><span class="v small">mesh-relay workflow · every 5 min · bot answers from public ledgers</span></div>
+      <div class="kv"><span class="k">identity</span><span class="v small">one Telegram identity ↔ one Stellar address — works on web, mini app and bot</span></div>
       <div class="small mut" style="margin-top:8px">
-        Menu button runbook (once bot host is live):<br>
-        <span class="mono small">TG_BOT_TOKEN=… MESH_MINIAPP_URL=https://rectangle.co.ke/miniapp/ node pesarail-bot/set-menu-button.mjs</span>
+        Wiring is automatic: <span class="mono small">bot-wire</span> registers commands + pins the menu button to <span class="mono small">https://rectangle.co.ke/miniapp/</span>. Token lives sealed in repo secrets — it is never shown here.
       </div>
+    </div>
+
+    <!-- USERS & MIGRATION -->
+    <div class="card">
+      <h2>Users &amp; migration — every account Render served, preserved</h2>
+      <p class="small mut" style="margin:6px 0 10px">
+        The roster is extracted from the platform state (live DB first, nightly pg_dump snapshot as fallback) by the
+        <span class="mono">roster-extract</span> workflow into the <b>private</b> state-backups branch. Nothing here is public:
+        identities stay inside this console and the relay only ever sees addresses a user links themselves.
+      </p>
+      <div class="kv"><span class="k">telegram members</span><span id="u-members" class="v">…</span></div>
+      <div class="kv"><span class="k">kyc profiles</span><span id="u-kyc" class="v">…</span></div>
+      <div class="kv"><span class="k">custodial wallets</span><span id="u-wallets" class="v">…</span></div>
+      <div class="kv"><span class="k">game profiles</span><span id="u-game" class="v">…</span></div>
+      <div class="kv"><span class="k">grants</span><span id="u-grants" class="v">…</span></div>
+      <div class="kv"><span class="k">extraction</span><span id="u-when" class="v small">…</span></div>
+      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <button id="btn-roster" class="ghost" onclick="loadRoster()">Load roster from the platform state</button>
+      </div>
+      <div id="u-table" style="margin-top:10px"></div>
+      <div id="u-msg" class="msg"></div>
     </div>
   </div>
 
@@ -899,11 +921,70 @@ async function tonProvision(){
   }catch(e){ $('ton-msg').textContent = e.message; $('ton-msg').className = 'msg bad'; }
 }
 
+/* ---- users & migration (private roster, state-backups branch) ---- */
+function parseCsv(text){
+  const rows = []; let row = [], field = '', inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i+1] === '"'){ field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ','){ row.push(field); field = ''; }
+    else if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; }
+    else if (c !== '\r') field += c;
+  }
+  if (field !== '' || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(r => r.length > 1 || (r[0] || '') !== '');
+}
+async function fetchPrivateCsv(name){
+  const j = await ghApi('GET', 'repos/fe99lo/PesaRail/contents/ops/roster/' + name + '.csv?ref=state-backups');
+  const text = new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')), c => c.charCodeAt(0)));
+  const rows = parseCsv(text);
+  const header = rows.shift() || [];
+  return rows.map(r => { const o = {}; header.forEach((h,i) => o[h] = r[i] !== undefined ? r[i] : ''); return o; });
+}
+function shortAddr(a){ return a && a.startsWith('G') ? a.slice(0,8) + '…' + a.slice(-4) : (a || '—'); }
+async function loadRoster(){
+  const msg = $('u-msg'); msg.className = 'msg mut'; msg.textContent = 'reading the private roster…';
+  try{
+    const [members, kyc, wallets, game, grants] = await Promise.all([
+      fetchPrivateCsv('TelegramMember'), fetchPrivateCsv('KycProfile'),
+      fetchPrivateCsv('CryptoWallet'), fetchPrivateCsv('GameProfile'), fetchPrivateCsv('TelegramGrant')
+    ]);
+    $('u-members').textContent = members.length + ' members';
+    $('u-kyc').textContent = kyc.length + ' profiles';
+    $('u-wallets').textContent = wallets.length + ' wallets';
+    $('u-game').textContent = game.length + ' players';
+    $('u-grants').textContent = grants.length + ' grant records';
+    $('u-when').textContent = 'state-backups branch · snapshot pesarail-20261212T095128Z + live pulls when Render Postgres returns';
+    let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+      + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">member</th><th>display</th><th>linked address</th><th>status</th><th>joined</th></tr>';
+    for (const m of members.slice(0, 200)){
+      html += '<tr style="border-top:1px solid var(--line)">'
+        + '<td style="padding:6px 8px">' + (m.username || m.tgId || '—') + '</td>'
+        + '<td>' + (m.displayName || '—') + '</td>'
+        + '<td class="mono">' + shortAddr(m.address) + '</td>'
+        + '<td>' + (m.status || '—') + '</td>'
+        + '<td class="small">' + (m.joinedAt ? m.joinedAt.slice(0,10) : '—') + '</td></tr>';
+    }
+    html += '</table></div>';
+    if (members.length > 200) html += '<p class="small mut">showing 200 of ' + members.length + '</p>';
+    $('u-table').innerHTML = html;
+    msg.className = 'msg ok';
+    msg.textContent = 'Roster loaded — ' + members.length + ' members, ' + wallets.length + ' wallets, ' + kyc.length + ' KYC profiles, ' + game.length + ' game players. Early users are preserved; migration continues on the main rail.';
+  }catch(e){
+    msg.className = 'msg bad';
+    msg.textContent = 'roster read failed: ' + (e.message || e) + ' — the PAT in the vault needs access to fe99lo/PesaRail, and roster-extract must have run once.';
+  }
+}
+
 function boot(){
   $('pat-status').textContent = pat() ? 'PAT active (from the encrypted vault or pasted this session).' : 'Read-only mode — the vault has no PAT yet; run First-time setup on the gate, or paste a token here.';
   $('pat-status').className = 'msg mut';
   loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon();
   loadTon();
+  loadRoster();
 }
 </script>
 </body>
