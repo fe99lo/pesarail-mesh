@@ -211,6 +211,85 @@ guess reveals nothing. The vault holds your mesh PAT; after setup, the passcode 
       <div id="u-table" style="margin-top:10px"></div>
       <div id="u-msg" class="msg"></div>
     </div>
+
+    <!-- TREASURY (ceo-treasury port) -->
+    <div class="card">
+      <h2>Treasury — live chain balances (Horizon public)</h2>
+      <p class="small mut" style="margin:6px 0 10px">The four system accounts, exactly as the original dashboard showed them. Balances are read live from the public ledger — nothing here can go stale or lie.</p>
+      <div style="margin-top:10px"><button id="btn-treasury" class="ghost" onclick="loadTreasury()">Refresh treasury</button></div>
+      <div id="t-table" style="margin-top:10px"></div>
+      <div id="t-msg" class="msg"></div>
+    </div>
+
+    <!-- MONEY TRAIL (money-trail-card port) -->
+    <div class="card">
+      <h2>Money trail — latest on-chain activity of the system accounts</h2>
+      <p class="small mut" style="margin:6px 0 10px">Recent payments touching the issuer, the vault and the distribution account, newest first.</p>
+      <div style="margin-top:10px"><button id="btn-trail" class="ghost" onclick="loadMoneyTrail()">Refresh money trail</button></div>
+      <div id="mt-table" style="margin-top:10px"></div>
+      <div id="mt-msg" class="msg"></div>
+    </div>
+
+    <!-- WALLETS (crypto-panel port) -->
+    <div class="card">
+      <h2>Custodial wallets — roster + live balances</h2>
+      <p class="small mut" style="margin:6px 0 10px">Every wallet the platform books carry, with its live MAINNET XLM balance from Horizon. Seeds stay sealed — this panel never shows or requests them.</p>
+      <div style="margin-top:10px"><button id="btn-wallets" class="ghost" onclick="loadWallets()">Load wallets (roster + live)</button></div>
+      <div id="w-table" style="margin-top:10px"></div>
+      <div id="w-msg" class="msg"></div>
+    </div>
+
+    <!-- KYC / REGULATOR (regulator-panel port) -->
+    <div class="card">
+      <h2>KYC &amp; regulator view — who is on the rail, under what tier</h2>
+      <p class="small mut" style="margin:6px 0 10px">Compliance readout from the private roster: identity records, tiers, risk scores, decisions. Regulatory audit trail for every jurisdiction Rectangle serves.</p>
+      <div style="margin-top:10px"><button id="btn-kyc" class="ghost" onclick="loadKyc()">Load KYC register</button></div>
+      <div id="k-summary" class="kv" style="margin-top:10px"></div>
+      <div id="k-table" style="margin-top:6px"></div>
+      <div id="k-msg" class="msg"></div>
+    </div>
+
+    <!-- ARCADE / GRANTS (soko-panel port) -->
+    <div class="card">
+      <h2>Arcade &amp; grants — the Soko economy state</h2>
+      <p class="small mut" style="margin:6px 0 10px">Game profiles, top rounds and the Telegram grant ledger, straight from the platform books.</p>
+      <div style="margin-top:10px"><button id="btn-games" class="ghost" onclick="loadGames()">Load arcade &amp; grants</button></div>
+      <div id="g-summary" class="kv" style="margin-top:10px"></div>
+      <div id="g-table" style="margin-top:6px"></div>
+      <div id="g-msg" class="msg"></div>
+    </div>
+
+    <!-- CONTROLS (security-panel + ceo-broadcast port) -->
+    <div class="card">
+      <h2>Controls — dispatch the mesh (the CEO levers)</h2>
+      <p class="small mut" style="margin:6px 0 10px">
+        These buttons drive GitHub Actions the same way the original console drove the Render services — but on the open mesh:
+        each lever dispatches a workflow that does exactly one named job, and every run is logged in the Actions tab.
+        The vault PAT needs <span class="mono">Actions:write</span> for dispatches and <span class="mono">Contents:write</span> for the rest of the desk.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px">
+        <button class="ghost" onclick="dispatchWf('fe99lo/PesaRail','roster-extract.yml',null,'roster refresh')">Refresh roster (live DB → private CSVs)</button>
+        <button class="ghost" onclick="dispatchWf('fe99lo/pesarail-mesh','mesh-relay.yml',null,'relay tick')">Run relay node now</button>
+        <button class="ghost" onclick="dispatchWf('fe99lo/pesarail-mesh','bot-wire.yml',null,'bot re-wire')">Re-wire bot commands + menu</button>
+        <button class="ghost" onclick="dispatchWf('fe99lo/pesarail-mesh','keepalive.yml',null,'mesh probe')">Probe mesh health</button>
+      </div>
+      <hr style="border-color:var(--line); margin:14px 0">
+      <h3 style="font-size:15px; margin-bottom:4px">Feature switches — SystemSetting writes (live platform DB)</h3>
+      <p class="small mut" style="margin:4px 0 8px">Writes go through <span class="mono">settings-write.yml</span> → psql against the platform Postgres (<span class="mono">PG_BACKUP_URL</span> secret). Kill-switches included.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <input id="set-key" type="text" placeholder="setting key (e.g. soko_blocks_enabled)" style="max-width:320px">
+        <input id="set-val" type="text" placeholder="value (e.g. 0 or 1)" style="max-width:160px">
+        <button onclick="writeSetting()">Write setting</button>
+        <button class="ghost" onclick="quickSetting('soko_blocks_enabled','0')">Kill Soko</button>
+        <button class="ghost" onclick="quickSetting('soko_blocks_enabled','1')">Resume Soko</button>
+      </div>
+      <hr style="border-color:var(--line); margin:14px 0">
+      <h3 style="font-size:15px; margin-bottom:4px">Broadcast — message the Telegram members (ceo-broadcast port)</h3>
+      <p class="small mut" style="margin:4px 0 8px">Sends one message to every chat that linked a wallet via the relay (<span class="mono">bot-registry.json</span>), through <span class="mono">broadcast.yml</span>.</p>
+      <textarea id="bc-text" rows="2" placeholder="Message to your linked members…" style="width:100%; max-width:640px"></textarea>
+      <div style="margin-top:8px"><button onclick="broadcastTg()">Send broadcast</button></div>
+      <div id="c-msg" class="msg"></div>
+    </div>
   </div>
 
   <!-- JOURNAL -->
@@ -979,10 +1058,175 @@ async function loadRoster(){
   }
 }
 
+
+/* ---- dashboard port: treasury, money trail, wallets, kyc, games, controls ---- */
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function hzAcc(addr){ return jget('https://horizon.stellar.org/accounts/' + addr); }
+function hzPay(addr, limit){ return jget('https://horizon.stellar.org/accounts/' + addr + '/payments?limit=' + (limit||8) + '&order=desc'); }
+const SYS_ACCOUNTS = [
+  { addr: 'GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC', role: 'pUSD v1 issuer' },
+  { addr: 'GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI', role: 'pUSD vault / live treasury' },
+  { addr: 'GAPA2CVKZFFOVFKTU7MVHWLW6PNW6AKIL4ZBOBPI3DHJYKO7NL7J723Q', role: 'distribution (watch-only in books)' },
+  { addr: 'GCCIAQLMI5JWXAGZKJUJZBQPOCXJZTIK7227RGPAB3T7KIV3ZGILRGWC', role: 'pUSD v2 issuer (2-of-3, migration-ready)' }
+];
+function balOf(acc, code){
+  const b = (acc.balances || []).find(x => (x.asset_type === 'native' && code === 'XLM') || x.asset_code === code);
+  if (!b) return '—';
+  const n = Number(b.balance); return n.toLocaleString(undefined, {maximumFractionDigits: 4});
+}
+async function loadTreasury(){
+  const msg = $('t-msg'); msg.className = 'msg mut'; msg.textContent = 'reading the four system accounts from Horizon…';
+  try{
+    const results = await Promise.all(SYS_ACCOUNTS.map(a => hzAcc(a.addr).catch(e => ({err: String(e.message || e)}))));
+    let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+      + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">account</th><th>role</th><th>XLM</th><th>PUSD</th><th>PESA</th></tr>';
+    results.forEach((acc, i) => {
+      const a = SYS_ACCOUNTS[i];
+      if (acc.err){ html += '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px" class="mono">' + a.addr.slice(0,10) + '…</td><td>' + a.role + '</td><td colspan="3" class="mut">unreachable</td></tr>'; return; }
+      html += '<tr style="border-top:1px solid var(--line)">'
+        + '<td style="padding:6px 8px" class="mono">' + a.addr.slice(0,10) + '…' + a.addr.slice(-4) + '</td>'
+        + '<td>' + esc(a.role) + '</td>'
+        + '<td>' + balOf(acc, 'XLM') + '</td><td>' + balOf(acc, 'PUSD') + '</td><td>' + balOf(acc, 'PESA') + '</td></tr>';
+    });
+    html += '</table></div>';
+    $('t-table').innerHTML = html;
+    msg.className = 'msg ok'; msg.textContent = 'Treasury read live from the public ledger.';
+  }catch(e){ msg.className = 'msg bad'; msg.textContent = 'treasury read failed: ' + (e.message || e); }
+}
+async function loadMoneyTrail(){
+  const msg = $('mt-msg'); msg.className = 'msg mut'; msg.textContent = 'reading recent payments…';
+  try{
+    const all = [];
+    const packs = await Promise.all(SYS_ACCOUNTS.slice(0, 3).map(a => hzPay(a.addr, 8).catch(() => ({_embedded: {records: []}}))));
+    packs.forEach((p, i) => {
+      for (const r of (p._embedded && p._embedded.records) || []){
+        all.push({ acc: SYS_ACCOUNTS[i].addr.slice(0,6) + '…', at: r.created_at, type: r.type,
+          amount: r.amount, code: r.asset_type === 'native' ? 'XLM' : (r.asset_code || '?'),
+          dir: r.source_account === SYS_ACCOUNTS[i].addr ? 'out' : 'in' });
+      }
+    });
+    all.sort((x, y) => (y.at || '').localeCompare(x.at || ''));
+    if (!all.length){ $('mt-table').innerHTML = '<p class="small mut">no recent payments found</p>'; }
+    else{
+      let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+        + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">when (UTC)</th><th>account</th><th>type</th><th>amount</th><th>dir</th></tr>';
+      for (const t of all.slice(0, 20)){
+        html += '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px" class="small">' + esc((t.at || '').replace('T',' ').slice(0,19)) + '</td>'
+          + '<td class="mono small">' + esc(t.acc) + '</td><td>' + esc(t.type) + '</td>'
+          + '<td>' + esc(t.amount) + ' ' + esc(t.code) + '</td><td>' + esc(t.dir) + '</td></tr>';
+      }
+      html += '</table></div>';
+      $('mt-table').innerHTML = html;
+    }
+    msg.className = 'msg ok'; msg.textContent = 'Money trail refreshed.';
+  }catch(e){ msg.className = 'msg bad'; msg.textContent = 'money trail failed: ' + (e.message || e); }
+}
+async function loadWallets(){
+  const msg = $('w-msg'); msg.className = 'msg mut'; msg.textContent = 'reading wallet roster + live balances…';
+  try{
+    const rows = await fetchPrivateCsv('CryptoWallet');
+    const mainnet = rows.filter(r => (r.network || '').toUpperCase() === 'MAINNET' && r.stellarPublicKey);
+    const bals = await Promise.all(mainnet.slice(0, 40).map(r =>
+      jget('https://horizon.stellar.org/accounts/' + r.stellarPublicKey).then(a => balOf(a, 'XLM')).catch(() => '—')));
+    let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+      + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">label</th><th>network</th><th>role</th><th>custody</th><th>funded</th><th>live XLM</th><th>address</th></tr>';
+    rows.forEach((r, i) => {
+      const live = (r.network || '').toUpperCase() === 'MAINNET' ? (bals[mainnet.indexOf(r)] || '—') : '—';
+      html += '<tr style="border-top:1px solid var(--line)">'
+        + '<td style="padding:6px 8px">' + esc(r.label || '—') + '</td>'
+        + '<td>' + esc(r.network || '—') + '</td><td>' + esc(r.role || '—') + '</td>'
+        + '<td>v' + esc(r.custodyVersion || '?') + '</td>'
+        + '<td>' + esc(r.isFunded || '—') + '</td>'
+        + '<td>' + esc(live) + '</td>'
+        + '<td class="mono small">' + esc(shortAddr(r.stellarPublicKey)) + '</td></tr>';
+    });
+    html += '</table></div><p class="small mut">showing all ' + rows.length + ' rows · ' + mainnet.length + ' on MAINNET</p>';
+    $('w-table').innerHTML = html;
+    msg.className = 'msg ok'; msg.textContent = 'Wallets loaded. Seeds stay sealed — only public keys and live balances shown.';
+  }catch(e){ msg.className = 'msg bad'; msg.textContent = 'wallet roster read failed: ' + (e.message || e) + ' — the vault PAT needs fe99lo/PesaRail read (re-run First-time setup with the dual-repo PAT).'; }
+}
+async function loadKyc(){
+  const msg = $('k-msg'); msg.className = 'msg mut'; msg.textContent = 'reading the KYC register…';
+  try{
+    const rows = await fetchPrivateCsv('KycProfile');
+    const byStatus = {};
+    rows.forEach(r => { const s = r.status || 'unknown'; byStatus[s] = (byStatus[s] || 0) + 1; });
+    $('k-summary').innerHTML = '<span class="k">register</span><span class="v">' + rows.length + ' profiles · ' +
+      Object.entries(byStatus).map(([s, n]) => esc(s) + ': ' + n).join(' · ') + '</span>';
+    let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+      + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">name</th><th>nationality</th><th>tier</th><th>status</th><th>risk</th><th>created</th></tr>';
+    for (const r of rows.slice(0, 100)){
+      html += '<tr style="border-top:1px solid var(--line)">'
+        + '<td style="padding:6px 8px">' + esc(r.fullName || '—') + '</td>'
+        + '<td>' + esc(r.nationality || '—') + '</td><td>' + esc(r.tier || '—') + '</td>'
+        + '<td>' + esc(r.status || '—') + '</td><td>' + esc(r.riskScore || '—') + '</td>'
+        + '<td class="small">' + esc((r.createdAt || '').slice(0, 10)) + '</td></tr>';
+    }
+    html += '</table></div>';
+    $('k-table').innerHTML = html;
+    msg.className = 'msg ok'; msg.textContent = 'KYC register loaded (private — nothing here is public).';
+  }catch(e){ msg.className = 'msg bad'; msg.textContent = 'KYC read failed: ' + (e.message || e) + ' — the vault PAT needs fe99lo/PesaRail read (re-run First-time setup with the dual-repo PAT).'; }
+}
+async function loadGames(){
+  const msg = $('g-msg'); msg.className = 'msg mut'; msg.textContent = 'reading arcade + grants…';
+  try{
+    const [profiles, scores, grants] = await Promise.all([
+      fetchPrivateCsv('GameProfile'), fetchPrivateCsv('GameScore'), fetchPrivateCsv('TelegramGrant')
+    ]);
+    profiles.sort((a, b) => (Number(b.pesa) || 0) - (Number(a.pesa) || 0));
+    $('g-summary').innerHTML = '<span class="k">state</span><span class="v">' + profiles.length + ' players · ' +
+      scores.length + ' recorded rounds · ' + grants.length + ' grant records</span>';
+    let html = '<div style="overflow-x:auto"><table style="width:100%; border-collapse:collapse; font-size:13px">'
+      + '<tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">player</th><th>XP</th><th>in-game PESA</th><th>streak</th><th>best</th></tr>';
+    for (const p of profiles.slice(0, 25)){
+      html += '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">' + esc(p.handle || '—') + '</td>'
+        + '<td>' + esc(p.xp || 0) + '</td><td>' + esc(p.pesa || 0) + '</td>'
+        + '<td>' + esc(p.streakCount || 0) + '</td><td>' + esc(p.lastScore || p.best || '—') + '</td></tr>';
+    }
+    html += '</table></div>';
+    if (grants.length){
+      html += '<p class="small mut" style="margin-top:8px">Telegram grants: ' + grants.length + ' records — ' +
+        esc(grants.filter(g => (g.status || '').toUpperCase() === 'SETTLED').length) + ' settled, total ' +
+        esc(grants.reduce((s, g) => s + (Number(g.amount) || 0), 0).toFixed(2)) + ' PESA granted</p>';
+    }
+    $('g-table').innerHTML = html;
+    msg.className = 'msg ok'; msg.textContent = 'Arcade state loaded.';
+  }catch(e){ msg.className = 'msg bad'; msg.textContent = 'arcade read failed: ' + (e.message || e); }
+}
+async function dispatchWf(ownerRepo, wf, inputs, label){
+  const msg = $('c-msg'); msg.className = 'msg mut';
+  msg.textContent = 'dispatching ' + label + ' → ' + ownerRepo + ' …';
+  try{
+    const body = { ref: 'main' };
+    if (inputs) body.inputs = inputs;
+    await ghApi('POST', 'repos/' + ownerRepo + '/actions/workflows/' + wf + '/dispatches', body);
+    msg.className = 'msg ok';
+    msg.textContent = label + ' dispatched — watch it under the Actions tab of ' + ownerRepo + '.';
+  }catch(e){
+    msg.className = 'msg bad';
+    const m = String(e.message || e);
+    msg.textContent = 'dispatch failed (' + m + ')' + (m.includes('403') ? ' — the vault PAT lacks Actions:write on ' + ownerRepo + '; re-run First-time setup with a PAT that has both repos + Actions:write.' : '');
+  }
+}
+function quickSetting(key, val){
+  $('set-key').value = key; $('set-val').value = val; writeSetting();
+}
+function writeSetting(){
+  const k = ($('set-key').value || '').trim(), v = ($('set-val').value || '').trim();
+  if (!k || !v){ $('c-msg').className = 'msg bad'; $('c-msg').textContent = 'enter both a setting key and a value.'; return; }
+  if (!/^[a-z0-9_.-]+$/i.test(k)){ $('c-msg').className = 'msg bad'; $('c-msg').textContent = 'setting key may only contain letters, digits, dot, dash, underscore.'; return; }
+  dispatchWf('fe99lo/PesaRail', 'settings-write.yml', { setting_key: k, setting_value: v }, 'setting write ' + k + '=' + v);
+}
+function broadcastTg(){
+  const t = ($('bc-text').value || '').trim();
+  if (!t){ $('c-msg').className = 'msg bad'; $('c-msg').textContent = 'write a message first.'; return; }
+  dispatchWf('fe99lo/pesarail-mesh', 'broadcast.yml', { message: t.slice(0, 900) }, 'telegram broadcast');
+}
+
 function boot(){
   $('pat-status').textContent = pat() ? 'PAT active (from the encrypted vault or pasted this session).' : 'Read-only mode — the vault has no PAT yet; run First-time setup on the gate, or paste a token here.';
   $('pat-status').className = 'msg mut';
-  loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon();
+  loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon(); loadTreasury(); loadMoneyTrail();
   loadTon();
   loadRoster();
 }

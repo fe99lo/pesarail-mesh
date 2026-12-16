@@ -1,0 +1,47 @@
+name: broadcast
+# CEO broadcast leg — send ONE message to every chat that linked a wallet via
+# the relay (data/bot-registry.json, field tgId). Dispatched from the CEO desk
+# (Controls). The bot token stays sealed in repo secrets; the message text is
+# the only input. A delivery log is committed for the audit trail.
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "Message to send to linked members"
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: broadcast
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to every linked chat
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -uo pipefail
+          if [ -z "${TG_BOT_TOKEN:-}" ]; then echo "TG_BOT_TOKEN not sealed yet"; exit 1; fi
+          API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
+          SENT=0; FAILED=0
+          CHATS=$(jq -r '.links[]? | (.tgId // empty)' data/bot-registry.json 2>/dev/null | sort -u)
+          for chat in $CHATS; do
+            if curl -s -X POST "$API/sendMessage" -H 'Content-Type: application/json' \
+                 -d "$(jq -n --arg c "$chat" --arg m "$MSG" '{chat_id:$c, text:$m}')" | grep -q '"ok":true'; then
+              SENT=$((SENT+1))
+            else
+              FAILED=$((FAILED+1))
+            fi
+            sleep 0.4
+          done
+          echo "sent=$SENT failed=$FAILED"
+          jq -n --arg at "$(date -u +%FT%TZ)" --arg m "$MSG" --arg s "$SENT" --arg f "$FAILED" \
+            '{at:$at, message:$m, sent:($s|tonumber), failed:($f|tonumber)}' >> data/broadcast-log.jsonl
+          git config user.name "pesarail-ops"
+          git config user.email "ops@users.noreply.github.com"
+          git add data/broadcast-log.jsonl
+          git commit -m "broadcast log $at: sent=$SENT failed=$FAILED" || echo "nothing to commit"
+          git push || echo "push deferred to next relay tick"
