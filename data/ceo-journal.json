@@ -33,6 +33,14 @@
       "note": "Telegram bot re-pointed to https://rectangle.co.ke/miniapp/ via desk (menu+commands, webhook cleared)",
       "prev": "cde8fa6fedccd4c927cba5e5e22a73e36de624f02fdda13a8362238c5171a2ce",
       "hash": "000f8359a2e5c9a8e56a82ae6d2a81cab9c9dab2ff25eb0f17b2fb689179750b"
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-16T13:30:31Z",
+      "actor": "ceo-desk",
+      "note": "Telegram bot re-pointed to https://rectangle.co.ke/miniapp/ via desk (menu+commands, webhook cleared)",
+      "prev": "000f8359a2e5c9a8e56a82ae6d2a81cab9c9dab2ff25eb0f17b2fb689179750b",
+      "hash": "7974272c07d92a77cc7c06c1419dd07d0e6f56f33802c4cae04cc448a44e1708"
     }
   ]
 }
