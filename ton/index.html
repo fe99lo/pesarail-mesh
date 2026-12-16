@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TON Bridge — PesaRail by Rectangle</title>
+<meta name="description" content="The TON leg of the PesaRail corridor: native-TON buy path, USDT-jetton transfers and payouts — observed by a custody-locked watcher, reported honestly from the live status channel.">
+<meta name="theme-color" content="#070d17">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#070d17;--panel:#0d1526;--panel2:#101a30;--line:#1d2b47;--text:#e7eef8;--muted:#8fa4c2;--accent:#12d18e;--accent2:#5b9bf8;--warn:#f0b429;--radius:14px;--ton:#0098ea}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header{position:sticky;top:0;z-index:10;background:rgba(7,13,23,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand small{color:var(--muted);font-weight:500}
+nav.links{display:flex;gap:18px;overflow-x:auto;max-width:70vw;-webkit-overflow-scrolling:touch}
+nav.links a{color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
+nav.links a:hover{color:var(--text);text-decoration:none}
+.hero{padding:64px 0 54px;border-bottom:1px solid var(--line);background:radial-gradient(900px 420px at 15% -10%, rgba(0,152,234,.14), transparent 60%),radial-gradient(700px 380px at 90% 0%, rgba(18,209,142,.10), transparent 55%)}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ton);border:1px solid rgba(0,152,234,.35);background:rgba(0,152,234,.08);padding:6px 12px;border-radius:999px;margin-bottom:22px}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--ton);box-shadow:0 0 0 4px rgba(0,152,234,.15)}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.12;font-weight:800;letter-spacing:-.5px;max-width:760px}
+h1 .gr{color:var(--ton)}
+.lead{color:var(--muted);font-size:17px;max-width:680px;margin:18px 0 26px}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid transparent}
+.btn.primary{background:var(--accent);color:#04120b}
+.btn.ghost{border-color:var(--line);color:var(--text);background:rgba(255,255,255,.02)}
+.btn.ghost:hover{border-color:var(--accent);text-decoration:none}
+.btn.primary:hover{text-decoration:none;filter:brightness(1.08)}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+section{padding:64px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:none}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+h2{font-size:clamp(24px,3.2vw,34px);font-weight:780;letter-spacing:-.4px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:34px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px}
+@media(max-width:760px){.grid,.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:border-color .2s}
+.card:hover{border-color:#2a3d63}
+.card h3{font-size:16.5px;font-weight:700;margin-bottom:8px}
+.card p{color:var(--muted);font-size:14.5px}
+.card p b{color:var(--text);font-weight:600}
+.tag{display:inline-block;margin-top:12px;font-size:11.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--accent2)}
+table{width:100%;border-collapse:collapse;margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+th,td{padding:12px 16px;text-align:left;font-size:14.5px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12px;letter-spacing:1px;text-transform:uppercase;background:var(--panel2)}
+tr:last-child td{border-bottom:none}
+td.v{font-weight:700;font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.kv .k{color:var(--muted)}.kv .v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;overflow-wrap:anywhere}
+.note{margin-top:20px;padding:15px 17px;border-radius:12px;border:1px solid rgba(240,180,41,.35);background:rgba(240,180,41,.07);color:#e8d8a8;font-size:14px}
+.note b{color:var(--warn)}
+.note.ok{border-color:rgba(18,209,142,.35);background:rgba(18,209,142,.07);color:#b9ecd6}
+.note.ok b{color:var(--accent)}
+.pipe{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px;align-items:stretch}
+.pipe .step{flex:1;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;font-size:13.5px;color:var(--muted);position:relative}
+.pipe .step b{display:block;color:var(--text);font-size:14.5px;margin-bottom:4px}
+.pipe .step .n{display:inline-block;width:26px;height:26px;line-height:26px;border-radius:50%;background:rgba(0,152,234,.15);color:var(--ton);font-weight:800;margin-bottom:8px}
+.pipe .arrow{align-self:center;color:var(--muted);font-size:18px}
+footer{padding:42px 0 56px;color:var(--muted);font-size:13.5px}
+footer .cols{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+footer a{color:var(--muted)}footer a:hover{color:var(--accent)}
+.fineprint{margin-top:24px;border-top:1px solid var(--line);padding-top:18px;color:#647d9f}
+.live{color:var(--accent);font-size:12px}
+@media(max-width:640px){.pipe .arrow{display:none}.pipe .step{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
+      PesaRail&nbsp;<small>by Rectangle</small>
+    </div>
+    <nav class="links">
+      <a href="/">Home</a><a href="https://rectangle.co.ke/wallet/">Wallet</a><a href="https://rectangle.co.ke/telegram-app/">PESA App</a><a href="/TON_BRIDGE.md">Spec</a><a href="https://github.com/fe99lo/pesarail-mesh">Source</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="badge" id="bridge-badge"><span class="dot"></span> TON bridge status · loading live channel…</span>
+    <h1>Telegram's chain, wired to the <span class="gr">corridor</span>.</h1>
+    <p class="lead">The TON leg connects the chain that lives inside Telegram to the PesaRail corridor: users send native TON or USDT-jettons to the custody address with a memo, a depth-finality watcher confirms, and PESA / PUSD are delivered on Stellar. Payouts run the same pipe in reverse.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://rectangle.co.ke/wallet/">Get a corridor wallet</a>
+      <a class="btn ghost" href="/TON_BRIDGE.md">Read the full spec</a>
+      <a class="btn ghost" href="https://rectangle.co.ke/data/ton-bridge.json">Raw status channel</a>
+    </div>
+  </div>
+</div>
+
+<section id="status">
+  <div class="wrap">
+    <div class="eyebrow">Live status channel</div>
+    <h2>Reported honestly, every relay cycle.</h2>
+    <p class="lead">The numbers below load from the published status channel — the mesh watcher polls toncenter and commits what it actually sees. Nothing on this page is hardcoded.</p>
+    <div class="card" style="margin-top:26px">
+      <div class="kv"><span class="k">TON chain head (seqno)</span><span class="v" id="tb-head">…</span></div>
+      <div class="kv"><span class="k">custody provisioning</span><span class="v" id="tb-custody">…</span></div>
+      <div class="kv"><span class="k">custody deposit address</span><span class="v" id="tb-addr">…</span></div>
+      <div class="kv"><span class="k">watcher</span><span class="v" id="tb-monitor">…</span></div>
+      <div class="kv"><span class="k">native deposits seen (last poll)</span><span class="v" id="tb-deposits">…</span></div>
+      <div class="kv"><span class="k">required depth · dedup · memo policy</span><span class="v" id="tb-policy">…</span></div>
+      <div class="kv"><span class="k">status updated</span><span class="v" id="tb-updated">…</span></div>
+    </div>
+    <div class="note" id="tb-note"><b>Custody ceremony pending.</b> The bridge does not move value until the custody deposit address and its jetton wallet are provisioned — that is an operational key-ceremony step, deliberately not simulated. Every other module (watcher, decision core, payout builder, status channel) is finalized and observable.</div>
+  </div>
+</section>
+
+<section id="rails">
+  <div class="wrap">
+    <div class="eyebrow">The three rails</div>
+    <h2>Two ways in, one way out.</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>TON → PESA (buy path)</h3>
+        <p>Send <b>native TON</b> with the corridor memo to the custody deposit address → the watcher confirms at depth-2 finality → the decision core authorizes → <b>PESA delivered on Stellar</b>.</p>
+        <span class="tag">code finalized · awaiting custody + host</span>
+      </div>
+      <div class="card">
+        <h3>USDT-TON rail</h3>
+        <p>Send the accepted <b>USDT jetton (TEP-74)</b> → same pipeline → <b>PUSD / PESA out on Stellar</b>. Jetton transfers are observed on the custody jetton wallet, same memo discipline.</p>
+        <span class="tag">code finalized · jetton wallet provisioning next</span>
+      </div>
+      <div class="card">
+        <h3>Payout (PesaRail → TON)</h3>
+        <p>The decision core emits unsigned intents; the host executes a <b>TEP-74 jetton transfer</b> built byte-identically by the Go and C++ builders — verified against golden vectors so both implementations can never disagree.</p>
+        <span class="tag">builder finalized · Go + C++ parity proven</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pipeline">
+  <div class="wrap">
+    <div class="eyebrow">How a deposit becomes PESA</div>
+    <h2>The pipe, end to end.</h2>
+    <div class="pipe">
+      <div class="step"><span class="n">1</span><b>Send</b>TON or USDT + memo to the custody address</div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="n">2</span><b>Watch</b>toncenter polled · depth-2 finality · dedup by hash</div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="n">3</span><b>Authorize</b>decision core: idempotency, invariants, rate bounds</div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="n">4</span><b>Deliver</b>PESA / PUSD paid on Stellar · public tx hash</div>
+    </div>
+    <p class="lead" style="margin-top:24px">Every emission between the watcher and the decision core is HMAC-signed; the decision core keeps a hash-chained audit ledger with a C SHA-256 kernel. The payout side never holds a key inside the decision core — the host executes intents, so the brain and the hands are separated.</p>
+  </div>
+</section>
+
+<section id="ops">
+  <div class="wrap">
+    <div class="eyebrow">Operations</div>
+    <h2>What remains, plainly.</h2>
+    <table>
+      <tr><th>Module</th><th>State</th></tr>
+      <tr><td>ton-watcher observer (toncenter v2 client)</td><td class="v">production-grade</td></tr>
+      <tr><td>gw-core decision oracle + audit ledger</td><td class="v">finalized</td></tr>
+      <tr><td>Payout builders (Go <span class="mono">payout.go</span> + C++ <span class="mono">ton-bridge-watch</span>)</td><td class="v">finalized · golden-vector parity</td></tr>
+      <tr><td>Mesh status channel (<span class="mono">data/ton-bridge.json</span>)</td><td class="v">live · every relay cycle</td></tr>
+      <tr><td>Custody deposit address + jetton wallet</td><td class="v" style="color:var(--warn)">ceremony pending</td></tr>
+      <tr><td>Host execution slot (payout intents)</td><td class="v" style="color:var(--warn)">pending host</td></tr>
+    </table>
+    <div class="note ok"><b>Where to watch.</b> The relay commits the live channel every 30 minutes and the bot reports it on <b style="color:var(--accent)">/bridge</b>. When the custody ceremony lands, this page and the bot flip to the live address automatically — no code changes, just the channel updating.</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap cols">
+    <div>
+      <div class="brand" style="margin-bottom:10px">
+        <svg width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
+        PesaRail&nbsp;<small>by Rectangle</small>
+      </div>
+      <p>Telegram's chain, wired to the corridor.<br>Observed honestly, delivered on Stellar.</p>
+    </div>
+    <div>
+      <p><b>Links</b></p>
+      <p><a href="https://rectangle.co.ke/">PesaRail home</a></p>
+      <p><a href="https://rectangle.co.ke/wallet/">Create a wallet</a></p>
+      <p><a href="/TON_BRIDGE.md">Full specification (v1.0)</a></p>
+      <p><a href="https://github.com/fe99lo/pesarail-mesh">Open source</a></p>
+    </div>
+  </div>
+  <div class="wrap fineprint">Status figures are relayed from toncenter by the mesh watcher and committed to the public data channel; no dedicated servers are involved. © 2026 Rectangle · rectangle.co.ke</div>
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+function ago(ts){ if(!ts) return ''; const s=(Date.now()-new Date(ts))/1000;
+  if(s<90) return Math.round(s)+'s ago'; if(s<5400) return Math.round(s/60)+'m ago';
+  if(s<172800) return Math.round(s/3600)+'h ago'; return Math.round(s/86400)+'d ago'; }
+async function load(){
+  try{
+    const d=await (await fetch('/data/ton-bridge.json',{cache:'no-store'})).json();
+    $('bridge-badge').innerHTML = '<span class="dot"></span> TON bridge · watcher live · custody ' + (d.custodyProvisioned ? 'provisioned' : 'ceremony pending');
+    $('tb-head').textContent = d.chainHeadSeqno!=null ? Number(d.chainHeadSeqno).toLocaleString() : '—';
+    $('tb-custody').textContent = d.custodyProvisioned ? 'provisioned ✓' : 'not yet (ceremony pending)';
+    $('tb-custody').style.color = d.custodyProvisioned ? 'var(--accent)' : 'var(--warn)';
+    $('tb-addr').textContent = d.custodyAddress || 'available after the custody ceremony';
+    $('tb-monitor').textContent = (d.monitor && d.monitor.tool) || '—';
+    $('tb-deposits').textContent = (d.monitor && d.monitor.nativeDepositsLastPoll!=null) ? d.monitor.nativeDepositsLastPoll : '—';
+    const p=d.policy||{};
+    $('tb-policy').textContent = (p.requiredDepth!=null?('depth '+p.requiredDepth):'—') + ' · ' + (p.dedup||'—') + ' · ' + (p.memoDiscipline||'—');
+    $('tb-updated').textContent = (d.updatedAt||'—').replace('T',' ').slice(0,19) + ' UTC · ' + ago(d.updatedAt);
+  }catch(e){
+    $('bridge-badge').innerHTML = '<span class="dot" style="background:var(--warn)"></span> status channel unreachable — retrying';
+    setTimeout(load, 60000);
+  }
+}
+load(); setInterval(load, 120000);
+</script>
+</body>
+</html>

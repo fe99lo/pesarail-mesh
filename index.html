@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PesaRail — the rails behind pUSD · by Rectangle</title>
+<meta name="theme-color" content="#070d17">
 <meta name="description" content="PesaRail is the multi-bank deposit rail and reserve-attested stablecoin engine built by Rectangle — connecting bank accounts, mobile money and Stellar into one borderless system for pUSD. Live prices and network activity are relayed to this page without any dedicated server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -35,7 +36,11 @@
   nav.links{display:flex; gap:22px}
   nav.links a{color:var(--muted); font-size:14px; font-weight:500}
   nav.links a:hover{color:var(--text); text-decoration:none}
-  @media(max-width:720px){ nav.links{display:none} }
+  @media(max-width:720px){
+    .nav{height:auto; padding:10px 0; flex-direction:column; align-items:flex-start; gap:8px}
+    nav.links{display:flex; gap:14px; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; padding-bottom:2px}
+    nav.links a{white-space:nowrap; font-size:13px}
+  }
 
   .hero{
     padding:84px 0 66px;
@@ -101,6 +106,8 @@
     padding:24px;
   }
   .card h3{font-size:17px; font-weight:700; margin-bottom:10px}
+  .card{transition:border-color .2s, transform .2s}
+  .card:hover{border-color:#2a3d63; transform:translateY(-2px)}
   .card p{color:var(--muted); font-size:14.5px}
   .card p b{color:var(--text); font-weight:600}
   .tag{display:inline-block; margin-top:14px; font-size:11.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--accent2)}
@@ -158,7 +165,9 @@
       <a href="#reserves">Reserves</a>
       <a href="#activity">Activity</a>
       <a href="#developers">Developers</a>
-      <a href="miniapp/">Miniapp</a>
+      <a href="#two-assets">PESA</a>
+      <a href="ton/">TON Bridge</a>
+      <a href="telegram-app/">PESA App</a>
     </nav>
   </div>
 </header>
@@ -170,6 +179,7 @@
     <p class="sub">PesaRail is the multi-bank deposit rail and stablecoin engine developed by Rectangle — connecting bank accounts, mobile money and the Stellar network into one borderless system that mints, moves and proves pUSD.</p>
     <div class="cta">
       <a class="btn primary" href="wallet/">Create a free wallet</a>
+      <a class="btn ghost" href="telegram-app/">Open the PESA App</a>
       <a class="btn ghost" href="games/">Play games — no install needed</a>
       <a class="btn ghost" href="#reserves">Verify the reserves</a>
     </div>
@@ -211,15 +221,40 @@
       </div>
       <div class="card">
         <h3>Telegram leg &amp; miniapp</h3>
-        <p>The PesaRail Telegram bot gives holders a conversational interface to balances, conversions and attestations, with a wallet <b>miniapp</b> that now runs serverlessly on this site. The next step — under active research — is carrying the bot's logic inside the <b>TON environment</b> so it lives on-chain rather than on any single rented server.</p>
+        <p>The PesaRail Telegram bot is the whole app now — <b>My Wallet, Buy PESA, Send, Market, How it works, About</b> with an inline menu, and the <b>PESA App</b> (Home · Buy · Send · Stake · History) runs serverlessly on this site over the live ledger. Your original wallet follows you: link once, use it on web, in the bot, in the app. The next step — under active research — is carrying the bot's logic inside the <b>TON environment</b> so it lives on-chain rather than on any single rented server.</p>
         <span class="tag">Miniapp live · Bot rehoming · TON-native next</span>
       </div>
       <div class="card">
         <h3>TON bridge</h3>
-        <p>The finalized <a href="TON_BRIDGE.md">TON leg</a>: native-TON buy path and USDT-jetton transfers (TEP-74) observed by a custody-locked watcher — depth-2 finality, hash dedup, memo discipline — feeding an HMAC-signed event stream into the decision core. The <a href="https://rectangle.co.ke/data/ton-bridge.json">live status channel</a> reports chain head and custody state honestly.</p>
+        <p>The finalized <a href="ton/">TON bridge</a> (<a href="TON_BRIDGE.md">spec</a>): native-TON buy path and USDT-jetton transfers (TEP-74) observed by a custody-locked watcher — depth-2 finality, hash dedup, memo discipline — feeding an HMAC-signed event stream into the decision core. The <a href="https://rectangle.co.ke/data/ton-bridge.json">live status channel</a> reports chain head and custody state honestly.</p>
         <span class="tag">Spec finalized · Observer hardened · Custody ceremony pending</span>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="two-assets">
+  <div class="wrap">
+    <div class="eyebrow">Two assets, one network</div>
+    <h2>Two different things live here — know the difference</h2>
+    <p class="lead">Rectangle runs two distinct assets on the same rail. PESA is the stake you hold; PUSD is the money you spend. They are different assets and never interchangeable.</p>
+    <div class="grid">
+      <div class="card" style="border-color:rgba(240,180,41,.4)">
+        <h3 style="color:var(--warn)">PESA — growth asset</h3>
+        <p>Rectangle's growth asset. <b>Fixed supply of 100,000,000</b>, minted once at genesis — the price is discovered by the open market.</p>
+        <p><b>Market-priced — moves up AND down.</b> Use it for owning a stake in the network: staking rewards, buyback-burn, fee tiers. Not for paying.</p>
+        <p>Value can fall as well as rise. Never treat a PESA balance as spendable money.</p>
+        <span class="tag">DEX wall · fill desk 100–10,000 PESA per fill · issuer locked</span>
+      </div>
+      <div class="card" style="border-color:rgba(18,209,142,.4)">
+        <h3 style="color:var(--accent)">PUSD — stable · $1</h3>
+        <p>Rectangle's digital dollar. <b>1 PUSD targets $1.00</b> and is backed 1:1 by KES held in a licensed bank — settled first, minted second.</p>
+        <p><b>Pegged — always worth $1.00.</b> Use it for the money you actually use: payments, savings, sending value home, funding Fill Desk purchases.</p>
+        <p>No dollar price risk. Redeemable 1:1 through the Rectangle desk.</p>
+        <span class="tag">Reserve-attested · redeemable · the money you spend</span>
+      </div>
+    </div>
+    <div class="note ok"><b>Rule of thumb — PUSD is the money you spend (always $1). PESA is the stake you hold (price moves).</b> They are different assets and never interchangeable.</div>
   </div>
 </section>
 
@@ -340,7 +375,8 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
       <p><a href="games/">PesaRail Arcade — four full games, right in your browser. No install.</a></p>
       <p><a href="wallet/">Create a pUSD wallet — self-custody, in your browser</a></p>
       <p><a href="https://github.com/fe99lo/pesarail-mesh">Open source — PesaRail Mesh (source &amp; data channel)</a></p>
-      <p><a href="miniapp/">pUSD Miniapp (Telegram-ready)</a></p>
+      <p><a href="telegram-app/">The PESA App — wallet, buy, send, stake, history</a></p>
+      <p><a href="ton/">TON bridge — Telegram's chain to the corridor</a></p>
     </div>
   </div>
   <div class="wrap fineprint">
@@ -390,6 +426,14 @@ async function renderStrip(){
   const syms=['XLM','BTC','USDC','USDT'];
   let html=syms.map(s=>`<div class="chip"><span>${s}</span><b>${usd(pr.usd[s])}</b><small>${fx&&pr.usd[s]!=null?('KES '+num(pr.usd[s]*fx.v)):'KES —'}</small></div>`).join('');
   html+=`<div class="chip"><span>pUSD</span><b>$1.00</b><small>${fx?('KES '+num(fx.v)):'KES —'} · peg 1:1</small></div>`;
+  try{
+    const PESA_ISSUER='GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M';
+    const ob=await jget(`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`);
+    const ask=ob&&ob.asks&&ob.asks[0];
+    if(ask){ const wp=parseFloat(ask.price);
+      html+=`<div class="chip"><span>PESA · wall</span><b>${wp.toFixed(6)} XLM</b><small>${fx?('$'+(wp*fx.v).toFixed(4)+' · '):''}${ask.amount?num(parseFloat(ask.amount))+' deep':''}</small></div>`; }
+    else html+=`<div class="chip"><span>PESA · wall</span><b>quiet</b><small>fill desk is the OTC door</small></div>`;
+  }catch(e){}
   html+=`<div class="chip src">${pr.src}${pr.ts?(' · '+ago(pr.ts)):(fx?(' · USD/KES '+num(fx.v)):'')} · refreshes 90s</div>`;
   strip.innerHTML=html;
 }

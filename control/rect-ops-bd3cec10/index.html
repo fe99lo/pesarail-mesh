@@ -71,6 +71,12 @@
   table{width:100%; border-collapse:collapse; font-size:13.5px}
   th{color:var(--muted); text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.6px; padding:6px 8px; border-bottom:1px solid var(--line)}
   td{padding:7px 8px; border-bottom:1px solid rgba(29,43,71,.5); vertical-align:top}
+  /* tab system (v5) */
+  .tabbar{display:flex; gap:6px; overflow-x:auto; margin:6px 0 14px; padding-bottom:4px; -webkit-overflow-scrolling:touch}
+  .tabbar button{background:#0a111c; border:1px solid var(--line); color:var(--mut); border-radius:10px; padding:8px 13px; font-size:13px; white-space:nowrap; cursor:pointer; font-weight:600}
+  .tabbar button.on{background:var(--amber); color:#201500; border-color:var(--amber)}
+  .tabbar button .n{opacity:.65; font-weight:500}
+  .tabpane{display:none}.tabpane.on{display:block}
   .msg{font-size:13px; min-height:18px; margin-top:8px}
   .msg.ok{color:var(--accent)} .msg.bad{color:var(--bad)} .msg.mut{color:var(--muted)}
   .warnbox{border:1px solid rgba(240,180,41,.4); background:rgba(240,180,41,.07); border-radius:10px; padding:12px 14px; font-size:13.5px; margin:10px 0}
@@ -141,6 +147,7 @@ guess reveals nothing. The vault holds your mesh PAT; after setup, the passcode 
     </div>
   </section>
 
+  <div id="tabbar" class="tabbar"></div>
   <div class="grid">
     <!-- LEG CONTROL -->
     <div class="card" style="grid-column:1/-1">
@@ -1334,7 +1341,48 @@ async function loadLedger() {
   } catch (e) { msg.className = "msg bad"; msg.textContent = "ledger read failed: " + (e.message || e); }
 }
 
+
+/* ---- v5 tab system: group cards, zero changes to card code ---- */
+const TAB_GROUPS = [
+  {name:"Overview", match:["Leg control","Data channel","Live Horizon check","Treasury \u2014 live chain","CEO journal"]},
+  {name:"Money rails", match:["Treasury release","DENIRO wire","PESA wall","Issuer ops"]},
+  {name:"Ledger & people", match:["Ledger port","Users &","Custodial wallets","KYC","Arcade & grants","Money trail"]},
+  {name:"Bot & channels", match:["Bot & channels","Telegram leg"]},
+  {name:"TON bridge", match:["TON bridge desk"]},
+  {name:"Settings & ops", match:["Controls \u2014 dispatch","Attestation push","Partner rail board"]},
+];
+function buildTabs() {
+  const grid = document.querySelector("#desk .grid");
+  if (!grid) return;
+  const cards = [...grid.querySelectorAll(":scope > .card")];
+  const panes = TAB_GROUPS.map(g => { const p = document.createElement("div"); p.className = "tabpane"; return p; });
+  const fallback = document.createElement("div"); fallback.className = "tabpane";
+  cards.forEach(card => {
+    const h2 = (card.querySelector("h2") || {}).textContent || "";
+    const gi = TAB_GROUPS.findIndex(g => g.match.some(m => h2.includes(m)));
+    (gi >= 0 ? panes[gi] : fallback).appendChild(card);
+  });
+  const bar = document.getElementById("tabbar");
+  TAB_GROUPS.forEach((g, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = esc(g.name) + ' <span class="n">' + panes[i].children.length + "</span>";
+    b.onclick = () => showTab(i);
+    bar.appendChild(b);
+  });
+  const saved = parseInt(sessionStorage.getItem("rect-tab") || "0", 10);
+  grid.style.display = "none";
+  panes.forEach(p => grid.parentNode.insertBefore(p, grid));
+  if (fallback.children.length) { grid.parentNode.insertBefore(fallback, grid); }
+  showTab(Number.isInteger(saved) && saved >= 0 && saved < panes.length ? saved : 0);
+  function showTab(i) {
+    document.querySelectorAll("#tabbar button").forEach((b, j) => b.classList.toggle("on", j === i));
+    document.querySelectorAll(".tabpane").forEach((p, j) => p.classList.toggle("on", j === i));
+    sessionStorage.setItem("rect-tab", String(i));
+  }
+}
+
 function boot(){
+  buildTabs();
   $('pat-status').textContent = pat() ? 'PAT active (from the encrypted vault or pasted this session).' : 'Read-only mode — the vault has no PAT yet; run First-time setup on the gate, or paste a token here.';
   $('pat-status').className = 'msg mut';
   loadOps(); loadJournal(); loadPartners(); loadChannel(); loadHorizon(); loadTreasury(); loadMoneyTrail();
