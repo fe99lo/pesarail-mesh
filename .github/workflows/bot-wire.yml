@@ -56,11 +56,17 @@ jobs:
 
       - name: Auto-discover the bot username (getMe → data/bot.json)
         env:
+          GH_TOKEN_API: ${{ github.token }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
         run: |
           set -euo pipefail
           UN=$(curl -s "https://api.telegram.org/bot${TG_BOT_TOKEN}/getMe" | jq -r '.result.username // ""')
           if [ -n "$UN" ]; then
-            printf '{"botUsername":"%s","updatedAt":"%s"}\n' "$UN" "$(date -u +%FT%TZ)" > data/bot.json
-            git add data/bot.json && git commit -m "bot: username discovered (@$UN)" || true
+            BODY=$(jq -n --arg u "$UN" --arg at "$(date -u +%FT%TZ)" '{message:"bot: username discovered", content: (({botUsername:$u, updatedAt:$at} | tostring) | @base64), branch:"main"}')
+            SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN_API" "https://api.github.com/repos/${{ github.repository }}/contents/data/bot.json?ref=main" | jq -r '.sha // ""')
+            jq --arg s "$SHA" '.sha = $s' <<< "$BODY" > /tmp/body.json
+            curl -s -X PUT -H "Authorization: Bearer $GH_TOKEN_API" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/data/bot.json" -d @/tmp/body.json | jq -r '.commit.sha // .message'
+          fi
+git commit -m "bot: username discovered (@$UN)" || true
           fi
