@@ -1,276 +1,216 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create a pUSD wallet — PesaRail by Rectangle</title>
-<meta name="description" content="Create a self-custody Stellar wallet for pUSD in your browser. Keys are generated locally, encrypted with your passphrase, and never touch a server — anywhere in the world, no account needed.">
-<meta name="robots" content="index">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>My Wallet — Rectangle / PesaRail</title>
+<meta name="description" content="Your PESA wallet — the original one. Two doors: Telegram or your address. PESA is the stake you hold; PUSD is the money you spend." />
 <style>
-  :root{
-    --bg:#070d17; --panel:#0d1526; --panel2:#101a30; --line:#1d2b47;
-    --text:#e7eef8; --muted:#8fa4c2; --accent:#12d18e; --accent2:#5b9bf8;
-    --warn:#f0b429; --bad:#f87171; --radius:14px;
-  }
-  *{box-sizing:border-box; margin:0; padding:0}
-  body{background:var(--bg); color:var(--text);
-    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-    -webkit-font-smoothing:antialiased}
-  a{color:var(--accent); text-decoration:none} a:hover{text-decoration:underline}
-  .wrap{max-width:880px; margin:0 auto; padding:0 20px}
-  header{border-bottom:1px solid var(--line); background:rgba(7,13,23,.9); position:sticky; top:0; z-index:10}
-  .nav{display:flex; align-items:center; justify-content:space-between; height:58px}
-  .brand{display:flex; align-items:center; gap:10px; font-weight:700}
-  .brand small{color:var(--muted); font-weight:400}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:22px; margin:18px 0}
-  h1{font-size:26px; margin:26px 0 8px}
-  h2{font-size:14px; letter-spacing:.8px; text-transform:uppercase; color:var(--muted); margin-bottom:12px}
-  .sub{color:var(--muted); max-width:640px}
-  .lead{color:var(--muted); font-size:14.5px; line-height:1.6}
-  .lead b{color:var(--text)}
-  input[type=text],input[type=password]{width:100%; background:var(--panel2); color:var(--text);
-    border:1px solid var(--line); border-radius:10px; padding:11px 13px; font:inherit; outline:none}
-  input:focus{border-color:var(--accent)}
-  button{font:inherit; cursor:pointer; border-radius:10px; padding:10px 18px; font-weight:600; border:1px solid var(--line)}
-  button.primary{background:var(--accent); color:#04121c; border-color:var(--accent)}
-  button.ghost{background:var(--panel2); color:var(--text)}
-  button:disabled{opacity:.45; cursor:not-allowed}
-  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-  .kv{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid rgba(29,43,71,.5)}
-  .kv:last-child{border-bottom:none}
-  .kv .k{color:var(--muted); font-size:13px; min-width:150px}
-  .mono{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; word-break:break-all}
-  .mono.g{color:var(--accent)} .mono.s{color:var(--warn)}
-  .msg{font-size:13.5px; min-height:18px; margin-top:8px}
-  .msg.ok{color:var(--accent)} .msg.bad{color:var(--bad)} .msg.mut{color:var(--muted)}
-  .note{font-size:13.5px; color:var(--muted); line-height:1.6; margin-top:10px}
-  .note b{color:var(--text)}
-  .warnbox{border:1px solid rgba(240,180,41,.4); background:rgba(240,180,41,.07);
-    border-radius:12px; padding:12px 14px; font-size:13.5px; color:var(--muted); line-height:1.55; margin-top:14px}
-  .warnbox b{color:var(--warn)}
-  .hidden{display:none}
-  .badge{display:inline-flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line);
-    border-radius:999px; padding:6px 12px; font-size:13px; color:var(--muted); margin:6px 8px 0 0}
-  .badge .dot{width:8px; height:8px; border-radius:50%; background:var(--accent)}
-  .toggle{display:inline-flex; gap:6px; background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:4px}
-  .toggle button{border:none; background:transparent; color:var(--muted); padding:7px 16px; border-radius:999px; font-size:13.5px}
-  .toggle button.on{background:var(--accent); color:#04121c}
-  .step{display:flex; gap:12px; margin:10px 0; align-items:flex-start}
-  .step .n{width:24px; height:24px; border-radius:50%; background:var(--panel2); border:1px solid var(--line);
-    color:var(--accent); font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px}
-  pre.code{background:#0a111f; border:1px solid var(--line); border-radius:10px; padding:12px 14px;
-    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; color:#9fb4d4; overflow-x:auto; margin-top:10px}
-  footer{border-top:1px solid var(--line); margin-top:34px; padding:22px 0 30px; color:var(--muted); font-size:13.5px}
+:root{--bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;--amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+nav{display:flex;align-items:center;justify-content:space-between;height:58px;border-bottom:1px solid var(--line)}
+nav .brand{font-weight:800;letter-spacing:.5px}nav a{color:var(--mut);font-size:13.5px;text-decoration:none;margin-left:16px}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);margin:26px 0 6px}h2{font-size:1.05rem;margin:0 0 8px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.banner{border-color:rgba(251,191,36,.4)}
+.banner h2{color:var(--amber)}
+.assets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.assets{grid-template-columns:1fr}}
+.asset{border:1px solid var(--line);border-radius:12px;padding:14px;background:#0a111c}
+.asset .tag{font-size:11px;font-weight:800;letter-spacing:1px}
+.asset.pesa .tag{color:var(--amber)}.asset.pusd .tag{color:var(--green)}
+.asset .big{font-size:1.3rem;font-weight:800;margin:4px 0 6px}
+.asset p{margin:6px 0;font-size:13.5px;color:#c8d5e8}
+.asset .beh{font-size:12.5px;color:var(--mut)}
+.rule{margin:14px 0 0;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--amber)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.kv .k{color:var(--mut)}.kv .v{font-family:var(--mono);text-align:right;overflow-wrap:anywhere}
+.strip{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;margin:8px 0}
+.strip b{font-family:var(--mono)}
+.live{color:var(--green);font-size:12px}
+input,button{font:inherit}
+input{background:#0a111c;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;width:100%;max-width:560px}
+button{background:var(--green);border:0;border-radius:10px;color:#04120b;font-weight:700;padding:10px 16px;cursor:pointer}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button:disabled{opacity:.45}
+.msg{font-size:13.5px;margin-top:8px;color:var(--mut)}.msg.ok{color:var(--green)}.msg.bad{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mut);text-align:left;padding:6px 8px}td{padding:6px 8px;border-top:1px solid var(--line)}
+.mono{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
+.small{font-size:12.5px}.mut{color:var(--mut)}
+footer{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px;color:var(--mut);font-size:12.5px}
+a{color:#7dd3fc}
 </style>
 </head>
 <body>
-
-<header>
-  <div class="wrap nav">
-    <div class="brand">
-      <svg width="24" height="24" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
-      PesaRail&nbsp;<small>by Rectangle</small>
-    </div>
-    <a href="/" style="color:var(--accent)">← rectangle.co.ke</a>
-  </div>
-</header>
+<nav class="wrap"><div class="brand">PESARAIL</div><div><a href="/">Home</a><a href="/games/">Arcade</a><a href="/telegram-app/">PESA App</a><a href="/.well-known/stellar.toml">SEP-1</a></div></nav>
 
 <div class="wrap">
-  <h1>Create a pUSD wallet</h1>
-  <p class="sub">A self-custody Stellar account, generated entirely in your browser. Works from anywhere on earth —
-  no sign-up, no email, no server in the loop. The secret key never leaves this tab.</p>
-  <div>
-    <span class="badge"><span class="dot"></span> generated on your device</span>
-    <span class="badge"><span class="dot"></span> encrypted keystore export</span>
-    <span class="badge"><span class="dot"></span> live balance on Horizon</span>
-  </div>
+  <h1>My Wallet</h1>
+  <p class="sub">Stellar MAINNET · self-serve money desk for Rectangle clients · <span class="live">● live from the public ledger</span></p>
 
-  <div class="card">
-    <h2>Network</h2>
-    <div class="toggle">
-      <button id="net-main" class="on" onclick="setNet('main')">Mainnet (public Stellar)</button>
-      <button id="net-test" onclick="setNet('test')">Testnet (for developers)</button>
-    </div>
-    <p class="note" id="net-note">Mainnet addresses hold real value. Choose Testnet if you are building with the
-    PesaRail data channel and want throwaway coins from the Stellar.friendbot faucet.</p>
-  </div>
+  <div class="strip" id="market-strip"><span class="mut">loading live market…</span></div>
 
-  <div class="card">
-    <h2>1 · Generate your keypair</h2>
-    <div class="row">
-      <button class="primary" id="btn-gen" onclick="generate()">Generate wallet</button>
-      <span class="msg mut" id="gen-note" style="margin-top:0"></span>
-    </div>
-    <div id="gen-out" class="hidden" style="margin-top:14px">
-      <div class="kv"><span class="k">Your address (public — share freely)</span>
-        <span class="mono g" id="addr">—</span></div>
-      <div class="kv"><span class="k">Secret key (never share)</span>
-        <span class="mono s" id="secret">••••••••••••••••••••</span></div>
-      <div class="row" style="margin-top:12px">
-        <button class="ghost" onclick="revealSecret()">Reveal secret</button>
-        <button class="ghost" onclick="copy('addr')">Copy address</button>
-        <button class="ghost hidden" id="btn-fund" onclick="fundTestnet()">Fund from friendbot (test XLM)</button>
-        <button class="ghost hidden" id="btn-lookup" onclick="lookup()">Check balance on Horizon</button>
+  <!-- THE ORIGINAL ASSET EXPLAINER — verbatim -->
+  <div class="card banner">
+    <h2>Two different things live here — know the difference</h2>
+    <div class="assets">
+      <div class="asset pesa">
+        <div class="tag">PESA — GROWTH ASSET</div>
+        <div class="big">Rectangle's growth asset</div>
+        <p>Fixed supply of <b>100,000,000</b>, minted once at genesis — the price is discovered by the open market.</p>
+        <p class="beh">Market-priced — moves up AND down</p>
+        <p class="beh">Use it for: owning a stake in the network — staking rewards, buyback-burn, fee tiers. Not for paying.</p>
+        <p class="beh">Value can fall as well as rise. Never treat a PESA balance as spendable money.</p>
       </div>
-      <div class="msg" id="lookup-msg"></div>
+      <div class="asset pusd">
+        <div class="tag">PUSD — STABLE · $1</div>
+        <div class="big">Rectangle's digital dollar</div>
+        <p><b>1 PUSD targets $1.00</b> and is backed 1:1 by KES held in a licensed bank — settled first, minted second.</p>
+        <p class="beh">Pegged — always worth $1.00</p>
+        <p class="beh">Use it for: the money you actually use — payments, savings, sending value home, funding Fill Desk purchases.</p>
+        <p class="beh">No dollar price risk. Redeemable 1:1 through the Rectangle desk.</p>
+      </div>
     </div>
+    <p class="rule">Rule of thumb — <b>PUSD is the money you spend (always $1). PESA is the stake you hold (price moves).</b> They are different assets and never interchangeable.</p>
   </div>
 
-  <div class="card" id="enc-card">
-    <h2>2 · Encrypt &amp; back up (recommended)</h2>
-    <p class="lead">Wrap the secret in an encrypted keystore file with a passphrase of your choosing.
-    The file is AES-256-GCM, the key is derived from your passphrase with PBKDF2 (310,000 rounds) —
-    the passphrase itself is never written anywhere.</p>
-    <div class="row" style="margin-top:12px">
-      <input type="password" id="pass" placeholder="passphrase (12+ characters)" style="max-width:340px" autocomplete="new-password">
-      <button class="primary" id="btn-enc" onclick="encryptKey()" disabled>Create keystore file</button>
+  <!-- TWO DOORS -->
+  <div class="card">
+    <h2>Open YOUR wallet — it already exists</h2>
+    <p class="small mut">Every wallet created on the rail — via the Telegram leg or the web — is still yours. You do not need a new address. Pick a door:</p>
+    <div class="kv"><span class="k">door 1 · telegram</span><span class="v"><a id="tg-link" href="#">open the bot ↗</a></span></div>
+    <p class="small mut">The bot shows your wallet card, links this chat once (<span class="mono">/link G…</span>), and reads your original custodial wallet live. In the bot: <b>My Wallet</b>, <b>Buy PESA</b>, <b>Send</b>, <b>Market</b>, <b>How it works</b>, <b>About</b> — the full app.</p>
+    <div class="kv"><span class="k">door 2 · your address</span><span class="v"></span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+      <input id="addr" type="text" placeholder="paste your G… address (56 chars)" style="flex:1;min-width:260px">
+      <button id="btn-open">Open dashboard</button>
     </div>
-    <div class="msg" id="enc-msg"></div>
-    <div class="warnbox"><b>No recovery.</b> We operate no key server and cannot reset anything. Store the keystore
-    file and the passphrase in separate places — and write the secret key on paper if this wallet matters.
-    Losing both means losing the account.</div>
+    <div id="lookup-msg" class="msg"></div>
   </div>
 
-  <div class="card">
-    <h2>3 · What this wallet can hold</h2>
-    <div class="kv"><span class="k">pUSD</span><span class="lead">Rectangle's reserve-attested USD stablecoin on Stellar — sent, received and redeemed 1:1 through PesaRail rails.</span></div>
-    <div class="kv"><span class="k">XLM</span><span class="lead">Stellar lumens — the network's native asset; a small minimum balance activates and keeps the account alive.</span></div>
-    <div class="kv"><span class="k">PESA</span><span class="lead">The PesaRail network utility token, distributed through the PesaDistributor contract.</span></div>
-    <div class="kv"><span class="k">Any Stellar asset</span><span class="lead">USDC, USDT, or anything issued on the network — a Stellar address is universal.</span></div>
-    <p class="note">A freshly generated account is <b>unfunded</b> — it becomes visible on Horizon once someone sends it
-    its first XLM (the activation minimum). Fund it from any exchange or existing wallet, or through the PesaRail desk
-    when you onboard. Verify everything live on <a href="https://stellar.expert" target="_blank" rel="noopener">Stellar Expert</a>.</p>
+  <!-- LIVE DASHBOARD -->
+  <div class="card" id="dash" style="display:none">
+    <h2>Live dashboard — <span id="dash-addr" class="mono"></span></h2>
+    <div id="dash-bal"></div>
+    <h2 style="margin-top:16px">Recent activity</h2>
+    <div id="dash-hist" style="overflow-x:auto"></div>
+    <p class="small mut">Balances and history are read live from the public ledger. Nothing on this page can freeze, lie or lose your keys — it has none.</p>
   </div>
 
+  <!-- CREATE -->
   <div class="card">
-    <h2>For developers — build on this in three lines</h2>
-    <p class="lead">Wallet creation here is just the Stellar SDK in your browser. Any product — yours, ours, anyone's —
-    can do the same against the open network and the public PesaRail data channel.</p>
-    <pre class="code">import { Keypair } from '@stellar/stellar-sdk';
-const kp = Keypair.random();          // G… address + S… secret, generated locally
-console.log(kp.publicKey());          // share this — it is the account's address
-// fund it, then hold pUSD: asset code PUSD, issuer GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC</pre>
+    <h2>New to the rail? Create a wallet</h2>
+    <p class="small mut">A self-custodial Stellar wallet is generated <b>in your browser</b> — the secret key never leaves this device and is never sent anywhere. Download the backup, fund it with ≥1.5 XLM (the account reserve — refundable), and the rail is yours.</p>
+    <button id="btn-create" class="ghost">Create my wallet</button>
+    <div id="create-out" style="display:none;margin-top:12px">
+      <div class="kv"><span class="k">public address (share freely)</span><span class="v mono" id="new-pub"></span></div>
+      <div class="kv"><span class="k">secret key (shown ONCE — keep offline)</span><span class="v mono" id="new-sec"></span></div>
+      <div style="margin-top:10px"><button id="btn-dl">Download backup file</button></div>
+      <p class="small mut" style="margin-top:8px">The backup file is plaintext JSON — store it offline. Anyone holding it holds the wallet.</p>
+    </div>
+    <div id="create-msg" class="msg"></div>
   </div>
+
+  <footer>Rectangle · global dollar settlement on Stellar · PUSD issued by <span class="mono">GBP6…FPZC</span> · PESA issuer locked at genesis · first corridor: Kenya</footer>
 </div>
 
-<footer>
-  <div class="wrap">
-    <b>PesaRail</b> — the rails behind pUSD. Static pages, open data, no dedicated server.
-    <a href="/">rectangle.co.ke</a> · <a href="/games/">arcade</a> ·
-    <a href="https://github.com/fe99lo/pesarail-mesh">source &amp; data channel</a>
-  </div>
-</footer>
+<script type="module">
+const HZ = "https://horizon.stellar.org";
+const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
+const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
 
-<script src="https://cdn.jsdelivr.net/npm/stellar-sdk@12/dist/stellar-sdk.min.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-let NET='main', KP=null, SECRET_SHOWN=false;
+let botUser = "";
+try { const b = await (await fetch("/data/bot.json")).json(); botUser = (b.botUsername || "").replace(/^@/, ""); } catch {}
+if (botUser) { $("tg-link").href = "https://t.me/" + botUser; $("tg-link").textContent = "t.me/" + botUser + " ↗"; }
+else { $("tg-link").href = "#"; $("tg-link").textContent = "bot username pending — /data/bot.json"; }
 
-function setNet(n){
-  NET=n;
-  $('net-main').className = n==='main'?'on':'';
-  $('net-test').className = n==='test'?'on':'';
-  $('net-note').textContent = n==='main'
-    ? 'Mainnet addresses hold real value. Choose Testnet if you are building with the PesaRail data channel and want throwaway coins from the Stellar.friendbot faucet.'
-    : 'Testnet is the developer sandbox: same protocol, worthless coins, friendbot faucet on tap. Everything you build here ports to mainnet unchanged.';
-  const btn=$('btn-fund');
-  if(btn) btn.classList.toggle('hidden', n!=='test');
+async function wallPrice() {
+  const ob = await (await fetch(`${HZ}/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`)).json();
+  const asks = ob.asks || [];
+  return asks.length ? { price: Number(asks[0].price), amount: Number(asks[0].amount) } : null;
 }
+let xlmUsd = 0;
+async function pollMarket() {
+  try {
+    const [wall, cg] = await Promise.all([
+      wallPrice().catch(() => null),
+      fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd").then(r => r.json()).catch(() => null),
+    ]);
+    xlmUsd = cg?.stellar?.usd || 0;
+    let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b></span>`;
+    if (wall && xlmUsd) {
+      html += `<span>≈ <b>$${fmt(wall.price * xlmUsd)}</b> / PESA</span><span>FDV <b>$${fmt(wall.price * xlmUsd * 1e8, 0)}</b></span>`;
+    }
+    if (xlmUsd) html += `<span>XLM/USD <b>$${fmt(xlmUsd)}</b></span>`;
+    html += `<span>PUSD <b>$1.00</b> (pegged)</span><span class="live">● ${new Date().toISOString().slice(11, 19)} UTC</span>`;
+    $("market-strip").innerHTML = html;
+  } catch {}
+}
+pollMarket();
+setInterval(pollMarket, 10000);
 
-async function generate(){
-  if(!window.StellarSdk){ $('gen-note').textContent='Stellar SDK failed to load (CDN blocked?) — refresh the page.'; $('gen-note').className='msg bad'; return; }
-  try{
-    KP=window.StellarSdk.Keypair.random();
-    SECRET_SHOWN=false;
-    $('addr').textContent=KP.publicKey();
-    $('secret').textContent='••••••••••••••••••••';
-    $('gen-out').classList.remove('hidden');
-    $('btn-enc').disabled=false;
-    $('btn-lookup').classList.remove('hidden');
-    $('btn-fund').classList.toggle('hidden', NET!=='test');
-    $('gen-note').textContent='keypair created in this tab — nothing was transmitted';
-    $('gen-note').className='msg ok';
-    $('enc-msg').textContent='';
-    lookup();
-  }catch(e){
-    $('gen-note').textContent=e.message; $('gen-note').className='msg bad';
+async function openDashboard() {
+  const addr = ($("addr").value || "").trim().toUpperCase();
+  const m = $("lookup-msg");
+  if (!/^G[A-Z2-7]{55}$/.test(addr)) { m.className = "msg bad"; m.textContent = "That is not a Stellar address — 56 chars starting with G."; return; }
+  m.className = "msg mut"; m.textContent = "reading the ledger…";
+  try {
+    const acc = await (await fetch(`${HZ}/accounts/${addr}`)).json();
+    if (!acc.balances) throw new Error("account not found");
+    $("dash-addr").textContent = addr;
+    let rows = "";
+    for (const b of acc.balances || []) {
+      const code = b.asset_type === "native" ? "XLM" : (b.asset_code || "?");
+      rows += `<div class="kv"><span class="k">${esc(code)}${b.asset_code ? "" : " · native"}</span><span class="v">${fmt(b.balance)}</span></div>`;
+    }
+    if (!acc.balances?.length) rows = `<p class="small mut">account not yet funded — fund it to activate</p>`;
+    $("dash-bal").innerHTML = rows;
+    const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=8&order=desc`)).json();
+    const recs = pays._embedded?.records || [];
+    let h = '<table><tr><th>when (UTC)</th><th>type</th><th>amount</th><th>direction</th></tr>';
+    for (const p of recs) {
+      const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
+      const dir = p.source_account === addr ? "out ↗" : "in ↙";
+      h += `<tr><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}</td><td>${dir}</td></tr>`;
+    }
+    h += "</table>";
+    $("dash-hist").innerHTML = recs.length ? h : '<p class="small mut">no payments yet</p>';
+    $("dash").style.display = "block";
+    m.className = "msg ok"; m.textContent = "Live from the ledger.";
+  } catch (e) {
+    m.className = "msg bad"; m.textContent = "not found on mainnet (unfunded address?) — fund it first, or check the address.";
   }
 }
-function revealSecret(){
-  if(!KP) return;
-  SECRET_SHOWN=!SECRET_SHOWN;
-  $('secret').textContent=SECRET_SHOWN?KP.secret():'••••••••••••••••••••';
-}
-function copy(id){
-  const t=$(id).textContent;
-  navigator.clipboard.writeText(t).then(()=>{
-    $('gen-note').textContent='copied to clipboard'; $('gen-note').className='msg ok';
-  });
-}
+$("btn-open").onclick = openDashboard;
+$("addr").addEventListener("keydown", e => { if (e.key === "Enter") openDashboard(); });
 
-/* --- passphrase encryption: PBKDF2 → AES-256-GCM keystore ---------------- */
-async function deriveKey(pass,salt,iterations){
-  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey(
-    {name:'PBKDF2',salt,iterations,hash:'SHA-256'},base,
-    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-async function encryptKey(){
-  if(!KP) return;
-  const pass=$('pass').value;
-  if(pass.length<12){ $('enc-msg').textContent='use at least 12 characters — there is no reset'; $('enc-msg').className='msg bad'; return; }
-  try{
-    const salt=crypto.getRandomValues(new Uint8Array(16));
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const iterations=310000;
-    const key=await deriveKey(pass,salt,iterations);
-    const pt=new TextEncoder().encode(JSON.stringify({address:KP.publicKey(),secret:KP.secret()}));
-    const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,pt);
-    const keystore={
-      v:1, kdf:'PBKDF2-SHA256', iterations, salt:b64(salt), iv:b64(iv),
-      ciphertext:b64(new Uint8Array(ct)), address:KP.publicKey(),
-      network:NET, createdAt:new Date().toISOString().replace(/\.\d+Z$/,'Z'),
-      note:'PesaRail browser keystore — decrypt with your passphrase; the passphrase is not stored.'
+$("btn-create").onclick = async () => {
+  const m = $("create-msg");
+  try {
+    m.className = "msg mut"; m.textContent = "generating in your browser (no network)…";
+    const { Keypair, Networks } = await import("https://esm.run/@stellar/stellar-sdk@12");
+    const kp = Keypair.random();
+    $("new-pub").textContent = kp.publicKey();
+    $("new-sec").textContent = kp.secret();
+    $("create-out").style.display = "block";
+    $("btn-dl").onclick = () => {
+      const blob = new Blob([JSON.stringify({ note: "PesaRail self-custodial wallet backup — anyone holding this file holds the wallet", address: kp.publicKey(), secret: kp.secret(), createdAt: new Date().toISOString() }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "pesarail-wallet-backup.json";
+      a.click();
     };
-    const blob=new Blob([JSON.stringify(keystore,null,2)],{type:'application/json'});
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download='pusd-keystore-'+KP.publicKey().slice(0,12)+'.json';
-    a.click(); URL.revokeObjectURL(a.href);
-    $('enc-msg').textContent='keystore saved — store it somewhere safe, separate from the passphrase';
-    $('enc-msg').className='msg ok';
-    $('pass').value='';
-  }catch(e){ $('enc-msg').textContent=e.message; $('enc-msg').className='msg bad'; }
-}
-function b64(u8){ return btoa([...u8].map(c=>String.fromCharCode(c)).join('')); }
-
-/* --- live Horizon checks ------------------------------------------------- */
-function horizonBase(){ return NET==='main'?'https://horizon.stellar.org':'https://horizon-testnet.stellar.org'; }
-async function fundTestnet(){
-  if(!KP||NET!=='test') return;
-  $('lookup-msg').textContent='asking friendbot for test XLM…'; $('lookup-msg').className='msg mut';
-  try{
-    const r=await fetch('https://friendbot.stellar.org/addr='+KP.publicKey());
-    const d=await r.json();
-    if(r.ok){ $('lookup-msg').textContent='funded — account is live on testnet'; $('lookup-msg').className='msg ok'; lookup(); }
-    else { $('lookup-msg').textContent='friendbot said: '+(d.detail||d.title||('HTTP '+r.status)); $('lookup-msg').className='msg bad'; }
-  }catch(e){ $('lookup-msg').textContent=e.message; $('lookup-msg').className='msg bad'; }
-}
-async function lookup(){
-  if(!KP) return;
-  $('lookup-msg').textContent='checking '+horizonBase()+' …'; $('lookup-msg').className='msg mut';
-  try{
-    const r=await fetch(horizonBase()+'/accounts/'+KP.publicKey());
-    if(r.status===404){
-      $('lookup-msg').textContent='unfunded (not yet on ledger) — send it activation XLM, then it appears live';
-      $('lookup-msg').className='msg mut'; return;
-    }
-    const d=await r.json();
-    const bals=(d.balances||[]).map(b=>b.balance+' '+(b.asset_type==='native'?'XLM':(b.asset_code+':'+(b.asset_issuer||'').slice(0,8)+'…'))).join(' · ');
-    $('lookup-msg').textContent='LIVE on '+NET+' — balances: '+(bals||'none'); $('lookup-msg').className='msg ok';
-  }catch(e){ $('lookup-msg').textContent='Horizon unreachable: '+e.message; $('lookup-msg').className='msg bad'; }
-}
+    m.className = "msg ok"; m.textContent = "Wallet created locally. Download the backup BEFORE leaving this page.";
+  } catch (e) {
+    m.className = "msg bad"; m.textContent = "key generation failed: " + e.message;
+  }
+};
 </script>
 </body>
 </html>

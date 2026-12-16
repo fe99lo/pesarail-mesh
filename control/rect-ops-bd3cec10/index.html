@@ -290,6 +290,72 @@ guess reveals nothing. The vault holds your mesh PAT; after setup, the passcode 
       <div style="margin-top:8px"><button onclick="broadcastTg()">Send broadcast</button></div>
       <div id="c-msg" class="msg"></div>
     </div>
+
+    <!-- TREASURY RELEASE (ceo-treasury port — the CEO money rail) -->
+    <div class="card">
+      <h2>Treasury release — move real money on-chain (the CEO rail)</h2>
+      <p class="small mut" style="margin:6px 0 10px">
+        The original treasury-ops leg, rebuilt: releases from the platform custody wallets, signed on an ephemeral runner with the gated keylayer unseal.
+        The vault (<span class="mono">GDGMXKV…</span>, 7.67M PUSD) unseals from the platform books; the distribution (<span class="mono">GAPA2CVK…</span>, PESA sale tranche) carries the wall.
+        Every release is journal-committed to the private branch with its tx hash. New issuance is retired (issuer locked) — this rail moves what the treasury holds.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <select id="to-action"><option value="withdraw">withdraw</option><option value="fund_partner">fund_partner</option></select>
+        <select id="to-asset"><option>PUSD</option><option>PESA</option><option>XLM</option></select>
+        <select id="to-source"><option value="vault">vault</option><option value="distribution">distribution (PESA)</option></select>
+        <input id="to-amount" type="text" placeholder="amount (e.g. 6176.38)" style="max-width:150px">
+        <input id="to-dest" type="text" placeholder="destination G… address" style="max-width:420px">
+        <input id="to-reason" type="text" placeholder="reason (journaled verbatim)" style="max-width:320px">
+        <button onclick="releaseTreasury()">Release on-chain</button>
+      </div>
+      <div id="to-msg" class="msg"></div>
+    </div>
+
+    <!-- DENIRO WIRE (wire-to-deniro port) -->
+    <div class="card">
+      <h2>DENIRO wire — send money direct to Deniro (the wired layer)</h2>
+      <p class="small mut" style="margin:6px 0 10px">
+        On-chain leg: PUSD from the vault to Deniro's address, memo = <span class="mono">pr-wr-&lt;ref&gt;</span> (public anchor, idempotent by memo).
+        Bank-side leg: ONE signed notify to <span class="mono">deniro.co.ke</span> — <span class="mono">x-wire-signature</span> = HMAC-SHA256(<span class="mono">WIRE|v1|&lt;wireId&gt;|&lt;amountMinor&gt;|&lt;txHash&gt;</span>), exactly the original contract.
+        Ceiling 50,000 KES · dual control above 10,000 KES.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <input id="dw-kes" type="text" placeholder="amount KES" style="max-width:130px">
+        <input id="dw-ref" type="text" placeholder="reference (letters/digits/dash)" style="max-width:200px">
+        <input id="dw-dest" type="text" placeholder="Deniro G… address" style="max-width:420px">
+        <input id="dw-reason" type="text" placeholder="reason ≥20 chars" style="max-width:320px">
+        <input id="dw-second" type="text" placeholder="second operator (if >10k KES)" style="max-width:220px">
+        <button onclick="deniroWire()">Wire to Deniro</button>
+      </div>
+      <div id="dw-msg" class="msg"></div>
+    </div>
+
+    <!-- PESA WALL OPS (ceo-lifeline port) -->
+    <div class="card">
+      <h2>PESA wall — the always-open public door</h2>
+      <p class="small mut" style="margin:6px 0 10px">List / re-price / cancel the 1,000,000 PESA wall (offer 1861217207) from the distribution custody — wall default 0.4783487 XLM. Refill the float from biggy.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <select id="wo-action"><option value="list_pesa">list_pesa</option><option value="reprice_pesa">reprice_pesa</option><option value="cancel_pesa">cancel_pesa</option><option value="fund_distribution">fund_distribution (XLM from biggy)</option></select>
+        <input id="wo-amount" type="text" placeholder="amount" style="max-width:130px">
+        <input id="wo-price" type="text" placeholder="price XLM (default 0.4783487)" style="max-width:190px">
+        <button onclick="wallOp()">Execute wall op</button>
+      </div>
+      <div id="wo-msg" class="msg"></div>
+    </div>
+
+    <!-- LEDGER PORT -->
+    <div class="card">
+      <h2>Ledger port — the platform books, preserved</h2>
+      <p class="small mut" style="margin:6px 0 10px">
+        The platform database (Render/Supabase era) is unreachable since the suspension — its full ledger lives in the nightly pg_dump snapshots. roster v3 ports the books:
+        transactions, holdings, orders, CEO releases, funding tranches, payouts, stakes. The chain itself stays the source of truth (Horizon, live).
+      </p>
+      <div style="margin-top:10px"><button id="btn-ledger" class="ghost" onclick="loadLedger()">Load the ledger port</button></div>
+      <div id="lg-summary" class="kv" style="margin-top:10px"></div>
+      <div id="lg-table" style="margin-top:6px; overflow-x:auto"></div>
+      <div id="lg-msg" class="msg"></div>
+    </div>
+
   </div>
 
   <!-- JOURNAL -->
@@ -1221,6 +1287,51 @@ function broadcastTg(){
   const t = ($('bc-text').value || '').trim();
   if (!t){ $('c-msg').className = 'msg bad'; $('c-msg').textContent = 'write a message first.'; return; }
   dispatchWf('fe99lo/pesarail-mesh', 'broadcast.yml', { message: t.slice(0, 900) }, 'telegram broadcast');
+}
+
+
+/* ---- CEO money rails ---- */
+function railInputs(ids) {
+  const out = {};
+  for (const [k, id] of ids) { const v = ($(id).value || "").trim(); if (v) out[k] = v; }
+  return out;
+}
+function releaseTreasury() {
+  const inputs = railInputs([["action", "to-action"], ["asset", "to-asset"], ["source", "to-source"],
+                             ["amount", "to-amount"], ["destination", "to-dest"], ["reason", "to-reason"]]);
+  if (!inputs.amount || !inputs.destination || !inputs.reason) { $("to-msg").className = "msg bad"; $("to-msg").textContent = "amount, destination and reason are all required."; return; }
+  if (!/^G[A-Z2-7]{55}$/.test(inputs.destination)) { $("to-msg").className = "msg bad"; $("to-msg").textContent = "destination must be a 56-char G… address."; return; }
+  dispatchWf("fe99lo/PesaRail", "treasury-ops.yml", inputs, "treasury release " + inputs.amount + " " + inputs.asset + " from " + inputs.source);
+}
+function deniroWire() {
+  const inputs = railInputs([["amount_kes", "dw-kes"], ["reference", "dw-ref"], ["destination", "dw-dest"],
+                             ["reason", "dw-reason"], ["second_operator", "dw-second"]]);
+  if (!inputs.amount_kes || !inputs.reference || !inputs.destination || !inputs.reason) { $("dw-msg").className = "msg bad"; $("dw-msg").textContent = "amount KES, reference, destination and reason are all required."; return; }
+  if (inputs.reason.length < 20) { $("dw-msg").className = "msg bad"; $("dw-msg").textContent = "reason must be at least 20 characters (the journal keeps it verbatim)."; return; }
+  dispatchWf("fe99lo/PesaRail", "deniro-wire.yml", inputs, "DENIRO wire pr-wr-" + inputs.reference + " (" + inputs.amount_kes + " KES)");
+}
+function wallOp() {
+  const inputs = railInputs([["action", "wo-action"], ["amount", "wo-amount"], ["price", "wo-price"]]);
+  if (inputs.action !== "cancel_pesa" && !inputs.amount) { $("wo-msg").className = "msg bad"; $("wo-msg").textContent = "amount required (PESA for wall ops, XLM for float refill)."; return; }
+  dispatchWf("fe99lo/PesaRail", "wall-ops.yml", inputs, "wall op " + inputs.action);
+}
+async function loadLedger() {
+  const msg = $("lg-msg"); msg.className = "msg mut"; msg.textContent = "reading the ledger port from the private branch…";
+  try {
+    const tables = ["CryptoTransaction", "CryptoHolding", "PurchaseOrder", "CeoRelease", "FundingTranche", "KesPayout", "StakePosition", "BankOnramp"];
+    const data = await Promise.all(tables.map(t => fetchPrivateCsv(t).catch(() => [])));
+    let summary = "";
+    tables.forEach((t, i) => { summary += (i ? " · " : "") + t + ": " + data[i].length; });
+    $("lg-summary").innerHTML = '<span class="k">port</span><span class="v">' + summary + "</span>";
+    const tx = data[0];
+    let html = '<table style="width:100%; border-collapse:collapse; font-size:13px"><tr style="color:#8fa4c2; text-align:left"><th style="padding:6px 8px">created</th><th>rail</th><th>direction</th><th>amount</th><th>asset</th><th>status</th></tr>';
+    for (const r of tx.slice(-30).reverse()) {
+      html += '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px" class="small">' + esc((r.createdAt || "").replace("T", " ").slice(0, 19)) + "</td><td>" + esc(r.rail || "—") + "</td><td>" + esc(r.direction || "—") + "</td><td>" + esc(r.amount || "—") + "</td><td>" + esc(r.assetCode || "—") + "</td><td>" + esc(r.status || "—") + "</td></tr>";
+    }
+    html += "</table>";
+    $("lg-table").innerHTML = tx.length ? html : '<p class="small mut">no transaction rows in this snapshot</p>';
+    msg.className = "msg ok"; msg.textContent = "Ledger port loaded — the books survived; the chain verifies them live.";
+  } catch (e) { msg.className = "msg bad"; msg.textContent = "ledger read failed: " + (e.message || e); }
 }
 
 function boot(){
