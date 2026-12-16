@@ -38,6 +38,9 @@ jobs:
               {"command":"attestation","description":"Latest reserve attestation snapshot"},
               {"command":"bridge","description":"TON bridge status"},
               {"command":"balance","description":"Linked wallet balance (Horizon, live)"},
+              {"command":"history","description":"Latest on-chain activity for your wallet"},
+              {"command":"whoami","description":"Address linked to this chat"},
+              {"command":"id","description":"Your mesh relay identity"},
               {"command":"app","description":"Open the PesaRail mini app"}
             ]
           }' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if d.get('ok') else d)"
