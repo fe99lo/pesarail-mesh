@@ -1,0 +1,104 @@
+{
+ "schema": "mesh.memberwallets/v1",
+ "updatedAt": "2026-12-16T11:04:50.567688Z",
+ "note": "tgId -> original custodial wallet (public addresses only). Identity resolution for the wallet page + miniapp.",
+ "count": 12,
+ "members": [
+  {
+   "tgId": "99000001",
+   "username": "",
+   "displayName": "RailCheck",
+   "address": "GD5ZK47MBLTLWCUARDMO7SXV2IOPJJZE3OYS6NSLBLYGGKQIHCMOIJX3",
+   "status": "ACTIVE",
+   "joinedAt": "2026-11-22"
+  },
+  {
+   "tgId": "2094633908",
+   "username": "",
+   "displayName": "@Cyllah_m.",
+   "address": "GDLOMWFPX65WWOPEA5CSC2N56ODNEN2TEFHJBDIK5Z3SIXQF5AKJLOKG",
+   "status": "ACTIVE",
+   "joinedAt": "2026-11-23"
+  },
+  {
+   "tgId": "game-e68d376e",
+   "username": "bree",
+   "displayName": "Bree",
+   "address": "GADWGAY4RJ567Y7QWJOZ6Q6HCDF2WGWVUKCLPLDQTOIBIIHRMLH5KINA",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-06"
+  },
+  {
+   "tgId": "8127620436",
+   "username": "mascotbiggie",
+   "displayName": "Mascot",
+   "address": "GC55IPY3CU7TBZRBKEZ3NR7JEM7FMQFBTCQA3X5TW6MFKU4XQKQD7YEF",
+   "status": "ACTIVE",
+   "joinedAt": "2026-11-20"
+  },
+  {
+   "tgId": "game-97c7af8e",
+   "username": "paulmwas9",
+   "displayName": "PAULMWAS9",
+   "address": "GBATT32ULG7LBETYDOHWK3FTU4ACIQYGTWMBI4G3H2EQVHJC7NJIWNBF",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-04"
+  },
+  {
+   "tgId": "6406836935",
+   "username": "lordnedmont",
+   "displayName": "Lord",
+   "address": "GBGSPMCUO4RDBKGTAYLOENEGMYZXA223X22XTJOMWJQRKNCF6TJJ3L4V",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-11"
+  },
+  {
+   "tgId": "game-410cb549",
+   "username": "aldrian",
+   "displayName": "aldrian",
+   "address": "GABFH6ZU3EXO6AXVMQY3FJMEAES5BCW5OOEWJLQ6YGF77VWO2CMGDNO2",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-05"
+  },
+  {
+   "tgId": "game-3972dd80",
+   "username": "cynthia",
+   "displayName": "cynthia",
+   "address": "GAP6KEK26MBYRFAB3W5CKQRKY7W5MJ23YLOKBTJYZPNMMLGIR4HAS7FN",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-05"
+  },
+  {
+   "tgId": "game-104b82fb",
+   "username": "john",
+   "displayName": "john",
+   "address": "GBC7VNZKLKTTXAQ7JZ7BLLH24E3DEBIPZHSR3O472SCCFKX4L5LVILDZ",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-05"
+  },
+  {
+   "tgId": "game-3775c532",
+   "username": "denno",
+   "displayName": "denno",
+   "address": "GAG3KCJOQDPAQMWIQBFQ25MC3JQEXKPHFUQGQZSFBD2P6Y2VRXTDSUBT",
+   "status": "ACTIVE",
+   "joinedAt": "2026-12-05"
+  },
+  {
+   "tgId": "1703953953",
+   "username": "Ankodady",
+   "displayName": "Felo",
+   "address": "GAFI55ZEJABENDENVQ2W5B2QDXIRKSHRUWCB4TBPECXLOY7RNPZYHNMS",
+   "status": "ACTIVE",
+   "joinedAt": "2026-10-02"
+  },
+  {
+   "tgId": "6791253819",
+   "username": "bensonmwa",
+   "displayName": "Benson",
+   "address": "GD3VZJHWG4ZZMTWTEGTS6BF6WJFQ5PTDJQVVXCPTARAW3EGEH4PYD7F2",
+   "status": "ACTIVE",
+   "joinedAt": "2026-11-18"
+  }
+ ]
+}
