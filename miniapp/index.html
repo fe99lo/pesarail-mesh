@@ -464,7 +464,7 @@ function buyCalc() {
       <div class="kv"><span class="k">wall price</span><span class="v">${wallAsk ? fmt(wallAsk, 6) + " XLM" : "quiet"}</span></div>
       <div class="kv"><span class="k">cost (XLM)</span><span class="v">${cost ? fmt(cost, 6) + " XLM" : "—"}</span></div>
       <div class="kv"><span class="k">cost (USD)</span><span class="v">${usdTxt(costUsd)}</span></div>
-      <div class="kv"><span class="k">cost (KES)</span><span class="v">${xlmUsd && usdtKes ? "KES " + fmt(costUsd * usdtKes, 2) : "—"}</span></div>
+      <div class="kv"><span class="k">cost (KES)</span><span class="v">${costUsd > 0 && usdtKes ? "KES " + fmt(costUsd * usdtKes, 2) : "—"}</span></div>
       <p class="mono mut" style="margin-top:6px">asset: PESA · issuer ${PESA_ISSUER.slice(0, 12)}…${PESA_ISSUER.slice(-6)}<br>trustline required before receiving (your wallet offers "add asset PESA")</p>
       <div class="btnrow"><button class="ghost" onclick="cpy('PESA|x ${wallAsk} XLM per PESA|buy ${fmt(a)} PESA ≈ ${cost ? fmt(cost, 6) : "?"} XLM')">Copy plan</button></div>`;
   } else {
