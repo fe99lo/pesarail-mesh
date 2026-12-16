@@ -9,6 +9,14 @@
       "note": "mesh advancement phase: Render leg suspended by CEO decision; mesh Pages leg is primary; TON bridge spec finalized; issuer home_domain re-point pending signing operation",
       "prev": "0",
       "hash": "14e47db84a1c43fb87faab63404281c4ab1cb0660b7cf5d35a4c2d90897c193f"
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-16T06:45:48Z",
+      "actor": "ceo-desk",
+      "note": "Telegram bot re-pointed to https://rectangle.co.ke/miniapp/ via desk (menu+commands, webhook cleared)",
+      "prev": "14e47db84a1c43fb87faab63404281c4ab1cb0660b7cf5d35a4c2d90897c193f",
+      "hash": "f2bd0ed2d4e66cd2d85df079826e71fd6f87c8c804aea3c116462703122ca0f6"
     }
   ]
 }
