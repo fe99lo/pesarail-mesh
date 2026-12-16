@@ -81,6 +81,10 @@ jobs:
             mv .registry-dirty data/bot-registry.json
             echo "registry changed this cycle"
           fi
+          # The workspace cache can carry a poisoned rebase state; the snapshots
+          # are recomputed every cycle, so origin always wins — hard reset first.
+          git rebase --abort 2>/dev/null || true
+          git merge --abort 2>/dev/null || true
           git config user.name "pesarail-mesh-relay"
           git config user.email "relay@users.noreply.github.com"
           git add data/bot-registry.json data/ton-bridge.json
@@ -89,8 +93,13 @@ jobs:
           else
             git commit -m "relay node: registry/bridge snapshot $(date -u +%FT%TZ)"
             for i in 1 2 3; do
-              if git pull --rebase origin main && git push; then exit 0; fi
-              echo "push raced — retry $i after rebase"; sleep 10
+              git fetch origin main
+              git reset --hard origin/main
+              if git cherry-pick --allow-empty HEAD@{1} >/dev/null 2>&1 || git commit -m "relay node: registry/bridge snapshot $(date -u +%FT%TZ)"; then
+                if git push origin HEAD:main; then echo "snapshot pushed"; exit 0; fi
+              fi
+              echo "push raced — retry $i"; sleep 10
             done
-            exit 1
+            # Non-fatal BY DESIGN: answering the bot matters more than a snapshot.
+            echo "snapshot commit skipped this cycle (race) — next cycle retries with fresh data"
           fi
