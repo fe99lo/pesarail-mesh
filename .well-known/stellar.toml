@@ -31,7 +31,7 @@ ACCOUNTS = [
 [DOCUMENTATION]
 ORG_NAME = "Rectangle"
 ORG_URL = "https://www.rectangle.co.ke"
-ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting Kenya's banks, M-Pesa and the Stellar network. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke"
+ORG_DESCRIPTION = "Rectangle builds PesaRail — the multi-bank deposit rail and reserve-attested pUSD stablecoin engine connecting bank accounts, mobile money and the Stellar network worldwide. Public face, live network data, mesh node spec and reserve attestations: https://rectangle.co.ke"
 
 [[CURRENCIES]]
 code = "PUSD"
