@@ -400,11 +400,11 @@ async function bootIdentity() {
 function paintMarket() {
   const wp = wallAsk ? fmt(wallAsk, 6) + " XLM" + (wallAskLive === 0 ? " (last)" : "") : "quiet";
   $("mk-wall").textContent = wp;
-  $("mk-usd").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd, 4) : "—";
+  $("mk-usd").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd, 4) + (wallAskLive === 0 ? " (last)" : "") : "desk (OTC)";
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("mk-fdv").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd * 1e8, 0) : "—";
   $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
-  $("mini-strip").innerHTML = `<span>wall <b>${wp}</b></span>` + (wallAsk && xlmUsd ? `<span>≈ <b>$${fmt(wallAsk * xlmUsd, 4)}</b></span>` : "") + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
+  $("mini-strip").innerHTML = `<span>wall <b>${wallAskLive === 0 ? "OTC desk" : wp}</b></span>` + (wallAsk && xlmUsd ? `<span>≈ <b>$${fmt(wallAsk * xlmUsd, 4)}</b>${wallAskLive === 0 ? " (last)" : ""}</span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
   $("buy-wall").textContent = wp;
   $("sell-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("swap-ask").textContent = wp; $("swap-ask2").textContent = wallAsk ? (wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "quiet") : "…";
@@ -417,11 +417,13 @@ async function refreshBalances() {
     const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? Number(b.balance) : 0; };
     const pesa = bal("PESA");
     $("home-pesa").textContent = fmt(pesa) + " PESA";
-    $("home-usd").textContent = (wallAsk && xlmUsd ? "≈ $" + fmt(pesa * wallAsk * xlmUsd, 2) + " · " : "") + "supply fixed at 100M, issuer locked";
+    const pesaUsd = wallAsk && xlmUsd ? pesa * wallAsk * xlmUsd : 0;
+    $("home-usd").textContent = (pesaUsd > 0 ? "≈ $" + fmt(pesaUsd, 2) + " · " : "OTC desk · /buy for live quote · ") + "supply fixed at 100M, issuer locked";
     const assets = ["PESA", "PUSD", "XLM", "USDC", "USDT0"];
     let total = 0, rows = "";
     for (const c of assets) { const b = bal(c); const u = usdOf(c, b); total += u;
-      rows += `<tr><td>${c}</td><td class="mono">${fmt(b)}</td><td class="mono">${usdTxt(u)}</td></tr>`; }
+      const cell = (c === "PESA" && u === 0) ? '<span class="hint">desk quote</span>' : usdTxt(u);
+      rows += `<tr><td>${c}</td><td class="mono">${fmt(b)}</td><td class="mono">${cell}</td></tr>`; }
     const xlmBal = bal("XLM");
     $("mini-bals").innerHTML = `<div class="kv" style="border-top:none"><span class="k">portfolio value</span><span class="v ok-num">${usdTxt(total)}</span></div><table><tr><th>asset</th><th>balance</th><th>USD</th></tr>${rows}</table><p class="hint">XLM native balance ${fmt(xlmBal)} (shown above); base reserve rows appear only on-chain.</p>`;
   } catch {
