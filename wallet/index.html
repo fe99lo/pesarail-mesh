@@ -144,6 +144,7 @@ async function pollMarket() {
       fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd").then(r => r.json()).catch(() => null),
     ]);
     xlmUsd = cg?.stellar?.usd || 0;
+    if (!xlmUsd) { try { const p = await (await fetch("/data/prices.json")).json(); xlmUsd = (p.prices || []).find(x => x.symbol === "XLM")?.usd || 0; } catch {} }
     wall = wallNow;
     let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b></span>`;
     if (wall && xlmUsd) {
