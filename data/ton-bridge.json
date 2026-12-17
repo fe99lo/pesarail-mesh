@@ -1,8 +1,8 @@
 {
   "schema": "mesh.tonbridge/v1",
-  "updatedAt": "2026-12-17T10:34:48Z",
+  "updatedAt": "2026-12-17T11:15:26Z",
   "tonApi": "https://toncenter.com/api/v2",
-  "chainHeadSeqno": 112393596,
+  "chainHeadSeqno": 112399527,
   "custodyProvisioned": false,
   "custodyAddress": null,
   "policy": { "requiredDepth": 2, "dedup": "by-hash", "memoDiscipline": "I9" },
