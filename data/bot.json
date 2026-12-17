@@ -1,5 +1,1 @@
-{
-  "botUsername": "Pesarailbot",
-  "note": "auto-discovered via getMe (bot-wire + confirmed by the bot-relay shift logs). The wallet page and miniapp deep-link through this. The relay node self-heals commands + menu button on every boot.",
-  "updatedAt": "2026-12-17T12:40:00Z"
-}
+{"botUsername":"Pesarailbot","updatedAt":"2026-12-17T12:37:00Z"}
