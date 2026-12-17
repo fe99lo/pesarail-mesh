@@ -134,36 +134,63 @@ channel never invents numbers.
   (the Render sunset proved the point — the site stayed up because it stopped
   depending on one).
 
-## 10. The Telegram relay node (live, 2026-12-15)
+## 10. The Telegram relay node (live, 2026-12-17 — Node rewrite)
 
 Phase 1's first *contributing* node is not a browser — it is the Actions runner
-that executes `ops/cpp/mesh-relay.cpp` on a schedule (`mesh-relay.yml`). It
-demonstrates every node property of this spec:
+that executes `scripts/tg-relay.mjs` (Node 20, zero dependencies) as a
+long-poll relay node (`bot-relay.yml`). It is the successor of both the Render
+in-process poller and the C++ 40-minute chain (`ops/cpp/mesh-relay.cpp`, kept
+for reference; its workflow is retired). It demonstrates every node property
+of this spec:
 
-- **uniqueness** — each run is an ephemeral node with its own poll offset state
-  (Actions cache) and a git identity in the commit history;
+- **uniqueness** — each run is an ephemeral node with its own poll offset
+  state committed to git (`data/bot-state.json`) and a git identity in the
+  commit history;
 - **openness** — everything it reads is public (`data/*.json`, Horizon); its
-  only stateful write is `data/bot-registry.json`, committed publicly;
+  only stateful writes are `data/bot-state.json` and `data/bot-registry.json`,
+  committed publicly through the Contents API (SHA-guarded retries — no
+  Actions-cache races);
+- **shift model** — one job polls continuously ~4h45m (SHIFT_MINUTES) inside
+  the 6h runner cap, then chains the next node before exiting; a */20 watchdog
+  queues behind the live shift and revives the chain if a node dies. Handoffs
+  commit offset first, then the next node waits out a 35 s drain grace and
+  re-reads state — a 409 (two nodes racing) yields cleanly, the winner serves;
+- **backlog duty** — a node boots with the committed offset, so messages sent
+  during any dead window are answered on revival, never skipped;
 - **user-resource program** — the *user resource* here is the free Actions
   runner of a public repository; Phase 2 generalizes this to any contributor's
-  hardware running the same one-shot cycle locally (`--offset-file` state on
-  their own disk, same public data channel, same git commit interface);
+  hardware running the same shift locally (`SHIFT_MINUTES` env, same public
+  data channel, same git commit interface);
 - **Stellar as the realtime database** — balances, supply, attestation cross-
   checks all resolve against Horizon at answer time; the repo snapshots are
   only a cache the node is honest about (failed fetch ⇒ "source failed", never
   stale fiction).
 
-Command surface: `/start /app /prices /stats /attestation /link /balance /bridge`.
-The miniapp button on every reply binds the Telegram channel to the web channel —
-one identity, both front doors.
+Command surface: `/start /app /mywallet /buy /sell /trade /send /swap /stake
+/withdraw /balance /history /prices /market /stats /attestation /bridge
+/vault /link /unlink /whoami /id`.
+
+Execution doctrine: **the bot is the door, the app is the room.** Every
+execution answer carries inline web_app buttons that open the miniapp AT THAT
+SCREEN (`/miniapp/?screen=buy` …) — buy, sell, send, swap, stake, withdraw and
+trade complete inside the app (signed on-device, stamped on-chain), on the
+website, or through the desk lane. Nothing requires the bot chat to finish.
+
+The `/link` registry enforces the node's identity rule: one address belongs to
+one chat within the node — a linked chat is recognized by its address alone,
+no access code, no PIN. The vault (`/vault` manual, and the guide inside the
+miniapp key card) is an OPTIONAL per-device PIN convenience layered on top.
+
+The miniapp button on every reply binds the Telegram channel to the web
+channel — one identity, both front doors.
 
 ## 11. Implementations
 
 | Component | Repo | License | Status |
 |---|---|---|---|
 | Public face + data channel + miniapp | `fe99lo/pesarail-mesh` (this repo) | public data channel | live |
-| Telegram relay node (C++17) | this repo `ops/cpp/mesh-relay.cpp` | public | live (wiring: CEO desk) |
-| TON observer node (C++17) | this repo `ops/cpp/ton-bridge-watch.cpp` (imported from engine `ops/cpp/`) | public | live |
+| Telegram relay node (Node 20, long-poll) | this repo `scripts/tg-relay.mjs` + `bot-relay.yml` | public | live |
+| TON observer node (C++17) | this repo `ops/cpp/ton-bridge-watch.cpp` (imported from engine `ops/cpp/`) | public | live (`bridge-watch.yml`) |
 | Issuer domain signer (C++17) | this repo `ops/cpp/stellar-set-domain.cpp` (imported from engine `ops/cpp/`) | public | ready (CEO op) |
 | Reference node (indexer, claim relay) | `fe99lo/PesaRail → pesarail-node/` | MIT | live for PESA rails |
 | Engine (attestation, mint/burn, bank rails) | `fe99lo/PesaRail` (private) | proprietary — opening planned | live |
