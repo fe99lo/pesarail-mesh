@@ -100,7 +100,8 @@ button:disabled{opacity:.45}
     </div>
     <div class="tiles">
       <div data-go="buy">💱 Buy</div><div data-go="sell">💱 Sell</div><div data-go="send">📤 Send</div>
-      <div data-go="swap">🔄 Swap</div><div data-go="stake">🔒 Stake</div><div data-go="history">🕘 History</div>
+      <div data-go="swap">🔄 Swap</div><div data-go="stake">🔒 Stake</div><div data-go="withdraw">🏧 Withdraw</div>
+      <div data-go="market">📈 Trade</div><div data-go="history">🕘 History</div>
     </div>
     <div class="card" id="keyscard" style="display:none">
       <h2>🗝 Your key — act in-app, no bot needed</h2>
@@ -122,6 +123,14 @@ button:disabled{opacity:.45}
         </div>
         <div class="btnrow" style="margin-top:8px"><button onclick="keySetup()">Create PIN vault here</button><span id="key-setup-msg" class="small mut">then unlock with the PIN above — Buy, Sell, Send, Swap, Stake, Withdraw all run in-app, stamped on-chain.</span></div>
       </div>
+      <details style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+        <summary class="small" style="cursor:pointer;color:var(--amber)">🗝 Unlock vault guide — what it is, how to enable it, backups (optional feature)</summary>
+        <p class="small mut">The vault is <b>optional</b>. Your wallet exists on-chain already — as long as your address is linked, the app and the bot recognize you with no PIN and no access code. Unlocking the vault simply lets Buy, Sell, Send, Swap, Stake and Withdraw sign right here, stamped on-chain.</p>
+        <p class="small mut"><b>Enable (2 minutes, once per device):</b> 1) choose a PIN (4+ characters); 2) paste your existing S… secret — existing users: paste YOUR S… so the vault unlocks your ORIGINAL wallet, never a new address — or leave it blank to generate a fresh wallet; 3) tap "Create PIN vault here".</p>
+        <p class="small mut"><b>Unlock:</b> PIN box → "Unlock vault". <b>No vault yet?</b> Paste your S… key once — memory only, never stored, never sent. <b>Lock:</b> "Lock key" scrubs the key from memory.</p>
+        <p class="small mut"><b>Backups (do this the day you enable it):</b> wallet page → "Download backup file", then email it to yourself (Gmail) or drop it in Google Drive — the encrypted file is useless without your PIN. New device? Restore there the same way.</p>
+        <p class="small mut"><b>Rules that keep you safe:</b> the PIN never leaves this device and nobody can recover it; the vault is per-device; money lives on-chain — <span class="mono">/link G…</span> keeps your dashboard readable anywhere, and only your key can move it.</p>
+      </details>
     </div>
     <div class="card" id="linkcard" style="display:none">
       <h2>🔗 Link your wallet</h2>
@@ -168,14 +177,15 @@ button:disabled{opacity:.45}
       <div class="plan" id="buy-plan" style="display:none"></div>
       <div class="btnrow">
         <button onclick="buyCalc()">Price it</button>
-        <button class="ghost" onclick="buyBot()">Buy via the bot</button>
+        <button onclick="buyNow()">Buy now — signed here</button>
+        <button class="ghost" onclick="promptKey()">Unlock key first</button>
       </div>
       <div id="buy-msg" class="msg"></div>
       <p class="hint" id="buy-lane"></p>
     </div>
     <div class="card">
       <h2>How the buy settles</h2>
-      <p class="small mut"><b>Fill desk:</b> 100–10,000 PESA per fill, settled on mainnet — say <span class="mono">/buy</span> in the bot. <b>On the wall:</b> with your own keys, any Stellar wallet can cross the public ask — the plan card above gives the exact asset code, issuer and trustline steps. Custodial buys run through the CEO desk rails, audit-chained.</p>
+      <p class="small mut"><b>On the wall:</b> unlock your key and the order signs in this app — crossed at the public ask, settled on mainnet, tx hash in your hand. <b>Fill desk:</b> 100–10,000 PESA per fill as backup — copy the plan and state it in the bot chat if you prefer the desk. Custodial buys run through the CEO desk rails, audit-chained.</p>
     </div>
   </div>
 
@@ -190,7 +200,7 @@ button:disabled{opacity:.45}
       <label for="sell-amt">Amount</label>
       <input id="sell-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
       <div class="plan" id="sell-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="sellCalc()">Price it</button><button class="ghost" onclick="sellBot()">Sell on the book — signed here</button></div>
+      <div class="btnrow"><button onclick="sellNow()">Sell now — signed here</button><button class="ghost" onclick="sellCalc()">Price it</button></div>
       <div id="sell-msg" class="msg"></div>
       <p class="hint">Sells are OTC: the desk fills 100–10,000 PESA per order; PUSD redeems 1:1 against the licensed bank account.</p>
     </div>
@@ -210,8 +220,8 @@ button:disabled{opacity:.45}
       <input id="send-memo" placeholder="reference for the receiver">
       <div class="plan" id="send-plan" style="display:none"></div>
       <div class="btnrow">
-        <button onclick="sendPlan()">Build send plan</button>
-        <button class="ghost" onclick="sendBot()">Send — signed here</button>
+        <button onclick="sendNow()">Send now — signed here</button>
+        <button class="ghost" onclick="sendPlan()">Preview plan</button>
       </div>
       <div id="send-msg" class="msg"></div>
     </div>
@@ -222,7 +232,7 @@ button:disabled{opacity:.45}
     </div>
     <div class="card">
       <h2>Which lane moves my money?</h2>
-      <p class="small mut"><b>Self-custody:</b> your keys, any Stellar wallet — use the plan card's exact details. <b>Custodial (platform books):</b> state the amount and destination in the bot chat — the CEO desk releases it through the same audit-chained rails as the dashboard. The relay answers in minutes; every release lands in your History.</p>
+      <p class="small mut"><b>Self-custody (primary):</b> unlock your key above and Send signs in this app — on mainnet in seconds. <b>Desk lane (backup):</b> copy the plan and state it in the bot chat — the CEO desk releases it through the same audit-chained rails as the dashboard. Every release lands in your History.</p>
     </div>
   </div>
 
@@ -237,7 +247,7 @@ button:disabled{opacity:.45}
       <label for="swap-amt">Amount</label>
       <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
       <div class="plan" id="swap-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="swapCalc()">Compute swap</button><button class="ghost" onclick="swapBot()">Swap — signed here</button></div>
+      <div class="btnrow"><button onclick="swapNow()">Swap now — signed here</button><button class="ghost" onclick="swapCalc()">Compute swap</button></div>
       <div id="swap-msg" class="msg"></div>
     </div>
     <div class="card">
@@ -256,7 +266,7 @@ button:disabled{opacity:.45}
       <label for="stake-amt">Amount (PESA, ≥ 100)</label>
       <input id="stake-amt" type="number" inputmode="decimal" min="100" placeholder="e.g. 500">
       <div class="plan" id="stake-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="stakePlan()">Build stake plan</button><button id="stake-go" onclick="stakeNow()">Stake now — signed here</button><button class="ghost" onclick="stakeBot()">Stake via the bot</button></div>
+      <div class="btnrow"><button onclick="stakeNow()">Stake now — signed here</button><button class="ghost" onclick="stakePlan()">Preview stake plan</button></div>
       <div id="stake-msg" class="msg"></div>
     </div>
     <div class="card">
@@ -267,7 +277,7 @@ button:disabled{opacity:.45}
       <input id="unstake-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
       <div class="plan" id="unstake-plan" style="display:none"></div>
       <div id="positions"></div>
-      <div class="btnrow"><button onclick="unstakePlan()">Build withdraw request</button><button class="ghost" onclick="unstakeBot()">Withdraw via the bot</button></div>
+      <div class="btnrow"><button onclick="unstakePlan()">Preview withdraw request</button><button class="ghost" onclick="promptKey()">Unlock key to sign here</button></div>
       <div id="unstake-msg" class="msg"></div>
     </div>
     <div class="card">
@@ -574,13 +584,19 @@ function buyCalc() {
 function botLink(cmd) {
   return botUser ? `https://t.me/${botUser}?start=${cmd}` : "";
 }
-function buyBot() {
-  const a = Number($("buy-amt").value) || 0;
-  const msg = buyCoin === "PESA" ? `Buy PESA — ${a || "(amount)"} PESA at the wall price. My address: ${addr || "(link first)"}` : `Buy PUSD — ${a || "(amount)"} PUSD. My address: ${addr || "(link first)"}`;
-  void msg;
-  const l = botLink("buy");
-  if (l) { location.href = l; } else { $("buy-msg").textContent = "Open the bot and send: /buy " + (a || "") + " " + buyCoin; $("buy-msg").className = "msg ok"; }
+/* In-app-first doctrine: no action ever exits to the bot chat. Without a key
+   session the UI walks the user to the key card (PIN vault or one-time paste)
+   and the same button completes the action — signed here, stamped on-chain. */
+function promptKey(msg) {
+  const kc = $("keyscard");
+  if (kc) kc.style.display = "block";
+  go("home");
+  setTimeout(() => { try { kc?.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {} }, 250);
+  const st = $("key-status");
+  if (st) { st.textContent = msg || "Unlock your key above (PIN vault or one-time paste) — then tap the action again. Everything completes in this app."; st.className = "small bad"; }
+  try { tg?.HapticFeedback?.notificationOccurred?.("warning"); } catch {}
 }
+function buyBot() { promptKey("Unlock your key above — then tap “Buy now”. Your buy order signs here and settles on mainnet."); }
 
 /* ============ SELL ============ */
 function sellCalc() {
@@ -604,9 +620,7 @@ function sellCalc() {
   }
 }
 function sellBot() {
-  const c = $("sell-coin").value, a = Number($("sell-amt").value) || 0;
-  $("sell-msg").textContent = "In the bot send: /sell " + (a || "") + " " + c + (addr ? " · address " + addr : "");
-  $("sell-msg").className = "msg ok";
+  promptKey("Unlock your key above — then tap “Sell now”. Your sell order signs here and lands on the open book.");
 }
 
 /* ============ SEND ============ */
@@ -628,14 +642,7 @@ function sendPlan() {
     <div class="btnrow"><button class="ghost" onclick="cpy('${c} ${fmt(a)} -> ${esc(d)}${m ? " memo:" + esc(m) : ""}')">Copy details</button></div>`;
 }
 function sendBot() {
-  const c = $("send-coin").value, d = $("send-dest").value.trim(), a = Number($("send-amt").value) || 0;
-  if (d && a > 0) {
-    $("send-msg").textContent = "In the bot send: /send " + d + " " + a + " " + c;
-    $("send-msg").className = "msg ok";
-  } else {
-    $("send-msg").textContent = "Fill destination and amount first — the bot chat moves custodial balances.";
-    $("send-msg").className = "msg bad";
-  }
+  promptKey("Unlock your key above — then tap “Send now”. The transfer signs here and settles on mainnet.");
 }
 
 /* ============ SWAP ============ */
@@ -649,7 +656,7 @@ function swapCalc() {
       <div class="kv"><span class="k">rate</span><span class="v">${effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "wall quiet"}</span></div>
       <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out, 6) + " XLM" : "—"}</span></div>
       <div class="kv"><span class="k">≈ USD</span><span class="v">${usdTxt(u)}</span></div>
-      <p class="hint">Executed by crossing the public wall ask with your own wallet, or OTC via the bot for 100–10,000 PESA.</p>
+      <p class="hint">Executed by crossing the public wall ask with your own wallet — or through the OTC desk lane (100–10,000 PESA per fill).</p>
       <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} PESA -> ${out ? fmt(out, 6) : "?"} XLM @ ${effAsk() || "?"}')">Copy plan</button></div>`;
   } else {
     const out = effAsk() ? a / effAsk() : 0;
@@ -660,7 +667,9 @@ function swapCalc() {
       <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} XLM -> ${out ? fmt(out) : "?"} PESA · issuer ${PESA_ISSUER}')">Copy plan</button></div>`;
   }
 }
-function swapBot() { $("swap-msg").textContent = "In the bot send: /market — then state your swap (amount + direction)."; $("swap-msg").className = "msg ok"; }
+function swapBot() {
+  promptKey("Unlock your key above — then tap “Swap now”. The swap crosses the live wall with your own wallet.");
+}
 
 /* ============ STAKE ============ */
 function stakePlan() {
@@ -676,7 +685,7 @@ function stakePlan() {
     <p class="hint">Send exactly this amount with exactly this memo — the ledger matches positions by memo. Custodial: say it in the bot and the desk executes.</p>
     <div class="btnrow"><button class="ghost" onclick="cpy('stake ${fmt(a)} PESA · escrow ${ESCROW} · memo ${memo}')">Copy plan</button></div>`;
 }
-function stakeBot() { const a = Number($("stake-amt").value) || 0; $("stake-msg").textContent = a >= 100 ? "In the bot send: /stake " + a + (addr ? " · " + addr : "") : "Minimum 100 PESA."; $("stake-msg").className = "msg ok"; }
+function stakeBot() { promptKey("Unlock your key above — then tap “Stake now”. The stake signs here and lands in the escrow with your memo."); }
 
 /* plumbing */
 /* ============ IN-APP EXECUTION ENGINE (no bot needed) ============ */
@@ -858,14 +867,26 @@ function unstakePlan() {
     <div class="btnrow"><button class="ghost" onclick="cpy('withdraw ${fmt(a)} PESA · memo ${memo} · to ${addr || "SET-ADDR"}')">Copy request</button></div>`;
 }
 function unstakeBot() {
-  const a = Number($("unstake-amt").value) || 0;
-  if (a > 0) { $("unstake-msg").textContent = "In the bot send: /unstake " + a + (addr ? " · " + addr : ""); $("unstake-msg").className = "msg ok"; }
-  else { $("unstake-msg").textContent = "Enter the amount first."; $("unstake-msg").className = "msg bad"; }
+  promptKey("Unlock your key above — positions with a matured cooldown show a WITHDRAW button that signs right here.");
 }
 
 window.stakePlan = stakePlan; window.stakeBot = stakeBot; window.linkAddr = linkAddr;
 window.unstakePlan = unstakePlan; window.unstakeBot = unstakeBot;
-window.copyAddr = copyAddr; window.cpy = cpy; window.go = go;
+window.copyAddr = copyAddr; window.cpy = cpy; window.go = go; window.promptKey = promptKey;
+/* Navigation with execution-screen aliases — deep links (?screen=, startapp
+   param, bot web_app buttons) land on the exact screen. */
+function nav(name) {
+  const n = String(name || "").toLowerCase();
+  if (n === "withdraw" || n === "unstake") {
+    go("stake");
+    setTimeout(() => { try { $("unstake-amt")?.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {} }, 350);
+    return;
+  }
+  if (n === "trade") { go("market"); return; }
+  if (n === "balances") { go("home"); return; }
+  go(n);
+}
+window.nav = nav;
 function go(v) {
   document.querySelectorAll(".tabs div").forEach(x => x.classList.remove("on"));
   document.querySelectorAll(".view").forEach(x => x.classList.remove("on"));
@@ -882,7 +903,16 @@ document.querySelectorAll(".tabs div").forEach(t => t.onclick = () => {
   scrollTo({ top: 0, behavior: "smooth" });
   tg?.HapticFeedback?.impactOccurred?.("light");
 });
-document.querySelectorAll(".tiles [data-go]").forEach(t => t.onclick = () => go(t.dataset.go));
+document.querySelectorAll(".tiles [data-go]").forEach(t => t.onclick = () => nav(t.dataset.go));
+/* Deep links: bot web_app buttons open /miniapp/?screen=<name>; t.me startapp
+   links surface as tgWebAppStartParam. Land on the exact screen after boot. */
+const START_SCREEN = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    return (q.get("screen") || q.get("startapp") || String(tg?.initDataUnsafe?.start_param || "")).toLowerCase();
+  } catch { return String(tg?.initDataUnsafe?.start_param || "").toLowerCase(); }
+})();
+if (START_SCREEN) setTimeout(() => nav(START_SCREEN), 400);
 try { tg?.BackButton?.hide(); } catch {}
 paintBuy();
 boot();

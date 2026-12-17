@@ -1,0 +1,70 @@
+name: bot-relay
+# The Telegram leg of the PesaRail mesh — a long-poll relay node hosted on
+# GitHub Actions. This is the successor of the Render in-process poller
+# (src/lib/telegram/poller.ts) and of the C++ 40-minute chain (mesh-relay).
+#
+# WHY THIS SHAPE (the history that produced it):
+#   - Render hosted the poller inside the Next.js server; the Pages leg has
+#     no server process, so /start and every command went silent.
+#   - The C++ chain polled 40 min per node but burned ~10 of every 50
+#     minutes on apt + g++, and its offset lived in the Actions cache — a
+#     restore race that caused 409 fights and dead windows users felt.
+#   - Frequent crons are throttled on public repos (measured: */5 ran ~10x
+#     in 3 days). Watchdogs therefore run at */20 AND the chain
+#     self-dispatches the next node BEFORE exiting.
+#
+# SHIFT MODEL: one job = one node polling continuously ~4h45m (SHIFT_MINUTES)
+# inside the 6h runner cap, then committing state and chaining the next node.
+# Handoffs cost ~2-3 minutes and happen ~5x/day. The newest queued watchdog
+# run also starts when a shift ends — overlap resolves by 409-yield design:
+# the loser commits its offset and exits 0 while the winner serves.
+#
+# STATE: git is the database. data/bot-state.json (poll offset) and
+# data/bot-registry.json (chat -> address links) are committed through the
+# Contents API with SHA-guarded retries — no Actions-cache races.
+#
+# SECRETS: TG_BOT_TOKEN must be sealed in repo Actions secrets (bot-wire
+# proves it works: getMe -> @Pesarailbot).
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"   # watchdog: queued behind a live shift; revives the chain
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # commit offset + registry state
+  actions: write    # chain the next node
+
+concurrency:
+  group: bot-relay
+  cancel-in-progress: false   # NEVER kill a live poller — new runs queue instead
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 320   # shift 285 + boot + commit headroom, under the 6h cap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Unit tests (relay handlers)
+        run: node --test scripts/tg-relay.test.mjs
+
+      - name: Relay shift (~4h45m continuous long-poll)
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          MESH_BASE: https://rectangle.co.ke
+          SHIFT_MINUTES: "285"
+        run: node scripts/tg-relay.mjs
+
+      - name: Chain the next node (the bot keeps answering without a cron gap)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/"${{ github.repository }}"/actions/workflows/bot-relay.yml/dispatches \
+            -f ref="${{ github.ref_name }}" \
+            && echo "next node dispatched — the chain continues" \
+            || echo "dispatch failed — the watchdog will revive the chain"

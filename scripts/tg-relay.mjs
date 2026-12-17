@@ -1,0 +1,717 @@
+#!/usr/bin/env node
+/**
+ * PesaRail mesh relay — the Telegram leg, serverless on GitHub Actions.
+ *
+ * WHY THIS REPLACES ops/cpp/mesh-relay.cpp (the old chain):
+ *   The C++ chain was sound in theory (40-min shifts, self-dispatch) but lost
+ *   ~10 of every 50 minutes to apt + g++ compilation, and its offset lived in
+ *   the Actions cache — a restore-keys race that produced 409 wars and dead
+ *   windows the users felt ("even /start does not work"). Watchdog crons on a
+ *   public repo are throttled (measured: 6-7 h gaps). This Node relay:
+ *
+ *     - boots in ~2 s (zero dependencies, fetch is built in) — a shift is
+ *       ~4 h 45 m of pure polling inside the 6 h runner cap; handoffs drop
+ *       from ~36/day to ~5/day;
+ *     - keeps state in GIT, not the Actions cache: data/bot-state.json
+ *       (offset) and data/bot-registry.json (chat -> address links) are
+ *       committed through the Contents API with SHA-guarded retries — every
+ *       node reads the truth, no cache races;
+ *     - hands over cleanly: commits offset BEFORE exit, the next node waits
+ *       out a 35 s drain grace and re-reads state before its first poll, so
+ *       the old long-poll can finish without a 409 fight;
+ *     - processes BACKLOG on boot from the committed offset — users who
+ *       messaged during a dead window finally get their answer;
+ *     - answers everything the old relay did, plus /vault (the unlock-vault
+ *       manual), /trade, /swap, /withdraw, and USD values on every balance
+ *       (prices.json — real executed trades, never FDV);
+ *     - every execution answer carries inline web_app buttons that open the
+ *       PESA App AT THAT SCREEN — the bot is the door, the app is the room.
+ *       Execution never ends at the bot: miniapp, website and bot all run
+ *       buy/sell/send/swap/stake/withdraw/trade.
+ *
+ * State discipline (CEO's rule): a linked address is already unique in the
+ * node the user interacts from — /link enforces one address per chat and one
+ * chat per address within this node; a linked chat needs no access code and
+ * no PIN to be recognized.
+ */
+
+/* ------------------------------------------------------------------ */
+/* config                                                              */
+/* ------------------------------------------------------------------ */
+
+const TG_API = "https://api.telegram.org";
+const HORIZON = "https://horizon.stellar.org";
+const MESH = (process.env.MESH_BASE || "https://rectangle.co.ke").replace(/\/$/, "");
+const REPO = process.env.GITHUB_REPOSITORY || "fe99lo/pesarail-mesh";
+const GH_TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
+const TOKEN = process.env.TG_BOT_TOKEN || "";
+const SHIFT_MS = Number(process.env.SHIFT_MINUTES || 285) * 60_000;
+const POLL_TIMEOUT_SEC = 25;
+const GRACE_MS = 35_000; // let the previous node's long-poll drain before first poll
+const STATE_PATH = "data/bot-state.json";
+const REGISTRY_PATH = "data/bot-registry.json";
+
+const COMMANDS = [
+  { command: "start", description: "Welcome — the whole PesaRail app in one bot" },
+  { command: "app", description: "Open the PESA App (full UI)" },
+  { command: "mywallet", description: "Your wallet — the original one, linked once" },
+  { command: "buy", description: "Buy PESA — live wall, signed in the app" },
+  { command: "sell", description: "Sell PESA — open book with your keys" },
+  { command: "trade", description: "Trade — wall, desk and swap doors" },
+  { command: "send", description: "Send lanes — in-app signing or the desk" },
+  { command: "swap", description: "Swap PESA ⇄ XLM at the live wall" },
+  { command: "stake", description: "Stake PESA — escrow, 7-day cooldown" },
+  { command: "withdraw", description: "Withdraw matured stake — signed in the app" },
+  { command: "balance", description: "Linked wallet balance (Horizon, live, USD)" },
+  { command: "history", description: "Latest on-chain activity for your wallet" },
+  { command: "prices", description: "Live XLM/BTC/USDC/USDT/pUSD rates + KSh" },
+  { command: "market", description: "Market — wall price + PUSD window" },
+  { command: "stats", description: "Live PESA/pUSD supply, holders, reserve" },
+  { command: "attestation", description: "Latest reserve attestation snapshot" },
+  { command: "bridge", description: "TON bridge status" },
+  { command: "vault", description: "Unlock vault guide — optional PIN feature" },
+  { command: "link", description: "Link your address (G…) to this chat" },
+  { command: "unlink", description: "Unlink this chat from its address" },
+  { command: "whoami", description: "Address linked to this chat" },
+  { command: "id", description: "Your mesh relay identity" },
+];
+
+export const esc = (s) =>
+  String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function fmt(v, dp = 2) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+
+export function parseCommand(text) {
+  const t = String(text || "").trim();
+  if (!t.startsWith("/")) return null;
+  const m = /^\/([A-Za-z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/.exec(t);
+  if (!m) return null;
+  return { cmd: m[1].toLowerCase(), arg: (m[2] || "").trim() };
+}
+
+/* Stellar G-address validation — Ed25519 strkey: length 56, base32, CRC16-XModem. */
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+export function validStrkeyG(s) {
+  const a = String(s || "").trim();
+  if (a.length !== 56 || a[0] !== "G") return false;
+  const out = [];
+  let acc = 0, bits = 0;
+  for (const ch of a) {
+    const v = B32.indexOf(ch);
+    if (v < 0) return false;
+    acc = (acc << 5) | v; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((acc >>> bits) & 0xff); }
+  }
+  if (out.length !== 35) return false;
+  let crc = 0;
+  for (let i = 0; i < 33; i++) {
+    crc ^= out[i] << 8;
+    for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+    crc &= 0xffff;
+  }
+  return ((crc & 0xff) === out[33]) && ((crc >>> 8) & 0xff) === out[34];
+}
+
+/* ------------------------------------------------------------------ */
+/* registry — chat <-> address, unique per node                        */
+/* ------------------------------------------------------------------ */
+
+export class Registry {
+  constructor(links = []) { this.links = new Map(links.map(l => [String(l.chat), String(l.address)])); }
+  addressFor(chat) { return this.links.get(String(chat)) || null; }
+  chatFor(address) { for (const [c, a] of this.links) if (a === address) return c; return null; }
+  get size() { return this.links.size; }
+  /** Returns {ok, changed, message} — enforces the node's uniqueness discipline. */
+  link(chat, address) {
+    const c = String(chat), a = String(address || "").trim();
+    if (!validStrkeyG(a)) return { ok: false, changed: false, message: "That is not a valid Stellar public key (G + 56, checksummed). Copy it from the wallet app — it starts with G and is exactly 56 characters." };
+    const holder = this.chatFor(a);
+    if (holder && holder !== c) {
+      return { ok: false, changed: false, message: "That address is already linked to another chat in this relay node. One address belongs to one chat here — /unlink it from the other chat first, or open the app directly: it works with any address, linked or not." };
+    }
+    const prev = this.links.get(c);
+    this.links.set(c, a);
+    return {
+      ok: true,
+      changed: prev !== a,
+      message:
+        (prev && prev !== a ? "Switched this chat to a different address.\n\n" : "") +
+        "Linked " + a.slice(0, 12) + "…" + a.slice(-6) + " to this chat.\n" +
+        "/balance now reads it live from Horizon with USD values. The link is a public git commit — no secrets involved. Your identity is the address itself: no access code, no PIN needed to be recognized here.",
+    };
+  }
+  unlink(chat) {
+    const c = String(chat);
+    if (!this.links.has(c)) return { ok: false, changed: false, message: "This chat has no linked address. /link GXXXX… to add one." };
+    this.links.delete(c);
+    return { ok: true, changed: true, message: "Unlinked. Your wallet still exists on-chain — /link G… any time, or open the app and paste the address to read it." };
+  }
+  toLinks() {
+    return [...this.links.entries()].map(([chat, address]) => ({ chat, address }));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* keyboards — the app is one tap away from every answer               */
+/* ------------------------------------------------------------------ */
+
+export const screenUrl = (screen) => `${MESH}/miniapp/?screen=${encodeURIComponent(screen)}`;
+const appBtn = (label, screen) => ({ text: label, web_app: { url: screenUrl(screen) } });
+const urlBtn = (label, url) => ({ text: label, url });
+
+export function mainKeyboard() {
+  return { inline_keyboard: [
+    [appBtn("💱 Open PESA App", "home")],
+    [appBtn("💼 Balances", "home"), appBtn("📊 Market", "market")],
+    [urlBtn("🗝 Vault guide & wallet", `${MESH}/wallet/`)],
+  ] };
+}
+
+export function actionKeyboard(screen, extra = []) {
+  const kb = [[appBtn("💱 Do it in the app — sign here", screen)]];
+  if (extra.length) kb.push(extra);
+  kb.push([appBtn("📊 Market", "market")], [appBtn("🏠 Main menu", "home")]);
+  return { inline_keyboard: kb };
+}
+
+/* ------------------------------------------------------------------ */
+/* mesh data reads (prices) + Horizon reads                            */
+/* ------------------------------------------------------------------ */
+
+let PRICES = null, PRICES_AT = 0;
+async function loadPrices() {
+  if (PRICES && Date.now() - PRICES_AT < 5 * 60_000) return PRICES;
+  try {
+    const raw = await fetch(`${MESH}/data/prices.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).then(r => r.json());
+    const map = new Map((raw.prices || []).map(p => [p.symbol, p]));
+    PRICES = { map, kesPerUsd: raw.kesPerUsd || 0, updatedAt: raw.updatedAt || "" };
+    PRICES_AT = Date.now();
+  } catch (e) {
+    console.error(`[relay] prices load failed: ${e.message}`);
+    if (!PRICES) PRICES = { map: new Map(), kesPerUsd: 0, updatedAt: "" };
+  }
+  return PRICES;
+}
+
+export function usdOf(prices, sym, amount) {
+  const p = prices?.map?.get?.(sym);
+  if (!p || !(p.usd > 0) || !(amount > 0)) return 0;
+  return amount * p.usd;
+}
+
+async function horizon(path) {
+  const res = await fetch(`${HORIZON}${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`Horizon ${path}: ${res.status}`);
+  return res.json();
+}
+
+/* ------------------------------------------------------------------ */
+/* text builders (pure — unit-tested)                                  */
+/* ------------------------------------------------------------------ */
+
+export function balancesText(prices, addr, acc) {
+  const rows = [];
+  const assets = [];
+  for (const b of acc?.balances || []) {
+    if (b.asset_type === "native") assets.push(["XLM", Number(b.balance)]);
+    else assets.push([b.asset_code || b.asset_type, Number(b.balance)]);
+  }
+  let total = 0;
+  for (const [sym, amt] of assets) {
+    const u = usdOf(prices, sym, amt);
+    total += u;
+    const kes = u > 0 && prices.kesPerUsd > 0 ? ` · KSh ${fmt(u * prices.kesPerUsd, 2)}` : "";
+    rows.push(`${sym}: ${fmt(amt, sym === "XLM" ? 7 : 2)}${u > 0 ? `  ≈ $${fmt(u)}${kes}` : ""}`);
+  }
+  if (!rows.length) rows.push("(no balances yet — fund the account to activate)");
+  return (
+    `💼 Live balances for\n${addr}\n\n` +
+    rows.join("\n") +
+    `\n\nPortfolio value: ≈ $${fmt(total)}` +
+    (prices.kesPerUsd > 0 ? ` · KSh ${fmt(total * prices.kesPerUsd, 2)}` : "") +
+    `\nUSD values read prices.json — PESA priced from real executed DEX trades only, never FDV.`
+  );
+}
+
+export function pricesText(prices) {
+  const rows = [];
+  for (const [sym, p] of prices.map) {
+    const kes = p.kes > 0 ? ` · KSh ${fmt(p.kes, 2)}` : "";
+    rows.push(`${sym}: ${p.usd > 0 ? "$" + fmt(p.usd, 4) : "n/a"}${kes}`);
+    if (sym === "PESA" && p.basis) {
+      rows.push(`   basis: ${p.basis.cleanTrades} clean trades, wall ask ${p.basis.wallAskXlm ?? "—"} XLM — executed trades only, never a resting offer, never FDV`);
+    }
+  }
+  return (
+    `📊 Live rates (updated ${String(prices.updatedAt).slice(0, 16).replace("T", " ")} UTC)\n\n` +
+    rows.join("\n") +
+    `\n\nSources: CoinGecko/Binance/CoinCap + open.er-api.com. A failed feed shows n/a, never fiction.`
+  );
+}
+
+export function marketText(prices) {
+  const pesa = prices.map.get("PESA");
+  const xlm = prices.map.get("XLM");
+  let t = "📊 Market\n\n";
+  if (pesa?.basis?.wallAskXlm) t += `The wall (PESA/XLM best ask): ${fmt(pesa.basis.wallAskXlm, 6)} XLM${pesa.basis.wallAskDepthPesa ? ` · ${fmt(pesa.basis.wallAskDepthPesa)} PESA deep — an offer, not a trade` : ""}\n`;
+  if (pesa?.usd > 0) t += `≈ USD per PESA: $${fmt(pesa.usd, 4)} (from real executed trades)\n`;
+  if (xlm?.usd > 0) t += `XLM: $${fmt(xlm.usd, 4)}${prices.kesPerUsd ? ` · KSh ${fmt(xlm.usd * prices.kesPerUsd, 2)}` : ""}\n`;
+  t += `\nPUSD window: $1.00 — pegged 1:1 to KES reserves, settled first minted second. A redemption peg, not a market print.\n`;
+  t += `\nThe wall is the always-open public door; the fill desk is the OTC door (100-10,000 PESA per fill). Both run in the app with your own keys.`;
+  return t;
+}
+
+export function historyText(records) {
+  if (!records?.length) return "No recent on-chain activity for this address yet.";
+  const rows = records.slice(0, 10).map(r => {
+    const when = String(r.created_at || "").slice(0, 16).replace("T", " ") + " UTC";
+    let what = r.type || "op";
+    if (r.type === "payment") what = `payment ${fmt(Number(r.amount), 7)} ${r.asset_type === "native" ? "XLM" : (r.asset_code || "asset")}`;
+    else if (r.type === "create_account") what = `account funded ${fmt(Number(r.starting_balance), 7)} XLM`;
+    else if (r.type === "manage_sell_offer") what = "order-book offer";
+    else if (r.type === "change_trust") what = `trustline ${r.asset_code || ""}`;
+    const hash = r.transaction_hash || "";
+    return `${when} — ${what}\n   tx: https://stellar.expert/explorer/public/tx/${hash}`;
+  });
+  return `🕘 Latest on-chain activity\n\n${rows.join("\n\n")}`;
+}
+
+export function statsText(prices, att) {
+  const m = att?.metrics || {};
+  const supply = Number(m.supplyLedger ?? 0);
+  const backing = Number(m.fiatBackingUsd ?? 0);
+  const pesa = prices?.map?.get?.("PESA");
+  return (
+    `📈 Live system stats\n\n` +
+    (supply > 0 ? `pUSD in circulation: ${fmt(supply)} (ledger)\n` : "") +
+    (Number(m.supplyChain) > 0 ? `pUSD minted on-chain: ${fmt(m.supplyChain)}\n` : "") +
+    (backing > 0 ? `Fiat backing: $${fmt(backing)}${Number(m.coverageChainPct) > 0 ? ` · ${fmt(m.coverageChainPct, 1)}% chain cover · ${fmt(m.coverageAllSourcesPct, 2)}% all sources` : ""}\n` : "") +
+    `PESA supply: 100,000,000 — fixed, provable, issuer locked\n` +
+    `PESA price: ${pesa?.usd > 0 ? "$" + fmt(pesa.usd, 4) : "n/a"} — executed trades only\n` +
+    `Attestation: seq ${att?.seq || "—"} · chain verified: ${att?.chainVerified === true || att?.chainVerified === "true" ? "yes" : "see /attestation"}\n\n` +
+    `Reserve discipline: settled first, minted second.`
+  );
+}
+
+export function attestationText(att) {
+  const m = att?.metrics || {};
+  return (
+    `🛡 pUSD reserve attestation\n` +
+    `seq ${att?.seq || "—"} · period ${att?.period || "—"}\n` +
+    `chain verified: ${att?.chainVerified === true || att?.chainVerified === "true" ? "yes — on-chain supply matched the bank reserve" : "snapshot only"}\n` +
+    (m.fiatBackingUsd ? `fiat backing: $${fmt(m.fiatBackingUsd)}\n` : "") +
+    (m.supplyChain ? `on-chain pUSD: ${fmt(m.supplyChain)}\n` : "") +
+    (m.supplyLedger ? `ledger pUSD: ${fmt(m.supplyLedger)}\n` : "") +
+    (m.coverageChainPct ? `coverage: ${fmt(m.coverageChainPct, 1)}% (chain) · ${fmt(m.coverageAllSourcesPct, 2)}% (all sources)\n` : "") +
+    `published: ${String(att?.publishedAt || "").slice(0, 16).replace("T", " ")} UTC\n\n` +
+    `Settled first, minted second — every pUSD is backed 1:1 by KES in a licensed bank.`
+  );
+}
+
+export function bridgeText(ton) {
+  const p = ton?.policy;
+  const policy = typeof p === "string" ? p : (p ? `depth ${p.requiredDepth}, dedup ${p.dedup}, memo discipline ${p.memoDiscipline}` : "memo-disciplined deposits, dedup enforced");
+  return (
+    `🌐 TON bridge\n` +
+    `updated: ${String(ton?.updatedAt || "").slice(0, 16).replace("T", " ")} UTC\n` +
+    `chain head seqno: ${ton?.chainHeadSeqno ?? "—"}\n` +
+    `custody provisioned: ${ton?.custodyProvisioned === true || ton?.custodyProvisioned === "true" ? "yes" : "pending ceremony"}\n` +
+    `policy: ${policy}\n` +
+    `spec: https://rectangle.co.ke/TON_BRIDGE.md`
+  );
+}
+
+export const VAULT_MANUAL =
+  `🗝 THE UNLOCK VAULT — how to use it (OPTIONAL)\n\n` +
+  `First, the honest part: the vault is optional. Your wallet exists on-chain already. As long as your address is linked (/link G…), this bot and the app recognize you — no vault, no PIN, no access code required to see balances, history, market and prices.\n\n` +
+  `What the vault is\n` +
+  `Your secret key (S…), encrypted by a PIN only you know, stored ONLY on your device. Unlocking it lets Buy, Sell, Send, Swap, Stake and Withdraw execute right where you are — signed on your device and stamped on-chain, no desk, no bot step.\n\n` +
+  `Enable it (2 minutes, once per device)\n` +
+  `1 • Open the PESA App (button below — or the Menu button).\n` +
+  `2 • On Home, find the card "Your key — act in-app, no bot needed".\n` +
+  `3 • Under "First time here? No PIN yet?" choose a PIN (4+ characters).\n` +
+  `4 • Paste your existing S… secret to wrap it — or leave it blank to generate a fresh wallet. Existing users: paste YOUR S… key so the vault unlocks your ORIGINAL wallet, never a new address.\n` +
+  `5 • Tap "Create PIN vault here". Done — every action now signs in-app.\n\n` +
+  `Unlock / lock\n` +
+  `• Unlock: type your PIN in the PIN box → "Unlock vault".\n` +
+  `• Paste-lane: no vault? Paste your S… key once — it stays in memory only, never stored, never sent.\n` +
+  `• Lock: "Lock key" scrubs the key from memory.\n\n` +
+  `Backups (do this the day you enable it)\n` +
+  `• Wallet page (button below) → "Download backup file" — the encrypted file is useless without your PIN.\n` +
+  `• Email it to yourself via Gmail or drop it in your Google Drive from the same page.\n` +
+  `• Lose the device? Restore on a new one: wallet page → restore → backup file + PIN.\n\n` +
+  `Rules that keep you safe\n` +
+  `• The PIN never leaves your device. Nobody — not even PesaRail — can recover it.\n` +
+  `• The vault is per-device: enable it again on any new device (same PIN or a new one).\n` +
+  `• Money lives on-chain; the vault only holds the key. Lose a device WITHOUT a backup and /link G… keeps your dashboard readable — your funds are spendable the moment you recover the key.\n\n` +
+  `Skip it? Totally fine — the desk lane still settles for you; the vault just makes everything instant and self-custodial.`;
+
+/* command → miniapp screen mapping (deep links) */
+export const SCREENS = {
+  buy: "buy", sell: "sell", send: "send", swap: "swap", stake: "stake",
+  withdraw: "stake", unstake: "stake", trade: "market", market: "market",
+  mywallet: "home", app: "home",
+};
+
+export function welcomeText(name, linkedAddr) {
+  return (
+    `👋 Welcome${name ? ", " + esc(name) : ""} — this is the whole PesaRail app in one place: wallet, market, trades, support.\n\n` +
+    (linkedAddr
+      ? `Your chat is already linked to ${linkedAddr.slice(0, 12)}…${linkedAddr.slice(-6)} — you are recognized by your address alone. No access code, no PIN needed.\n\n`
+      : `Link your wallet once with /link G… (your ORIGINAL address — never a new one) and you are recognized here by it alone.\n\n`) +
+    `Everything executes where you are — miniapp, website or this chat:\n` +
+    `/buy /sell /trade — the wall + fill desk, signed in the app\n` +
+    `/send /swap /stake /withdraw — sign in the app, stamped on-chain\n` +
+    `/mywallet /balance /history — live ledger reads with USD values\n` +
+    `/prices /market /stats /attestation /bridge — live data\n` +
+    `/vault — the unlock-vault guide (optional PIN feature)\n\n` +
+    `PESA: growth asset, fixed supply 100,000,000, market-priced, moves up AND down.\n` +
+    `PUSD: $1 stable, backed 1:1 by KES — money you spend. Different assets, never interchangeable.`
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* reply builders (pure where possible — unit-tested)                  */
+/* ------------------------------------------------------------------ */
+
+const appKbFor = (cmd, extra = []) => actionKeyboard(SCREENS[cmd] || "home", extra);
+
+export function buildReplySync(ctx) {
+  const { cmd, arg } = ctx;
+  const reg = ctx.registry;
+  const addr = reg.addressFor(ctx.chat);
+  const prices = ctx.prices;
+
+  switch (cmd) {
+    case "start": case "star": case "help": case "menu": {
+      const name = ctx.displayName || (ctx.username ? "@" + ctx.username : "");
+      return { text: welcomeText(name, addr), keyboard: mainKeyboard() };
+    }
+    case "app": case "miniapp":
+      return { text: `💱 The PESA App — everything executes inside it:\n${MESH}/miniapp/\n\nBuy, sell, send, swap, stake, withdraw, trade — all signed on your device and stamped on-chain. It is also the Menu button below.`, keyboard: mainKeyboard() };
+    case "buy": {
+      const p = prices.map.get("PESA");
+      const px = p?.basis?.wallAskXlm
+        ? `The wall: ${fmt(p.basis.wallAskXlm, 6)} XLM/PESA` + (p.usd > 0 ? ` ≈ $${fmt(p.usd, 4)} per PESA` : "")
+        : "The wall is quiet right now — the fill desk window (100-10,000 PESA per fill) is the OTC door.";
+      return { text: `💱 Buy PESA\n\n${px}\n\nOpen the app and your buy order signs itself in your browser — crossed at the wall, settled on mainnet, tx hash in your hand. Your keys, no bot step.`, keyboard: appKbFor(cmd) };
+    }
+    case "sell":
+      return { text: `📉 Sell PESA\n\nOpen the app and the Sell tab places your order on the open book — your price floor, your key, on-chain.\n\nPrefer the desk? State amount + your address here (100-10,000 PESA per fill).`, keyboard: appKbFor(cmd) };
+    case "trade":
+      return { text: `📈 Trade\n\nThree doors, all yours:\n• The wall — public orderbook, any size the depth allows, crossed in-app.\n• The fill desk — OTC window, 100-10,000 PESA per fill, settled on mainnet.\n• Swap — PESA ⇄ XLM at the live wall rate.\n\nAll three run inside the app with your own keys — signed and stamped on-chain.`, keyboard: actionKeyboard("market") };
+    case "send":
+      return { text: `📤 Send\n\nTwo lanes, both yours:\n1 • In-app lane (your keys, on-chain): open the app, unlock your PIN vault (or paste your key once), and Send signs and settles on mainnet — tx hash right in the app.\n2 • Desk lane: state the amount and destination here and the CEO desk releases it through the same audit-chained rails the dashboard uses.\n\nMoney moves like a message.`, keyboard: appKbFor(cmd) };
+    case "swap": {
+      const p = prices.map.get("PESA");
+      const rate = p?.basis?.wallAskXlm ? `1 PESA = ${fmt(p.basis.wallAskXlm, 6)} XLM` : "the wall is quiet — check /market";
+      return { text: `🔄 Swap\n\nLive rate: ${rate}\n\nOpen the app, unlock your key, and Swap crosses the wall with your own wallet — filled at the book's price, no desk in the loop, tx hash in the app.`, keyboard: appKbFor(cmd) };
+    }
+    case "stake":
+      return { text: `🔒 Stake PESA\n\nOpen the app's Stake tab, unlock your key, and stake signs itself: PESA goes to the escrow with your memo STK-<addr>. Minimum 100 PESA, 7-day cooldown, your position read straight from the ledger.\n\nPrefer the desk lane? State it here: /stake <amount>.`, keyboard: appKbFor(cmd) };
+    case "withdraw": case "unstake":
+      return { text: `🏧 Withdraw staked PESA\n\nOpen the app's Stake tab → your positions are read live from the escrow ledger with their 7-day countdowns. When a position reads MATURED, tap WITHDRAW — the app signs your release request (memo UNSTK-<addr>) and the desk settles from escrow to your wallet.\n\nEarly requests are rejected by design — the cooldown is on-chain.`, keyboard: actionKeyboard("stake") };
+    case "mywallet": {
+      if (!addr) {
+        return { text: `💼 My Wallet\n\nNot linked yet — and that is fine. Every wallet ever created (bot or web) still exists. /link G… connects it here — the ORIGINAL address, never a new one. Or paste the address straight into the app to open its dashboard.`, keyboard: mainKeyboard() };
+      }
+      return { text: `💼 My Wallet\n\nLinked address:\n${addr}\n\nYou are recognized by this address alone — no access code, no PIN.`, keyboard: appKbFor(cmd, [appBtn("💼 Balances in the app", "home")]) };
+    }
+    case "prices":
+      return { text: pricesText(prices), keyboard: mainKeyboard() };
+    case "market":
+      return { text: marketText(prices), keyboard: actionKeyboard("market") };
+    case "vault":
+      return { text: VAULT_MANUAL, keyboard: { inline_keyboard: [
+        [appBtn("🗝 Enable the vault in the app", "home")],
+        [urlBtn("🏦 Wallet page (create/restore/backups)", `${MESH}/wallet/`)],
+        [appBtn("🏠 Main menu", "home")],
+      ] } };
+    case "link":
+      return ctx.linkResult;
+    case "unlink":
+      return ctx.linkResult;
+    case "whoami": {
+      if (!addr) return { text: `No address linked yet. /link GXXXX… — or open the app and paste your address to read it (read-only, no link needed).`, keyboard: mainKeyboard() };
+      return { text: `This chat is linked to ${addr}\n/balance and /history read it live. Your identity here IS this address — /link G… to switch.`, keyboard: mainKeyboard() };
+    }
+    case "id":
+      return { text: `🪪 Your mesh identity on this relay node: chat ${ctx.chat}\n${addr ? `Linked address: ${addr}` : "No address linked yet — /link G…"}\nThe same address is your wallet on rectangle.co.ke, in the mini app and here.`, keyboard: mainKeyboard() };
+    default:
+      return { text: `That command is not one of mine yet — /menu lists everything I answer. Free text works too: type a question and the desk reads this chat.`, keyboard: mainKeyboard() };
+  }
+}
+
+/* Live-data commands (Horizon / mesh fetches) — async. */
+export async function buildReplyLive(ctx) {
+  const { cmd, arg } = ctx;
+  const addr = ctx.registry.addressFor(ctx.chat);
+  const mainKb = { keyboard: mainKeyboard() };
+  if (cmd === "balance") {
+    const target = validStrkeyG(arg) ? arg.trim() : addr;
+    if (!target) return { text: `No address linked yet. /link GXXXX… first (or /balance GXXXX…).`, ...mainKb };
+    try {
+      const acc = await horizon(`/accounts/${target}`);
+      return { text: balancesText(ctx.prices, target, acc), ...mainKb };
+    } catch (e) {
+      if (String(e.message).includes("404")) return { text: `That account is not on mainnet yet — fund it to activate. Nothing is lost; the address exists.`, ...mainKb };
+      throw e;
+    }
+  }
+  if (cmd === "history") {
+    const target = validStrkeyG(arg) ? arg.trim() : addr;
+    if (!target) return { text: `No address linked. /link GXXXX… first (or /history GXXXX…).`, ...mainKb };
+    const ops = await horizon(`/accounts/${target}/operations?limit=10&order=desc`);
+    return { text: historyText(ops._embedded?.records || []), ...mainKb };
+  }
+  if (cmd === "stats" || cmd === "attestation") {
+    const att = await fetch(`${MESH}/data/attestation.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).then(r => r.json()).catch(() => ({}));
+    return { text: cmd === "stats" ? statsText(ctx.prices, att) : attestationText(att), ...mainKb };
+  }
+  if (cmd === "bridge") {
+    const ton = await fetch(`${MESH}/data/ton-bridge.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).then(r => r.json()).catch(() => ({}));
+    return { text: bridgeText(ton), ...mainKb };
+  }
+  return null; // not a live command
+}
+
+/* ------------------------------------------------------------------ */
+/* state + registry IO                                                 */
+/* ------------------------------------------------------------------ */
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function ghApi(path, opts = {}) {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {
+    ...opts,
+    headers: {
+      authorization: `Bearer ${GH_TOKEN}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+      "user-agent": "pesarail-tg-relay",
+      ...(opts.headers || {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  return res;
+}
+
+async function ghGetJson(path) {
+  const res = await ghApi(path);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`gh GET ${path}: ${res.status}`);
+  return res.json();
+}
+
+async function ghRaw(path) {
+  const res = await fetch(`https://raw.githubusercontent.com/${REPO}/main/${path}?t=${Date.now()}`, {
+    headers: { "user-agent": "pesarail-tg-relay" },
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`raw ${path}: ${res.status}`);
+  return res.text();
+}
+
+/** SHA-guarded commit with conflict retry — safe against racing writers. */
+export async function ghPutFile(path, content, message) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const cur = await ghGetJson(`contents/${path}?ref=main`);
+      const body = {
+        message,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch: "main",
+        sha: cur?.sha || undefined,
+      };
+      const res = await ghApi(`contents/${path}`, { method: "PUT", body: JSON.stringify(body) });
+      if (res.ok) { console.log(`[relay] committed ${path} (${message})`); return true; }
+      if (res.status === 409 || res.status === 422) { console.log(`[relay] ${path} commit raced (${res.status}), retry ${attempt}`); await sleep(3_000); continue; }
+      console.error(`[relay] commit ${path} failed: ${res.status}`);
+      return false;
+    } catch (e) {
+      console.error(`[relay] commit ${path} error: ${e.message}`);
+      await sleep(3_000);
+    }
+  }
+  return false;
+}
+
+export async function readState() {
+  const raw = await ghRaw(STATE_PATH);
+  if (!raw) return { offset: 0, updatedAt: "" };
+  try { const j = JSON.parse(raw); return { offset: Number(j.offset) || 0, updatedAt: j.updatedAt || "" }; }
+  catch { return { offset: 0, updatedAt: "" }; }
+}
+
+export async function readRegistry() {
+  const raw = await ghRaw(REGISTRY_PATH);
+  if (!raw) return new Registry();
+  try { const j = JSON.parse(raw); return new Registry(j.links || []); }
+  catch { return new Registry(); }
+}
+
+/* ------------------------------------------------------------------ */
+/* telegram primitives                                                 */
+/* ------------------------------------------------------------------ */
+
+export async function tgCall(token, method, body = {}, timeoutMs = 15_000) {
+  try {
+    const res = await fetch(`${TG_API}/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(method === "getUpdates" ? (POLL_TIMEOUT_SEC + 10) * 1000 : timeoutMs),
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      if (String(json.description || "").includes("Conflict")) return { conflict: true };
+      console.error(`[relay] ${method} failed: ${json.description || res.status}`);
+      return null;
+    }
+    return json.result ?? null;
+  } catch (e) {
+    if (String(e.name) === "TimeoutError") return { timeout: true };
+    console.error(`[relay] ${method} network error: ${e.message}`);
+    return null;
+  }
+}
+
+async function tgSend(token, chatId, reply) {
+  await tgCall(token, "sendMessage", {
+    chat_id: chatId,
+    text: reply.text,
+    disable_web_page_preview: true,
+    reply_markup: reply.keyboard,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* the loop                                                            */
+/* ------------------------------------------------------------------ */
+
+async function main() {
+  if (!TOKEN) { console.log("[relay] TG_BOT_TOKEN not set — exiting 0 (seal the secret, then dispatch again)."); return; }
+  console.log(`[relay] boot — shift ${Math.round(SHIFT_MS / 60000)} min, mesh ${MESH}`);
+
+  // Self-heal bot wiring (idempotent) — commands + menu button stay correct
+  // even if bot-wire was never dispatched after a domain move.
+  await tgCall(TOKEN, "setMyCommands", { commands: COMMANDS });
+  await tgCall(TOKEN, "setChatMenuButton", { menu_button: { type: "web_app", text: "PesaRail", web_app: { url: `${MESH}/miniapp/` } } });
+  const me = await tgCall(TOKEN, "getMe");
+  if (!me) { console.error("[relay] getMe failed — token invalid? exiting 1"); process.exit(1); }
+  console.log(`[relay] serving @${me.username} (getMe ok)`);
+
+  // Grace handshaking: let the previous node drain, then take the freshest state.
+  let state = await readState();
+  console.log(`[relay] state offset ${state.offset} — drain grace ${GRACE_MS / 1000}s so the previous node finishes its long-poll`);
+  await sleep(GRACE_MS);
+  state = await readState();
+  let offset = state.offset;
+  const registry = await readRegistry();
+  console.log(`[relay] registry: ${registry.size} linked chat(s); polling starts at offset ${offset}`);
+
+  const deadline = Date.now() + SHIFT_MS;
+  let cycles = 0, answered = 0, registryDirty = false, offsetDirty = false;
+
+  const commitAll = async (why) => {
+    if (offsetDirty) {
+      await ghPutFile(STATE_PATH, JSON.stringify({ schema: "mesh.botstate/v1", offset, updatedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z") }, null, 2) + "\n", `relay: offset ${offset} (${why})`);
+      offsetDirty = false;
+    }
+    if (registryDirty) {
+      await ghPutFile(REGISTRY_PATH, JSON.stringify({
+        schema: "mesh.botregistry/v1",
+        updatedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        note: "Telegram chat -> public Stellar address links created by /link. Public addresses only - the relay never touches secrets. One address belongs to one chat within this node (uniqueness by node).",
+        links: registry.toLinks(),
+      }, null, 2) + "\n", `relay: registry snapshot (${why})`);
+      registryDirty = false;
+    }
+  };
+
+  while (Date.now() < deadline) {
+    cycles++;
+    const res = await tgCall(TOKEN, "getUpdates", {
+      offset,
+      timeout: POLL_TIMEOUT_SEC,
+      allowed_updates: ["message", "callback_query"],
+    });
+    if (res && res.conflict) {
+      console.log("[relay] 409 — another relay node is polling; committing state and yielding.");
+      await commitAll("yield");
+      return; // exit 0 — the other node is serving
+    }
+    if (!res || res.timeout) { await sleep(5_000); continue; }
+    if (!Array.isArray(res) || res.length === 0) continue;
+
+    for (const u of res) {
+      offset = Math.max(offset, u.update_id + 1);
+      offsetDirty = true;
+      try {
+        if (u.callback_query) {
+          const cb = u.callback_query;
+          const chat = cb.message?.chat?.id;
+          const prices = await loadPrices();
+          const data = String(cb.data || "");
+          let reply;
+          if (data === "m:bal") reply = { text: "Balances live in the app — or send /balance here for a read with USD values.", keyboard: mainKeyboard() };
+          else if (data === "m:px") reply = { text: pricesText(prices), keyboard: mainKeyboard() };
+          else if (data === "m:app") reply = { text: `💱 The PESA App:\n${MESH}/miniapp/`, keyboard: mainKeyboard() };
+          else reply = { text: welcomeText("", registry.addressFor(String(cb.from?.id || chat))), keyboard: mainKeyboard() };
+          if (chat) {
+            const edited = await tgCall(TOKEN, "editMessageText", {
+              chat_id: chat, message_id: cb.message?.message_id, text: reply.text,
+              reply_markup: reply.keyboard, link_preview_options: { is_disabled: true },
+            });
+            if (!edited || edited.conflict) await tgSend(TOKEN, chat, reply);
+          }
+          await tgCall(TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
+          answered++;
+          continue;
+        }
+        const m = u.message;
+        if (!m?.text || m.from?.is_bot) continue;
+        const chat = m.chat?.id;
+        const parsed = parseCommand(m.text);
+        const prices = await loadPrices();
+        let reply;
+        if (!parsed) {
+          reply = { text: `👋 Type /menu to see everything I answer — wallet, market, trades and support in one place.\n\nFree-text questions land with the desk too.`, keyboard: mainKeyboard() };
+        } else {
+          const ctx = {
+            cmd: parsed.cmd, arg: parsed.arg, chat: String(chat),
+            username: m.from?.username, displayName: [m.from?.first_name, m.from?.last_name].filter(Boolean).join(" "),
+            registry, prices,
+          };
+          if (parsed.cmd === "link") { const r = registry.link(chat, parsed.arg); registryDirty = registryDirty || r.changed; ctx.linkResult = { text: r.message, keyboard: mainKeyboard() }; }
+          if (parsed.cmd === "unlink") { const r = registry.unlink(chat); registryDirty = registryDirty || r.changed; ctx.linkResult = { text: r.message, keyboard: mainKeyboard() }; }
+          reply = buildReplySync(ctx) || (await buildReplyLive(ctx));
+        }
+        await tgSend(TOKEN, chat, reply);
+        answered++;
+        console.log(`[relay] update ${u.update_id} handled (${parsed ? "/" + parsed.cmd : "text"})`);
+      } catch (e) {
+        console.error(`[relay] update ${u.update_id} error: ${e.message}`);
+        const chatId = u.message?.chat?.id ?? u.callback_query?.message?.chat?.id;
+        if (chatId) await tgSend(TOKEN, chatId, { text: "That hit a snag on my side — try again in a moment. Nothing was lost.", keyboard: mainKeyboard() });
+      }
+    }
+    await commitAll("updates"); // persisted after every batch — restarts never replay
+  }
+
+  await commitAll("shift end");
+  console.log(`[relay] shift complete: cycles=${cycles} answered=${answered} offset=${offset} — next node takes over`);
+}
+
+/* --- entrypoint guard (import-safe for unit tests) ------------------- */
+const here = import.meta.url;
+const self = process.argv[1] ? await import("node:url").then(u => u.pathToFileURL(process.argv[1]).href) : "";
+if (self === here) {
+  main().then(() => process.exit(0)).catch((e) => { console.error(`[relay] fatal: ${e.message}`); process.exit(1); });
+}

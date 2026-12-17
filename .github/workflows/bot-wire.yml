@@ -11,7 +11,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write   # auto-discovery commits data/bot.json (was read-only -> "Resource not accessible by integration")
 
 jobs:
   wire:
@@ -29,28 +29,33 @@ jobs:
           API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
           echo "== getMe =="
           curl -s "$API/getMe" | python3 -c "import json,sys; d=json.load(sys.stdin); print('@'+d['result']['username'] if d.get('ok') else d)"
+          echo "== deleteWebhook (getUpdates mode must be unobstructed) =="
+          curl -s -X POST "$API/deleteWebhook" -H 'Content-Type: application/json' -d '{"drop_pending_updates":false}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok (webhook cleared)' if d.get('ok') else d)"
           echo "== setMyCommands =="
           curl -s -X POST "$API/setMyCommands" -H 'Content-Type: application/json' -d '{
             "commands": [
+              {"command":"start","description":"Welcome — the whole PesaRail app in one bot"},
+              {"command":"app","description":"Open the PESA App (full UI)"},
               {"command":"mywallet","description":"Your wallet — the original one, linked once"},
-              {"command":"buy","description":"Buy PESA — live wall + fill desk"},
-              {"command":"sell","description":"Sell PESA — open book with your keys, or the desk"},
-              {"command":"send","description":"The send lanes"},
-              {"command":"market","description":"Market — wall price + PUSD window"},
+              {"command":"buy","description":"Buy PESA — live wall, signed in the app"},
+              {"command":"sell","description":"Sell PESA — open book with your keys"},
+              {"command":"trade","description":"Trade — wall, desk and swap doors"},
+              {"command":"send","description":"Send lanes — in-app signing or the desk"},
+              {"command":"swap","description":"Swap PESA <-> XLM at the live wall"},
               {"command":"stake","description":"Stake PESA — escrow, 7-day cooldown"},
-              {"command":"unstake","description":"Withdraw matured stake — signed in the app"},
-              {"command":"howitworks","description":"How PesaRail works — 4 steps"},
-              {"command":"about","description":"PESA vs PUSD — know the difference"},
-              {"command":"start","description":"Welcome — what the mesh relay can do"},
+              {"command":"withdraw","description":"Withdraw matured stake — signed in the app"},
+              {"command":"balance","description":"Linked wallet balance (Horizon, live, USD)"},
+              {"command":"history","description":"Latest on-chain activity for your wallet"},
               {"command":"prices","description":"Live XLM/BTC/USDC/USDT/pUSD rates + KSh"},
-              {"command":"stats","description":"Live pUSD supply, holders, reserve attestation"},
+              {"command":"market","description":"Market — wall price + PUSD window"},
+              {"command":"stats","description":"Live PESA/pUSD supply, holders, reserve"},
               {"command":"attestation","description":"Latest reserve attestation snapshot"},
               {"command":"bridge","description":"TON bridge status"},
-              {"command":"balance","description":"Linked wallet balance (Horizon, live)"},
-              {"command":"history","description":"Latest on-chain activity for your wallet"},
+              {"command":"vault","description":"Unlock vault guide — optional PIN feature"},
+              {"command":"link","description":"Link your address (G...) to this chat"},
+              {"command":"unlink","description":"Unlink this chat from its address"},
               {"command":"whoami","description":"Address linked to this chat"},
-              {"command":"id","description":"Your mesh relay identity"},
-              {"command":"app","description":"Open the PesaRail mini app"}
+              {"command":"id","description":"Your mesh relay identity"}
             ]
           }' | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if d.get('ok') else d)"
           echo "== setChatMenuButton (web app -> rectangle.co.ke) =="

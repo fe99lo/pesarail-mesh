@@ -1,0 +1,219 @@
+/**
+ * Unit tests for the mesh Telegram relay (no network).
+ * Run: node --test scripts/tg-relay.test.mjs
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  parseCommand, validStrkeyG, Registry, esc, fmt, usdOf,
+  balancesText, pricesText, marketText, historyText, statsText, attestationText,
+  welcomeText, VAULT_MANUAL, SCREENS, mainKeyboard, actionKeyboard, screenUrl,
+} from "./tg-relay.mjs";
+
+const G1 = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M"; // PESA issuer (valid strkey)
+const G2 = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC"; // pUSD issuer (valid strkey)
+const ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI"; // stake escrow (valid strkey)
+
+const prices = {
+  map: new Map([
+    ["XLM", { symbol: "XLM", usd: 0.1185, kes: 15.44 }],
+    ["PESA", { symbol: "PESA", usd: 0.090129, kes: 11.7436, basis: { cleanTrades: 15, wallAskXlm: 0.76079, wallAskDepthPesa: 13620.768834 } }],
+    ["PUSD", { symbol: "PUSD", usd: 1.0, kes: 130.2988 }],
+    ["USDC", { symbol: "USDC", usd: 0.999543, kes: 130.2393 }],
+  ]),
+  kesPerUsd: 130.298801,
+  updatedAt: "2026-12-17T10:34:44Z",
+};
+
+/* ---------- command parsing ---------- */
+test("parseCommand: basic command", () => {
+  assert.deepEqual(parseCommand("/start"), { cmd: "start", arg: "" });
+});
+test("parseCommand: command with argument", () => {
+  assert.deepEqual(parseCommand("/buy 250"), { cmd: "buy", arg: "250" });
+});
+test("parseCommand: group-command form /buy@Pesarailbot", () => {
+  assert.deepEqual(parseCommand("/link@Pesarailbot  " + G1), { cmd: "link", arg: G1 });
+});
+test("parseCommand: case-insensitive + whitespace arg", () => {
+  assert.equal(parseCommand("/BALANCE   " + G1).cmd, "balance");
+});
+test("parseCommand: non-commands return null", () => {
+  assert.equal(parseCommand("hello there"), null);
+  assert.equal(parseCommand("/"), null);
+  assert.equal(parseCommand(""), null);
+  assert.equal(parseCommand(null), null);
+});
+
+/* ---------- strkey validation ---------- */
+test("validStrkeyG: accepts real issuer addresses", () => {
+  assert.equal(validStrkeyG(G1), true);
+  assert.equal(validStrkeyG(G2), true);
+  assert.equal(validStrkeyG(ESCROW), true);
+});
+test("validStrkeyG: rejects corrupted checksum / length / alphabet", () => {
+  const bad1 = "G" + G1.slice(1, 55) + (G1[55] === "M" ? "N" : "M"); // checksum flip
+  assert.equal(validStrkeyG(bad1), false);
+  assert.equal(validStrkeyG(G1.slice(0, 55)), false);
+  assert.equal(validStrkeyG("1" + G1.slice(1)), false);
+  assert.equal(validStrkeyG(""), false);
+  assert.equal(validStrkeyG(null), false);
+});
+
+/* ---------- registry: uniqueness per node ---------- */
+test("registry: link + whoami round-trip", () => {
+  const r = new Registry();
+  const res = r.link("100", G1);
+  assert.equal(res.ok, true);
+  assert.equal(r.addressFor("100"), G1);
+  assert.equal(r.chatFor(G1), "100");
+});
+test("registry: same address to a second chat is refused (uniqueness per node)", () => {
+  const r = new Registry([ { chat: "100", address: G1 } ]);
+  const res = r.link("200", G1);
+  assert.equal(res.ok, false);
+  assert.match(res.message, /already linked to another chat/);
+  assert.equal(r.addressFor("200"), null);
+});
+test("registry: same chat may switch its own address", () => {
+  const r = new Registry([ { chat: "100", address: G1 } ]);
+  const res = r.link("100", G2);
+  assert.equal(res.ok, true);
+  assert.equal(res.changed, true);
+  assert.match(res.message, /Switched this chat/);
+});
+test("registry: relinking the same address is a no-op change", () => {
+  const r = new Registry([ { chat: "100", address: G1 } ]);
+  const res = r.link("100", G1);
+  assert.equal(res.changed, false);
+});
+test("registry: invalid key refused", () => {
+  const r = new Registry();
+  const res = r.link("100", "GNOT-A-REAL-KEY");
+  assert.equal(res.ok, false);
+  assert.match(res.message, /not a valid Stellar public key/);
+});
+test("registry: unlink + serialization round-trip", () => {
+  const r = new Registry([ { chat: "100", address: G1 }, { chat: "200", address: G2 } ]);
+  const res = r.unlink("100");
+  assert.equal(res.changed, true);
+  const rebuilt = new Registry(r.toLinks());
+  assert.equal(rebuilt.addressFor("100"), null);
+  assert.equal(rebuilt.addressFor("200"), G2);
+});
+test("registry: link with no access code / PIN — recognition by address alone", () => {
+  const r = new Registry([ { chat: "42", address: G1 } ]);
+  const reply = welcomeText("", r.addressFor("42"));
+  assert.match(reply, /recognized by your address alone/);
+  assert.match(reply, /No access code, no PIN needed/);
+});
+
+/* ---------- keyboards: every answer opens the app ---------- */
+test("keyboard: web_app buttons point at miniapp screens", () => {
+  const kb = mainKeyboard();
+  const first = kb.inline_keyboard[0][0];
+  assert.equal(first.web_app.url, screenUrl("home"));
+  assert.match(first.web_app.url, /^https:\/\/rectangle\.co\.ke\/miniapp\/\?screen=/);
+});
+test("keyboard: action keyboard carries the in-app CTA for each screen", () => {
+  for (const [cmd, screen] of [["buy", "buy"], ["sell", "sell"], ["send", "send"], ["swap", "swap"], ["stake", "stake"], ["withdraw", "stake"], ["trade", "market"]]) {
+    const kb = actionKeyboard(screen);
+    assert.equal(kb.inline_keyboard[0][0].web_app.url, screenUrl(screen), `screen for /${cmd}`);
+  }
+});
+test("SCREENS mapping covers every execution command", () => {
+  for (const c of ["buy", "sell", "send", "swap", "stake", "withdraw", "unstake", "trade", "market", "mywallet", "app"]) {
+    assert.ok(SCREENS[c], `missing screen for ${c}`);
+  }
+});
+
+/* ---------- balances with USD ---------- */
+test("balancesText: shows USD + KES under every asset", () => {
+  const acc = { balances: [
+    { asset_type: "native", balance: "12.5000000" },
+    { asset_type: "credit_alphanum12", asset_code: "PESA", balance: "1000" },
+    { asset_type: "credit_alphanum4", asset_code: "PUSD", balance: "50" },
+  ]};
+  const t = balancesText(prices, G1, acc);
+  assert.match(t, /XLM: 12\.5000000\s+≈ \$1\.48/);
+  assert.match(t, /PESA: 1,000\.00\s+≈ \$90\.13 · KSh 11,743\.70/);
+  assert.match(t, /PUSD: 50\.00\s+≈ \$50\.00 · KSh 6,514\.94/);
+  assert.match(t, /Portfolio value: ≈ \$141\.61/);
+  assert.match(t, /never FDV/);
+});
+test("usdOf: zero amounts and missing symbols are safe", () => {
+  assert.equal(usdOf(prices, "PESA", 0), 0);
+  assert.equal(usdOf(prices, "NOPE", 5), 0);
+  assert.ok(Math.abs(usdOf(prices, "PESA", 100) - 9.0129) < 1e-9);
+});
+
+/* ---------- data texts ---------- */
+test("pricesText: PESA basis line explains executed-trades pricing", () => {
+  const t = pricesText(prices);
+  assert.match(t, /PESA: \$0\.0901 · KSh 11\.74/);
+  assert.match(t, /15 clean trades, wall ask 0\.76079 XLM/);
+  assert.match(t, /never FDV/);
+});
+test("marketText: wall + PUSD window", () => {
+  const t = marketText(prices);
+  assert.match(t, /best ask\): 0\.760790 XLM/);
+  assert.match(t, /13,620\.77 PESA deep/);
+  assert.match(t, /PUSD window: \$1\.00/);
+});
+test("historyText: payment rows with explorer links", () => {
+  const t = historyText([
+    { type: "payment", amount: "5.0000000", asset_type: "native", created_at: "2026-12-17T10:00:00Z", transaction_hash: "abc123" },
+    { type: "create_account", starting_balance: "2.5", created_at: "2026-12-16T09:00:00Z", transaction_hash: "def456" },
+  ]);
+  assert.match(t, /payment 5\.0000000 XLM/);
+  assert.match(t, /account funded 2\.5000000 XLM/);
+  assert.match(t, /https:\/\/stellar\.expert\/explorer\/public\/tx\/abc123/);
+});
+test("historyText: empty is graceful", () => {
+  assert.match(historyText([]), /No recent on-chain activity/);
+  assert.match(historyText(null), /No recent on-chain activity/);
+});
+test("statsText: supply, cover ratio, fixed PESA supply", () => {
+  const t = statsText(prices, { seq: "12", chainVerified: true, metrics: { supplyLedger: 7892176.04, supplyChain: 7694549.77, fiatBackingUsd: 7865470.52, coverageChainPct: 102.5, coverageAllSourcesPct: 99.66 } });
+  assert.match(t, /7,892,176\.04 \(ledger\)/);
+  assert.match(t, /7,694,549\.77/);
+  assert.match(t, /102\.5% chain cover/);
+  assert.match(t, /99\.66% all sources/);
+  assert.match(t, /100,000,000 — fixed/);
+});
+test("attestationText: period + backing", () => {
+  const t = attestationText({ seq: "12", period: "2026-W51", chainVerified: "true", publishedAt: "2026-12-17T10:00:00Z", metrics: { fiatBackingUsd: 7865470.52, supplyChain: 7694549.77, supplyLedger: 7892176.04, coverageChainPct: 102.5 } });
+  assert.match(t, /seq 12 · period 2026-W51/);
+  assert.match(t, /7,865,470\.52/);
+  assert.match(t, /7,694,549\.77/);
+  assert.match(t, /coverage: 102\.5%/);
+});
+
+/* ---------- welcome + vault manual ---------- */
+test("welcomeText: unlinked variant invites the original address", () => {
+  const t = welcomeText("Ada", null);
+  assert.match(t, /Welcome, Ada/);
+  assert.match(t, /ORIGINAL address/);
+});
+test("vault manual: optional, steps, backups, recovery", () => {
+  assert.match(VAULT_MANUAL, /OPTIONAL/);
+  assert.match(VAULT_MANUAL, /no vault, no PIN, no access code required/);
+  assert.match(VAULT_MANUAL, /Create PIN vault here/);
+  assert.match(VAULT_MANUAL, /Download backup file/);
+  assert.match(VAULT_MANUAL, /Google Drive/);
+  assert.match(VAULT_MANUAL, /ORIGINAL wallet/);
+});
+test("welcomeText escapes display names (HTML injection)", () => {
+  const t = welcomeText("<b>evil</b>", null);
+  assert.match(t, /&lt;b&gt;evil&lt;\/b&gt;/);
+});
+
+/* ---------- formatting ---------- */
+test("esc escapes HTML", () => {
+  assert.equal(esc("a<b>&"), "a&lt;b&gt;&amp;");
+});
+test("fmt handles junk gracefully", () => {
+  assert.equal(fmt(Number.NaN), "—");
+  assert.equal(fmt("x"), "—");
+  assert.equal(fmt(1234.5), "1,234.50");
+});
