@@ -1,24 +1,32 @@
 name: mesh-relay
 # The Telegram relay node of the mesh leg — the bot lives here, on the open
-# mesh, with no dedicated server: every scheduled run is a node that polls
-# Telegram once (long-poll), answers commands from PUBLIC sources only
-# (data/*.json snapshots + Stellar Horizon) and persists state:
-#   - poll offset  -> Actions cache (no git noise)
+# mesh, with no dedicated server.
+#
+# WHY THE CHAIN: GitHub throttles frequent crons on public repos (measured:
+# */5 ran ~10x in 3 days — documented in keepalive.yml). A */5 relay is a
+# DEAD bot: messages pile up for hours. So each node now long-polls
+# CONTINUOUSLY for ~40 minutes inside its runner (mesh-relay --loop-minutes
+# 40), then dispatches the next node before exiting. The chain keeps the bot
+# answering in seconds around the clock; the hourly cron is only a watchdog
+# that revives a broken chain. A 409 Conflict (two nodes racing) exits
+# cleanly — the other node is serving.
+#
+# State:
+#   - poll offset  -> Actions cache (restored/saved every node)
 #   - /link links  -> data/bot-registry.json (committed ONLY when changed)
 #
 # Bot wiring (once, from the CEO desk -> Bot & Channels):
 #   1. paste TG_BOT_TOKEN -> sealed-box PUT into repo secrets
 #   2. "Dispatch relay" — this workflow runs and the bot answers /start.
-# The Rust bot (private repo) remains the full-featured engine for the
-# Render leg; this relay is the always-on mesh substitute (hybrid design).
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "10 * * * *"   # watchdog: revives the chain if a node died
   workflow_dispatch: {}
 
 permissions:
   contents: write
+  actions: write          # the node chains itself (workflow_dispatch)
 
 concurrency:
   group: mesh-relay
@@ -27,6 +35,7 @@ concurrency:
 jobs:
   relay:
     runs-on: ubuntu-latest
+    timeout-minutes: 50   # node loops ~40 min + build; well under the 6h cap
     steps:
       - uses: actions/checkout@v4
 
@@ -43,28 +52,33 @@ jobs:
       - name: Install libcurl headers
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libcurl4-openssl-dev
 
-      - name: Compile node tools (C++17)
+      - name: Compile node tools (C++17) + run the selftest suite
         run: |
+          set -euo pipefail
           mkdir -p build
-          if [ ! -x build/mesh-relay ] || ! cmp -s build/mesh-relay.ops.sha <(cat ops/cpp/mesh-relay.cpp ops/cpp/ton-bridge-watch.cpp | sha256sum | cut -d' ' -f1); then
-            g++ -O2 -std=c++17 -Wall -Wextra -o build/mesh-relay ops/cpp/mesh-relay.cpp -lcurl
+          SHA=$(cat ops/cpp/mesh-relay.cpp ops/cpp/mesh-relay-lib.h ops/cpp/mesh-relay-tests.cpp ops/cpp/ton-bridge-watch.cpp | sha256sum | cut -d' ' -f1)
+          if [ ! -x build/mesh-relay ] || ! cmp -s build/mesh-relay.ops.sha <(echo "$SHA"); then
+            g++ -O2 -std=c++17 -Wall -Wextra -Werror -o build/mesh-relay ops/cpp/mesh-relay.cpp -lcurl
+            g++ -O2 -std=c++17 -Wall -Wextra -Werror -o build/mesh-relay-tests ops/cpp/mesh-relay-tests.cpp
             g++ -O2 -std=c++17 -o build/ton-bridge-watch ops/cpp/ton-bridge-watch.cpp -lcrypto -lcurl
-            cat ops/cpp/mesh-relay.cpp ops/cpp/ton-bridge-watch.cpp | sha256sum | cut -d' ' -f1 > build/mesh-relay.ops.sha
+            echo "$SHA" > build/mesh-relay.ops.sha
             echo "compiled fresh"
           else
             echo "binaries cached"
           fi
+          ./build/mesh-relay-tests
 
       - name: TON bridge watcher cycle (refresh data/ton-bridge.json)
         run: |
           ./build/ton-bridge-watch --status --out data/ton-bridge.json || echo "watcher cycle failed (non-fatal)"
 
-      - name: Telegram relay cycle
+      - name: Telegram relay node (continuous long-poll, ~40 min shift)
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
         run: |
           ./build/mesh-relay --offset-file .tg-offset \
-            --registry data/bot-registry.json --registry-dirty .registry-dirty
+            --registry data/bot-registry.json --registry-dirty .registry-dirty \
+            --loop-minutes 40
 
       - name: Save node state
         if: always()
@@ -103,3 +117,15 @@ jobs:
             # Non-fatal BY DESIGN: answering the bot matters more than a snapshot.
             echo "snapshot commit skipped this cycle (race) — next cycle retries with fresh data"
           fi
+
+      - name: Chain the next node (bot keeps answering without a cron gap)
+        # Chain only on success: a build/code failure must NOT crash-loop the
+        # chain — the hourly watchdog revives after the fix lands.
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/"${{ github.repository }}"/actions/workflows/mesh-relay.yml/dispatches \
+            -f ref="${{ github.ref_name }}" \
+            && echo "next node dispatched — the relay chain continues" \
+            || echo "dispatch failed — the hourly watchdog will revive the chain"

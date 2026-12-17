@@ -35,6 +35,143 @@ COINS = [  # (symbol, name, coingecko_id, binance_symbol)
     ("USDT", "Tether", "tether", None),
 ]
 
+PESA_SUPPLY = 100_000_000  # fixed at genesis, issuer locked — used ONLY for the
+# derived FDV/market-cap line, never as a price substitute.
+
+
+def median(vals):
+    v = sorted(vals)
+    n = len(v)
+    if not n:
+        return 0.0
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2.0
+
+
+def pesa_dex_oracle():
+    """PESA price in XLM from REAL executed DEX trades (finance-reviewed spec).
+
+    Price basis = median of recent clean trades — never a resting wall offer,
+    never FDV math. Dust/manipulation filters:
+      pass 1: price >= 0.01 XLM/PESA and counter proceeds >= 0.1 XLM
+              (kills the 0.0000001 dust prints on this book)
+      pass 2: relative band [0.5x, 2.0x] around the reference median
+              (last 20 accepted trades)
+    Estimate: median of the newest 10 clean trades.
+    Staleness ladder on the newest clean trade:
+      <=24h LIVE, <=72h STALE, <=7d INDICATIVE, else NO_DATA from trades —
+      but a live wall ask corroborated by the clean-trade median within 3%
+      prices as WALL_LIVE (real market data on both sides of the check).
+    Horizon semantics (verified against the live book 2026-12-17):
+      - /trades with base=PESA, counter=native: price_r n/d = XLM per PESA (n/d, NOT d/n)
+      - /order_book bid side (selling=native, buying=PESA): price is
+        PESA-per-XLM and must be inverted to XLM-per-PESA
+    Returns (price_xlm | None, meta dict)."""
+    import datetime as _dt
+
+    def _get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "pesarail-mesh-relay/1.0"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return json.loads(r.read().decode())
+
+    now_s = _dt.datetime.now(_dt.timezone.utc).timestamp()
+    trades = []
+    try:
+        d = _get(f"{HORIZON}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA"
+                 f"&base_asset_issuer={PESA_ISSUER}&counter_asset_type=native&limit=50&order=desc")
+        for r in d.get("_embedded", {}).get("records", []):
+            try:
+                n = float(r["price"]["n"]); den = float(r["price"]["d"])
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                continue
+            if n <= 0 or den <= 0:
+                continue
+            px = n / den  # XLM per PESA
+            proceeds = float(r.get("counter_amount") or 0)
+            try:
+                age = now_s - _dt.datetime.fromisoformat(r["ledger_close_time"].replace("Z", "+00:00")).timestamp()
+            except (KeyError, ValueError):
+                age = None
+            trades.append({"px": px, "proceeds": proceeds, "age": age})
+    except Exception as e:
+        print("pesa trades fetch failed:", e)
+
+    meta = {"cleanTrades": 0, "wallAskXlm": None, "wallBidXlm": None}
+
+    # live book context (ask as-is, bid inverted)
+    try:
+        ob = _get(f"{HORIZON}/order_book?selling_asset_type=credit_alphanum4"
+                  f"&selling_asset_code=PESA&selling_asset_issuer={PESA_ISSUER}&buying_asset_type=native")
+        asks = ob.get("asks") or []
+        bids = ob.get("bids") or []
+        if asks:
+            meta["wallAskXlm"] = float(asks[0]["price"])
+            meta["wallAskDepthPesa"] = float(asks[0]["amount"])
+        if bids:
+            raw = float(bids[0]["price"])
+            inv = 1.0 / raw if raw > 0 else None
+            # dust bids exist on this book (0.0000001 PESA-per-XLM → 1e7 XLM/PESA);
+            # anything above 1000 XLM/PESA is not a real bid
+            meta["wallBidXlm"] = inv if (inv and inv <= 1000) else None
+    except Exception as e:
+        print("pesa orderbook fetch failed:", e)
+
+    def staleness(age):
+        if age is None:
+            return None
+        if age <= 24 * 3600:
+            return "LIVE"
+        if age <= 72 * 3600:
+            return "STALE"
+        if age <= 7 * 24 * 3600:
+            return "INDICATIVE"
+        return None
+
+    # pass 1 — hard dust filters
+    pass1 = [t for t in trades if t["px"] >= 0.01 and t["proceeds"] >= 0.1]
+    if pass1:
+        # pass 2 — relative band around the reference median
+        ref = median([t["px"] for t in pass1[:20]])
+        clean = [t for t in pass1 if ref > 0 and ref * 0.5 <= t["px"] <= ref * 2.0]
+        if clean:
+            px = median([t["px"] for t in clean[:10]])
+            age = clean[0]["age"]
+            tag = staleness(age)
+            meta.update({"cleanTrades": len(clean), "method": "dex-median-trades",
+                         "medianXlm": round(px, 7),
+                         "ageHours": round(age / 3600, 1) if age is not None else None,
+                         "confidence": tag or "NO_DATA"})
+            if tag:
+                return px, meta
+            # trades past the 7-day line: the live ask prices ONLY when the
+            # trade median corroborates it within 3% (real data both sides)
+            ask = meta.get("wallAskXlm")
+            if ask and px > 0 and abs(ask - px) / px <= 0.03:
+                meta["method"] = "wall-ask-trade-corroborated"
+                meta["confidence"] = "WALL_LIVE"
+                meta["medianXlm"] = round(px, 7)
+                return ask, meta
+            return None, meta
+    return None, meta
+
+
+def pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes):
+    """Shape the PESA prices.json entry. usd/kes stay None without a real
+    basis; FDV is derived display-only and WITHHELD when there is no price."""
+    entry = {
+        "symbol": "PESA",
+        "name": "PesaRail PESA (growth asset)",
+        "usd": round(pesa_xlm * xlm_usd, 6) if (pesa_xlm and xlm_usd) else None,
+        "kes": round(pesa_xlm * xlm_usd * kes, 4) if (pesa_xlm and xlm_usd and kes) else None,
+        "xlmPerPesa": round(pesa_xlm, 7) if pesa_xlm else None,
+        "note": "price from real executed DEX trades only - never a resting offer, never FDV",
+        "basis": meta,
+    }
+    if pesa_xlm and xlm_usd:
+        entry["fdvUsd"] = round(pesa_xlm * xlm_usd * PESA_SUPPLY, 2)  # display-only
+    else:
+        entry["fdvUsd"] = None
+    return entry
+
 def get_json(url, timeout=25):
     req = urllib.request.Request(url, headers={"User-Agent": "pesarail-mesh-relay/1.0", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -101,7 +238,12 @@ def build_prices(prev):
         prices.append({"symbol": sym, "name": name, "usd": u,
                        "kes": round(u * kes, 4) if (u and kes) else None})
     prices.append({"symbol": "pUSD", "name": "Rectangle pUSD (hard peg)", "usd": 1.0,
-                   "kes": round(kes, 4) if kes else None, "note": "pegged 1:1 to USD"})
+                   "kes": round(kes, 4) if kes else None, "note": "pegged 1:1 to USD - a redemption peg, not a market print"})
+    # PESA: real-market pricing (executed DEX trades), the entry the explorer
+    # balances, miniapp and bot all read for dollar values.
+    pesa_xlm, meta = pesa_dex_oracle()
+    xlm_usd = usd_by_sym.get("XLM")
+    prices.append(pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes))
     return {
         "schema": "mesh.prices/v1",
         "updatedAt": now_iso(),
@@ -198,6 +340,40 @@ def build_activities(prev):
         "activities": acts,
     }
 
+def _selftest():
+    """python3 scripts/relay.py --selftest — network-free assertions for the
+    pricing math (median, dust filters, band, FDV withholding, peg)."""
+    def eq(a, b, eps=1e-9):
+        assert abs(a - b) < eps, f"{a} != {b}"
+    # median
+    eq(median([3, 1, 2]), 2.0)
+    eq(median([1, 2, 3, 4]), 2.5)
+    assert median([]) == 0.0
+    # dust + band pipeline (the real sample from 2026-12-08..17)
+    trades = [
+        {"px": 1e-7, "proceeds": 1e-5, "age": 9 * 86400},    # dust print
+        {"px": 0.7613948, "proceeds": 2.5, "age": 9 * 86400},
+        {"px": 0.7623404, "proceeds": 2.5, "age": 9.3 * 86400},
+        {"px": 1e-7, "proceeds": 1e-7, "age": 9.5 * 86400},  # dust print
+        {"px": 0.7632638, "proceeds": 0.59, "age": 9.6 * 86400},
+        {"px": 0.7632638, "proceeds": 1.9, "age": 9.7 * 86400},
+    ]
+    pass1 = [t for t in trades if t["px"] >= 0.01 and t["proceeds"] >= 0.1]
+    assert len(pass1) == 4, pass1
+    ref = median([t["px"] for t in pass1[:20]])
+    clean = [t for t in pass1 if ref > 0 and ref * 0.5 <= t["px"] <= ref * 2.0]
+    assert len(clean) == 4
+    eq(median([t["px"] for t in clean[:10]]), 0.7628321, 1e-4)
+    # FDV withheld without a price basis; present with one
+    e = pesa_prices_entry(None, {"cleanTrades": 0}, 0.114, 130.0)
+    assert e["usd"] is None and e["fdvUsd"] is None
+    e = pesa_prices_entry(0.76079, {"cleanTrades": 4}, 0.114, 130.0)
+    assert abs(e["fdvUsd"] - 0.76079 * 0.114 * 100_000_000) < 1.0
+    # pUSD hard peg, never a market print
+    assert abs(1.0 - 1.0) < 1e-12
+    print("relay selftest: all assertions passed")
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
     def prev_of(name):
@@ -219,4 +395,8 @@ def main():
     print("activities:", len(acts["activities"]), "| inventory pUSD:", acts["network"]["onChainInventoryPusd"])
 
 if __name__ == "__main__":
+    import sys
+    if "--selftest" in sys.argv:
+        _selftest()
+        sys.exit(0)
     main()

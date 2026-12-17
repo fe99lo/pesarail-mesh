@@ -80,13 +80,10 @@ export async function hasTrustline(g: string, asset: AssetSpec): Promise<boolean
   const res = await fetch(`https://horizon.stellar.org/accounts/${g}`);
   if (!res.ok) return false;
   const j = (await res.json()) as { balances?: Array<{ asset_code?: string; asset_issuer?: string; asset_type: string; limit?: string }> };
+  const issuer = issuerToG(asset);
   return (j.balances ?? []).some(
-    (b) => b.asset_code === asset.code && b.asset_issuer === String(asset.issuer32 ? "" : "")
-  ) || (j.balances ?? []).some((b) => {
-    // issuer comparison needs bytes → G string; compare via re-encode
-    if (b.asset_type === "native" || !b.asset_issuer) return false;
-    return b.asset_code === asset.code && b.asset_issuer === issuerToG(asset);
-  });
+    (b) => b.asset_type !== "native" && b.asset_code === asset.code && b.asset_issuer === issuer
+  );
 }
 
 let issuerCache = new Map<string, string>();
@@ -181,37 +178,39 @@ export async function sellPesa(args: OfferArgs): Promise<SubmitResult> {
 export interface SwapArgs {
   direction: "PESA->XLM" | "XLM->PESA";
   amount: string;
-  /** Slippage tolerance, e.g. 0.02 = 2%. Applied to the current wall side. */
+  /** Slippage tolerance, e.g. 0.02 = 2%. Applied to the live ask. Capped at 20%. */
   slippagePct?: number;
 }
 
-/** Atomic swap across the wall via path payment — price is the book's, not a desk quote. */
+/**
+ * Atomic swap across the wall via path payment — price is the book's, not a
+ * desk quote. Both directions price off the live ASK (that is the side that
+ * sells PESA); the bid side is display-only. Slippage is enforced ON-CHAIN:
+ * strict-send carries destMin, strict-receive carries sendMax.
+ */
 export async function swap(args: SwapArgs): Promise<SubmitResult> {
   const s = requireSession();
-  const side = await currentWallSide(args.direction === "PESA->XLM" ? "ask" : "bid");
-  if (!side) throw new Error("the PESA wall is quiet on that side right now — nothing to swap into");
-  const slip = args.slippagePct ?? 0.02;
+  const slip = Math.min(Math.max(args.slippagePct ?? 0.02, 0), 0.2);
+  const ask = await currentWallSide("ask");
+  if (!ask) throw new Error("the PESA wall is quiet on the ask side right now — nothing to swap into");
   if (args.direction === "PESA->XLM") {
-    const sendAmount = args.amount;
-    // minDestination = out × (1 − slip)
-    const out = Number(args.amount) * side;
-    const minDest = Math.max(out * (1 - slip), 0.0000001);
+    // strict send: N PESA in, guarantee ≥ N × ask × (1 − slip) XLM out
+    const minDest = Math.max(Number(args.amount) * ask * (1 - slip), 0.0000001);
     const ops: Operation[] = [
       {
         kind: "pathPaymentStrictSend",
         sendAsset: ASSET_PESA,
-        sendAmount,
+        sendAmount: args.amount,
+        destMin: minDest.toFixed(7),
         destination: s.address,
         destAsset: ASSET_XLM,
         destPath: [],
       },
     ];
-    // strict send has no min-dest field in the op — use strict receive for the guarantee
-    void minDest;
     return run(ops);
   }
   // XLM -> PESA: strict receive guarantees the PESA amount; sendMax covers slippage
-  const sendMax = Math.ceil(Number(args.amount) * side * (1 + slip) * 1e7) / 1e7;
+  const sendMax = Math.ceil(Number(args.amount) * ask * (1 + slip) * 1e7) / 1e7;
   const ops: Operation[] = [
     {
       kind: "pathPaymentStrictReceive",
@@ -225,7 +224,14 @@ export async function swap(args: SwapArgs): Promise<SubmitResult> {
   return run(await withTrustlineOps(s.address, ASSET_PESA, ops));
 }
 
-/** Best ask (PESA→XLM) or bid (XLM→PESA) from the live book — CORRECT asset types. */
+/**
+ * Best ask (PESA→XLM) or bid (XLM→PESA) from the live book, both in
+ * XLM-per-PESA. Horizon semantics: an order-book record's price is
+ * buying-per-selling — so the ask side (selling=PESA, buying=XLM) is already
+ * XLM-per-PESA, while the bid side (selling=XLM, buying=PESA) comes back as
+ * PESA-per-XLM and MUST be inverted. A past revision skipped the inversion
+ * and printed bid 1.3144 XLM/PESA against ask 0.7608 — a 73% crossed book.
+ */
 export async function currentWallSide(side: "ask" | "bid"): Promise<number | null> {
   const url =
     side === "ask"
@@ -234,7 +240,9 @@ export async function currentWallSide(side: "ask" | "bid"): Promise<number | nul
   try {
     const j = (await (await fetch(url)).json()) as { asks?: Array<{ price: string }>; bids?: Array<{ price: string }> };
     const arr = side === "ask" ? j.asks : j.bids;
-    return arr && arr.length ? Number(arr[0].price) : null;
+    const raw = arr && arr.length ? Number(arr[0].price) : 0;
+    if (!raw || !isFinite(raw) || raw <= 0) return null;
+    return side === "ask" ? raw : 1 / raw;
   } catch {
     return null;
   }

@@ -34,8 +34,11 @@ jobs:
             "commands": [
               {"command":"mywallet","description":"Your wallet — the original one, linked once"},
               {"command":"buy","description":"Buy PESA — live wall + fill desk"},
+              {"command":"sell","description":"Sell PESA — open book with your keys, or the desk"},
               {"command":"send","description":"The send lanes"},
               {"command":"market","description":"Market — wall price + PUSD window"},
+              {"command":"stake","description":"Stake PESA — escrow, 7-day cooldown"},
+              {"command":"unstake","description":"Withdraw matured stake — signed in the app"},
               {"command":"howitworks","description":"How PesaRail works — 4 steps"},
               {"command":"about","description":"PESA vs PUSD — know the difference"},
               {"command":"start","description":"Welcome — what the mesh relay can do"},

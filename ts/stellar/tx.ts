@@ -41,7 +41,7 @@ export type Operation =
   | { kind: "changeTrust"; asset: AssetSpec; limit: string }
   | { kind: "manageSellOffer"; selling: AssetSpec; buying: AssetSpec; amount: string; price: { n: number; d: number }; offerId: number }
   | { kind: "manageBuyOffer"; buying: AssetSpec; selling: AssetSpec; amount: string; price: { n: number; d: number }; offerId: number }
-  | { kind: "pathPaymentStrictSend"; sendAsset: AssetSpec; sendAmount: string; destination: string; destAsset: AssetSpec; destPath: AssetSpec[] }
+  | { kind: "pathPaymentStrictSend"; sendAsset: AssetSpec; sendAmount: string; destMin: string; destination: string; destAsset: AssetSpec; destPath: AssetSpec[] }
   | { kind: "pathPaymentStrictReceive"; sendAsset: AssetSpec; sendMax: string; destination: string; destAsset: AssetSpec; destPath: AssetSpec[] };
 
 function writeOperation(w: XdrWriter, op: Operation): void {
@@ -91,6 +91,11 @@ function writeOperation(w: XdrWriter, op: Operation): void {
       w.int64(toStroops(op.sendAmount));
       w.raw(accountIdBytes(op.destination));
       writeAsset(w, op.destAsset);
+      // destMin is a REQUIRED field of pathPaymentStrictSendOp — a past
+      // revision omitted it, shifting every later byte and corrupting the
+      // operation (Horizon rejected every strict-send swap). Also the
+      // slippage guard: without it a thin book could fill at any price.
+      w.int64(toStroops(op.destMin));
       w.uint32(op.destPath.length);
       for (const a of op.destPath) writeAsset(w, a);
       break;

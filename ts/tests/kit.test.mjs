@@ -14,10 +14,11 @@ import { webcrypto as wc, pbkdf2Sync, createPrivateKey, createPublicKey } from "
 const require = createRequire(import.meta.url);
 
 // ── load vendored nacl (UMD) into globalThis, then the built kit ──
-const nacl = require("/home/z/my-project/mesh_git/js/vendor/nacl-fast.js");
+// Relative paths — the suite runs anywhere: node --test ts/tests/kit.test.mjs
+const nacl = require("../../js/vendor/nacl-fast.js");
 globalThis.nacl = nacl;
 
-const kit = await import("/home/z/my-project/mesh_git/js/mesh/wallet-kit.js");
+const kit = await import("../../js/mesh/wallet-kit.js");
 
 /** Authoritative: Ed25519 public key from a 32-byte seed via node:crypto. */
 function nodePubFromSeed(seed) {
@@ -123,7 +124,7 @@ test("tx: envelope decodes with the official SDK and signature verifies independ
   const escrow = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
 
   const { buildSignedEnvelopeB64, txHash, toStroops, submitEnvelope } = await import(
-    "/home/z/my-project/mesh_git/js/mesh/tx.js"
+    "../../js/mesh/tx.js"
   );
   void submitEnvelope;
 
@@ -174,8 +175,49 @@ test("tx: envelope decodes with the official SDK and signature verifies independ
   void seedG;
 });
 
+test("tx: pathPaymentStrictSend encodes destMin (the swap corruption fix)", async () => {
+  const StellarSdk = require("@stellar/stellar-sdk");
+  const seed = kit.randomNew(32);
+  const kp = nacl.sign.keyPair.fromSeed(seed);
+  const pubG = kit.encodeGAddress(kp.publicKey);
+  const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
+  const { buildSignedEnvelopeB64, txHash } = await import("../../js/mesh/tx.js");
+
+  // 100 PESA → XLM, guaranteed ≥ 5.0 XLM out (destMin). The past revision
+  // omitted destMin: every later XDR byte shifted and Horizon rejected the tx.
+  const spec = {
+    sourceG: pubG,
+    sequence: 42n,
+    operations: [
+      {
+        kind: "pathPaymentStrictSend",
+        sendAsset: { type: "alphanum4", code: "PESA", issuer32: kit.decodeGAddress(PESA_ISSUER) },
+        sendAmount: "100",
+        destMin: "5",
+        destination: pubG,
+        destAsset: { type: "native" },
+        destPath: [],
+      },
+    ],
+  };
+  const b64env = await buildSignedEnvelopeB64(spec, seed, pubG);
+  const hi = new StellarSdk.Transaction(b64env, StellarSdk.Networks.PUBLIC);
+  assert.equal(hi.operations.length, 1);
+  const op = hi.operations[0];
+  assert.equal(op.type, "pathPaymentStrictSend");
+  assert.equal(op.sendAmount, "100.0000000");
+  assert.equal(op.destMin, "5.0000000"); // THE assertion — decoded by the official SDK
+  assert.equal(op.sendAsset.getCode(), "PESA");
+  assert.equal(op.destination, pubG);
+  assert.equal(String(op.path), "");
+  const { hash } = await txHash(spec);
+  const raw = Buffer.from(b64env, "base64");
+  const ok = nacl.sign.detached.verify(Buffer.from(hash), raw.subarray(raw.length - 64), kp.publicKey);
+  assert.equal(ok, true);
+});
+
 test("tx: amount parsing is strict (7 decimals max, no junk)", async () => {
-  const { toStroops } = await import("/home/z/my-project/mesh_git/js/mesh/tx.js");
+  const { toStroops } = await import("../../js/mesh/tx.js");
   assert.equal(String(toStroops("12.5")), "125000000");
   assert.equal(String(toStroops("0.0000001")), "1");
   assert.equal(String(toStroops("922337203685.4775807")), "9223372036854775807");

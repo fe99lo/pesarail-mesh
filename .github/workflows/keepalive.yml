@@ -52,6 +52,9 @@ jobs:
           I=$(probe "$B/");              M=$(probe "$B/miniapp/")
           T=$(probe "$B/telegram-app/"); G=$(probe "$B/games/"); W=$(probe "$B/wallet/")
           P=$(probe "$B/data/prices.json")
+          # PESA real-market pricing present in the snapshot (explorer/balances
+          # USD values depend on this entry)
+          PE=$(curl -sL --max-time 20 "$B/data/prices.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print('ok' if any(x.get('symbol')=='PESA' and x.get('xlmPerPesa') for x in d.get('prices',[])) else 'missing')" 2>/dev/null || echo missing)
           A=$(probe "$B/data/activities.json"); X=$(probe "$B/data/attestation.json")
           # Telegram-leg identity feeds (miniapp resolves wallets through these)
           MW=$(probe "$B/data/member-wallets.json"); BJ=$(probe "$B/data/bot.json")
@@ -64,11 +67,11 @@ jobs:
             RENDER="probed"; RC=$(probe "https://pesarail-web-n1rj.onrender.com/api/health") || RC="000"
           fi
           UP=$([ "$I" = "200" ] && [ "$M" = "200" ] && [ "$T" = "200" ] && [ "$G" = "200" ] && [ "$W" = "200" ] && [ "$P" = "200" ] && [ "$A" = "200" ] && [ "$X" = "200" ] && [ "$MW" = "200" ] && [ "$BJ" = "200" ] && echo true || echo false)
-          echo "mesh-up=$UP index=$I miniapp=$M shim=$T games=$G wallet=$W prices=$P activities=$A attest=$X memberWallets=$MW botJson=$BJ console=$C domain=$D render=$RENDER renderCode=$RC"
+          echo "mesh-up=$UP index=$I miniapp=$M shim=$T games=$G wallet=$W prices=$P pesaPrice=$PE activities=$A attest=$X memberWallets=$MW botJson=$BJ console=$C domain=$D render=$RENDER renderCode=$RC"
 
-          python3 - "$I" "$M" "$T" "$G" "$W" "$P" "$A" "$X" "$D" "$UP" "$RENDER" "$RC" "$MW" "$BJ" "$C" <<'PYEOF'
+          python3 - "$I" "$M" "$T" "$G" "$W" "$P" "$A" "$X" "$D" "$UP" "$RENDER" "$RC" "$MW" "$BJ" "$C" "$PE" <<'PYEOF'
           import json, datetime, pathlib, sys
-          i, m, t, g, w, p, a, x, d, up, render, rc, mw, bj, c = sys.argv[1:16]
+          i, m, t, g, w, p, a, x, d, up, render, rc, mw, bj, c, pe = sys.argv[1:17]
           snap = {
             "schema": "mesh.health/v1",
             "checkedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -76,7 +79,7 @@ jobs:
               "up": up == "true",
               "index": i, "miniapp": m, "telegramAppShim": t,
               "games": g, "wallet": w,
-              "prices": p, "activities": a, "attestation": x,
+              "prices": p, "pesaPrice": pe, "activities": a, "attestation": x,
               "memberWallets": mw, "botJson": bj, "console": c,
               "customDomain": d,
             },
