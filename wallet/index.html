@@ -252,7 +252,7 @@ const panes = { quick: "pane-quick", mnemonic: "pane-mnemonic", import: "pane-im
 for (const [tab, pane] of [["tab-quick","quick"],["tab-mnemonic","mnemonic"],["tab-import","import"]]) {
   $(tab).onclick = () => {
     for (const p of Object.values(panes)) $(p).style.display = "none";
-    $(pane).style.display = "block";
+    $(panes[pane]).style.display = "block";
     ["tab-quick","tab-mnemonic","tab-import"].forEach(t => $(t).classList.remove("on"));
     $(tab).classList.add("on");
   };

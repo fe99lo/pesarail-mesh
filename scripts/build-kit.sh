@@ -20,4 +20,4 @@ ls -la js/mesh js/vendor
 echo "build ok"
 
 # tx module for tests/engine parity
-bun build ts/stellar/tx.ts --format=esm --target=neutral --minify --outfile=js/mesh/tx.js
+bun build ts/stellar/tx.ts --format=esm --target=browser --minify --outfile=js/mesh/tx.js

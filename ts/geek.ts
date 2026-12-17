@@ -307,3 +307,6 @@ export function expose(): void {
   };
   (globalThis as unknown as Record<string, unknown>).PESARAIL_GEEK = api;
 }
+
+// Auto-expose on load so any page that imports geek.js has the engine ready.
+expose();

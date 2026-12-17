@@ -298,7 +298,7 @@ void answerCallback(const std::string& token, const std::string& cbId) {
 std::string wallPriceText(const std::string& mesh) {
     const std::string ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
     std::string ob = httpGet("https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4"
-                             "&credit_alphanum_code=PESA&selling_asset_issuer=" + ISSUER + "&buying_asset_type=native");
+                             "&selling_asset_code=PESA&selling_asset_issuer=" + ISSUER + "&buying_asset_type=native");
     std::string asks = jsonStr(ob, "asks");
     double wall = 0, wallAmt = 0;
     if (!asks.empty()) {

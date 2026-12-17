@@ -227,11 +227,10 @@ export async function swap(args: SwapArgs): Promise<SubmitResult> {
 
 /** Best ask (PESA→XLM) or bid (XLM→PESA) from the live book — CORRECT asset types. */
 export async function currentWallSide(side: "ask" | "bid"): Promise<number | null> {
-  const assetQ = `credit_alphanum4&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}`;
   const url =
     side === "ask"
-      ? `https://horizon.stellar.org/order_book?selling_asset_type=${assetQ}&buying_asset_type=native`
-      : `https://horizon.stellar.org/order_book?selling_asset_type=native&buying_asset_type=${assetQ}`;
+      ? `https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`
+      : `https://horizon.stellar.org/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=PESA&buying_asset_issuer=${PESA_ISSUER}`;
   try {
     const j = (await (await fetch(url)).json()) as { asks?: Array<{ price: string }>; bids?: Array<{ price: string }> };
     const arr = side === "ask" ? j.asks : j.bids;
