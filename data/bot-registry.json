@@ -1,6 +1,11 @@
 {
   "schema": "mesh.botregistry/v1",
-  "updatedAt": "2026-12-15T14:00:00Z",
-  "note": "Telegram chat -> public Stellar address links created by /link. Public addresses only - the relay never touches secrets. Committed by the mesh-relay node ONLY when someone links an address (git as the distributed database).",
-  "links": []
+  "updatedAt": "2026-12-17T13:09:42Z",
+  "note": "Telegram chat -> public Stellar address links created by /link. Public addresses only - the relay never touches secrets. One address belongs to one chat within this node (uniqueness by node).",
+  "links": [
+    {
+      "chat": "1703953953",
+      "address": "GAFI55ZEJABENDENVQ2W5B2QDXIRKSHRUWCB4TBPECXLOY7RNPZYHNMS"
+    }
+  ]
 }
