@@ -114,6 +114,14 @@ button:disabled{opacity:.45}
         <button class="ghost" onclick="keyPaste()">Use once</button>
       </div>
       <div class="btnrow" style="margin-top:8px"><button class="ghost" id="key-lock" style="display:none" onclick="keyLock()">Lock key</button><span id="key-status" class="small mut">key locked — desk/bot lane active</span></div>
+      <div id="key-setup" style="display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+        <p class="small mut"><b>First time here? No PIN yet?</b> Existing users can enable the PIN vault right here — set a PIN now and every action after that unlocks with it. Bring your secret key (S…) to wrap, or let the app generate a fresh wallet for you. The PIN encrypts the key on this device only; it never leaves it.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="key-newpin" type="password" placeholder="choose a PIN (4+ chars)" style="flex:1;min-width:150px" autocomplete="new-password">
+          <input id="key-secret2" type="password" placeholder="your S… secret (blank = generate new)" style="flex:1;min-width:150px" autocomplete="off">
+        </div>
+        <div class="btnrow" style="margin-top:8px"><button onclick="keySetup()">Create PIN vault here</button><span id="key-setup-msg" class="small mut">then unlock with the PIN above — Buy, Sell, Send, Swap, Stake, Withdraw all run in-app, stamped on-chain.</span></div>
+      </div>
     </div>
     <div class="card" id="linkcard" style="display:none">
       <h2>🔗 Link your wallet</h2>
@@ -134,8 +142,9 @@ button:disabled{opacity:.45}
       <h2>📊 Market</h2>
       <div class="kv"><span class="k">the wall (PESA/XLM best ask)</span><span class="v" id="mk-wall">—</span></div>
       <div class="kv"><span class="k">≈ USD per PESA</span><span class="v" id="mk-usd">—</span></div>
+      <div class="kv"><span class="k">price basis</span><span class="v small" id="mk-basis" style="text-align:right;max-width:60%">—</span></div>
       <div class="kv"><span class="k">best bid (desk buys at)</span><span class="v" id="mk-bid">—</span></div>
-      <div class="kv"><span class="k">FDV (100M fixed supply)</span><span class="v" id="mk-fdv">—</span></div>
+      <div class="kv"><span class="k">FDV (100M × current price — not the price itself)</span><span class="v" id="mk-fdv">—</span></div>
       <div class="kv"><span class="k">XLM</span><span class="v" id="mk-xlm">—</span></div>
       <div class="kv"><span class="k">PUSD window</span><span class="v">$1.00 · pegged, redeemable 1:1</span></div>
     </div>
@@ -354,23 +363,39 @@ function linkAddr() {
 }
 
 /* market state */
-let wallAsk = 0, wallBid = 0, wallAskLive = 0, wallBidLive = 0, xlmUsd = 0, usdtKes = 0, lastTrade = 0;
-function effAsk() { return wallAsk > 0 ? wallAsk : lastTrade; }
+let wallAsk = 0, wallBid = 0, wallAskLive = 0, wallBidLive = 0, xlmUsd = 0, usdtKes = 0;
+let tradePx = 0, tradeAgeH = 1e9, tradeClean = 0; // robust DEX trade oracle
+function effAsk() { return wallAsk > 0 ? wallAsk : (tradePx > 0 ? tradePx : 0); }
 function applySides(s) {
   wallAskLive = s.ask; wallBidLive = s.bid;
-  if (s.ask > 0) { wallAsk = s.ask; localStorage.setItem("pesa-wallAsk", String(s.ask)); }
-  else { const c = Number(localStorage.getItem("pesa-wallAsk") || 0); if (c > 0) wallAsk = c; }
-  if (s.bid > 0) { wallBid = s.bid; localStorage.setItem("pesa-wallBid", String(s.bid)); }
-  else { const c = Number(localStorage.getItem("pesa-wallBid") || 0); if (c > 0) wallBid = c; }
+  // key bump: caches written by the pre-fix build held the un-inverted bid —
+  // new keys so poisoned values are never read
+  if (s.ask > 0) { wallAsk = s.ask; localStorage.setItem("pesa-wallAsk2", String(s.ask)); }
+  else { const c = Number(localStorage.getItem("pesa-wallAsk2") || 0); if (c > 0) wallAsk = c; }
+  if (s.bid > 0) { wallBid = s.bid; localStorage.setItem("pesa-wallBid2", String(s.bid)); }
+  else { const c = Number(localStorage.getItem("pesa-wallBid2") || 0); if (c > 0) wallBid = c; }
 }
+const median = a => { if (!a.length) return 0; const v = [...a].sort((x, y) => x - y); const n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
 const usdOf = (code, amt) => {
   const a = Number(amt) || 0;
   if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
-  if (code === "PESA") return a * effAsk() * (xlmUsd || 0);
+  if (code === "PESA") return a * effPricePx() * (xlmUsd || 0);
   if (code === "XLM") return a * (xlmUsd || 0);
   return 0;
 };
 const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
+
+/* The PESA price basis (finance-reviewed): executed trades are the price —
+   median of recent clean trades, never a resting wall offer, never FDV.
+   Dust filters: px ≥ 0.01 XLM/PESA, proceeds ≥ 0.1 XLM, band [0.5×, 2×]
+   around the reference median. Staleness: ≤24h LIVE · ≤72h STALE · ≤7d
+   INDICATIVE · past that, only a wall ask corroborated within 3% prices. */
+function effPricePx() { const p = effPrice(); return p ? p.px : 0; }
+function effPrice() {
+  if (tradePx > 0 && tradeAgeH <= 168) return { px: tradePx, basis: tradeAgeH <= 24 ? "median of last executed trades" : tradeAgeH <= 72 ? "median of executed trades (stale)" : "median of executed trades (indicative)" };
+  if (tradePx > 0 && wallAskLive > 0 && Math.abs(wallAskLive - tradePx) / tradePx <= 0.03) return { px: wallAskLive, basis: "wall ask corroborated by executed trades" };
+  return null;
+}
 
 async function wallSides() {
   const askQ = `selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`;
@@ -379,19 +404,37 @@ async function wallSides() {
     fetch(`${HZ}/order_book?${askQ}`).then(r => r.json()).catch(() => null),
     fetch(`${HZ}/order_book?${bidQ}`).then(r => r.json()).catch(() => null),
   ]);
-  return { ask: oa?.asks?.length ? Number(oa.asks[0].price) : 0,
-           bid: ob?.bids?.length ? Number(ob.bids[0].price) : 0 };
+  // Horizon's order-book price is buying-per-selling: the ask side
+  // (selling=PESA) is already XLM-per-PESA; the bid side (buying=PESA)
+  // comes back as PESA-per-XLM and MUST be inverted — a past revision
+  // skipped this and displayed a 73% crossed book.
+  const rawAsk = oa?.asks?.length ? Number(oa.asks[0].price) : 0;
+  const rawBid = ob?.bids?.length ? Number(ob.bids[0].price) : 0;
+  return { ask: rawAsk > 0 ? rawAsk : 0, bid: rawBid > 0 ? 1 / rawBid : 0 };
 }
 
 async function lastPrice() {
   try {
-    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=25&order=desc`)).json();
+    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=50&order=desc`)).json();
+    const nowSec = Date.now() / 1000;
+    let pass1 = [];
     for (const r of t._embedded?.records || []) {
-      const px = Number(r.price.d) / Number(r.price.n);
-      if (px > 0 && px < 1000) return px;
+      const n = Number(r.price?.n), d = Number(r.price?.d);
+      if (!(n > 0 && d > 0)) continue;
+      const px = n / d; // XLM per PESA — n/d, NOT d/n (the old code inverted this)
+      const proceeds = Number(r.counter_amount) || 0;
+      if (!(px >= 0.01) || !(proceeds >= 0.1)) continue; // dust prints die here
+      const ageSec = nowSec - new Date(r.ledger_close_time).getTime() / 1000;
+      pass1.push({ px, ageSec });
     }
-  } catch {}
-  return 0;
+    if (!pass1.length) { tradePx = 0; tradeAgeH = 1e9; tradeClean = 0; return; }
+    const ref = median(pass1.slice(0, 20).map(x => x.px));
+    const clean = ref > 0 ? pass1.filter(x => x.px >= ref * 0.5 && x.px <= ref * 2) : pass1;
+    if (!clean.length) { tradePx = 0; tradeAgeH = 1e9; tradeClean = 0; return; }
+    tradePx = median(clean.slice(0, 10).map(x => x.px));
+    tradeAgeH = clean[0].ageSec / 3600;
+    tradeClean = clean.length;
+  } catch { tradePx = 0; tradeAgeH = 1e9; tradeClean = 0; }
 }
 
 let botUser = "";
@@ -405,9 +448,10 @@ async function boot() {
   if (xlmUsd > 0) localStorage.setItem("pesa-xlmUsd", String(xlmUsd));
   else { const c = Number(localStorage.getItem("pesa-xlmUsd") || 0); if (c > 0) xlmUsd = c; }
   try { const sides = await wallSides(); applySides(sides); } catch {}
-  lastTrade = await lastPrice();
+  await lastPrice();
   paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory(); renderPositions();
-  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} lastTrade = await lastPrice().catch(() => 0); paintMarket(); refreshBalances(); }, 15000);
+  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} await lastPrice().catch(() => {}); paintMarket(); refreshBalances(); }, 15000);
+  try { const K = await import("/js/mesh/wallet-kit.js"); if (!K.vaultLoad()) { $("key-setup").style.display = "block"; } } catch {}
 }
 
 async function bootIdentity() {
@@ -426,13 +470,15 @@ async function bootIdentity() {
 }
 
 function paintMarket() {
-  const wp = effAsk() ? fmt(effAsk(), 6) + " XLM" + (wallAskLive === 0 ? " (last trade)" : "") : "quiet";
+  const wp = effAsk() ? fmt(effAsk(), 6) + " XLM" + (wallAskLive === 0 ? " (last trades)" : "") : "quiet";
+  const ep = effPrice();
   $("mk-wall").textContent = wp;
-  $("mk-usd").textContent = effAsk() && xlmUsd ? "$" + fmt(effAsk() * xlmUsd, 4) + (wallAskLive === 0 ? " (last trade)" : "") : "desk (OTC)";
+  $("mk-usd").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd, 4) : "desk (OTC)";
+  $("mk-basis").textContent = ep && xlmUsd ? ep.basis + (tradeClean ? " · " + tradeClean + " clean trades" : "") : "no clean trades in 7 days — wall ask shown as liquidity, not a price";
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
-  $("mk-fdv").textContent = effAsk() && xlmUsd ? "$" + fmt(effAsk() * xlmUsd * 1e8, 0) : "—";
+  $("mk-fdv").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd * 1e8, 0) : "—";
   $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
-  $("mini-strip").innerHTML = `<span>wall <b>${wallAskLive === 0 ? (effAsk() ? "OTC · last " + fmt(effAsk(), 6) + " XLM" : "OTC desk") : wp}</b></span>` + (effAsk() && xlmUsd ? `<span>≈ <b>$${fmt(effAsk() * xlmUsd, 4)}</b>${wallAskLive === 0 ? " (last trade)" : ""}</span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
+  $("mini-strip").innerHTML = `<span>wall <b>${wp}</b></span>` + (ep && xlmUsd ? `<span>≈ <b>$${fmt(ep.px * xlmUsd, 4)}</b></span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
   $("buy-wall").textContent = wp;
   $("sell-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("swap-ask").textContent = wp; $("swap-ask2").textContent = effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "…";
@@ -445,7 +491,7 @@ async function refreshBalances() {
     const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? Number(b.balance) : 0; };
     const pesa = bal("PESA");
     $("home-pesa").textContent = fmt(pesa) + " PESA";
-    const pesaUsd = wallAsk && xlmUsd ? pesa * effAsk() * xlmUsd : 0;
+    const pesaUsd = xlmUsd ? pesa * effPricePx() * xlmUsd : 0;
     $("home-usd").textContent = (pesaUsd > 0 ? "≈ $" + fmt(pesaUsd, 2) + " · " : "OTC desk · /buy for live quote · ") + "supply fixed at 100M, issuer locked";
     const assets = ["PESA", "PUSD", "XLM", "USDC", "USDT0"];
     let total = 0, rows = "";
@@ -672,6 +718,36 @@ async function keyLock() {
   $("key-lock").style.display = "none";
   keyStatus("key locked and scrubbed from memory", "mut");
 }
+/* First-time PIN enablement — existing users have no PIN yet. Create the
+   device vault in-app: wrap an existing secret (S…) or generate a fresh
+   wallet, encrypted by the PIN. Nothing leaves the device. */
+async function keySetup() {
+  const m = $("key-setup-msg");
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    if (K.vaultLoad()) { m.textContent = "a vault already exists on this device — unlock it with your PIN above."; m.className = "small bad"; return; }
+    const pin = $("key-newpin").value;
+    if (!pin || pin.length < 4) throw new Error("choose a PIN of at least 4 characters — it encrypts the key on this device");
+    const s = $("key-secret2").value.trim();
+    let km;
+    if (s) {
+      if (!K.isSSeed(s)) throw new Error("that is not a valid S… secret key — leave the field blank to generate a fresh wallet instead");
+      km = K.createKeyFromSecret(s);
+    } else {
+      km = K.createKeyRandom();
+    }
+    const env = await K.sealEnvelope(km.seed32, km.address, pin);
+    K.vaultStore(env);
+    $("key-newpin").value = ""; $("key-secret2").value = "";
+    $("key-setup").style.display = "none";
+    const ex = await loadExecutor();
+    const a = ex.openSession(km.seed32, "vault");
+    $("key-lock").style.display = "inline-block";
+    keyStatus("PIN vault created — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
+    if (!s) { $("key-status").innerHTML += " · <b>save your secret key now</b>: " + km.secret + " — it is shown once and never stored"; }
+  } catch (e) { m.textContent = e.message; m.className = "small bad"; }
+}
 const sessionOn = () => EX && EX.sessionActive();
 const needKey = () => "Unlock your key above (PIN vault or one-time paste) to sign here — or use the bot lane below.";
 async function stakeNow() {
@@ -740,7 +816,7 @@ async function buyNow() {
     const a = Number($("buy-amt").value);
     if (!(a > 0)) throw new Error("enter an amount");
     if (buyCoin !== "PESA") throw new Error("PUSD is acquired through the desk at $1.00 — use the desk lane (PESA buys run on the open book here).");
-    const px = effAsk();
+    const px = wallAskLive || effAsk() || tradePx; // live ask first, robust trade median as fallback
     if (!px) throw new Error("no wall/last-trade price — try again in a moment");
     const res = await EX.buyPesa({ amountPesa: String(a), priceXlm: px * 1.01 }); // 1% ceiling over the wall
     if (res.ok) { $("buy-msg").innerHTML = "BUY ORDER PLACED — " + fmt(a) + " PESA at ≤ " + fmt(px*1.01,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
@@ -754,7 +830,7 @@ async function sellNow() {
     const a = Number($("sell-amt").value), c = $("sell-coin").value;
     if (!(a > 0)) throw new Error("enter an amount");
     if (c !== "PESA") throw new Error("PUSD redeems 1:1 through the desk — use the desk lane (PESA sells run on the open book here).");
-    const px = wallBid > 0 ? wallBid : effAsk();
+    const px = wallBidLive || wallBid || tradePx; // bid is inverted on read — XLM per PESA
     if (!px) throw new Error("no market price — try again in a moment");
     const res = await EX.sellPesa({ amountPesa: String(a), priceXlm: Math.max(px * 0.99, 0.0000001) }); // 1% floor under the bid
     if (res.ok) { $("sell-msg").innerHTML = "SELL ORDER PLACED — " + fmt(a) + " PESA at ≥ " + fmt(px*0.99,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
@@ -766,7 +842,7 @@ function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactO
 window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
 window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
-window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock;
+window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup;
 window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
 
 function unstakePlan() {

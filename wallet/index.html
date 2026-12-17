@@ -219,11 +219,23 @@ async function wallPrice() {
 }
 async function lastPrice() {
   try {
-    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=25&order=desc`)).json();
+    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=50&order=desc`)).json();
+    const nowSec = Date.now() / 1000;
+    let pass1 = [];
     for (const r of t._embedded?.records || []) {
-      const px = Number(r.price.d) / Number(r.price.n);
-      if (px > 0 && px < 1000) return px; // skip dust-book artifacts
+      const n = Number(r.price?.n), d = Number(r.price?.d);
+      if (!(n > 0 && d > 0)) continue;
+      const px = n / d; // XLM per PESA — n/d, NOT d/n (a past revision inverted this)
+      const proceeds = Number(r.counter_amount) || 0;
+      if (!(px >= 0.01) || !(proceeds >= 0.1)) continue; // dust prints die here
+      pass1.push(px);
     }
+    if (!pass1.length) return 0;
+    const ref = pass1.slice(0, 20).sort((a, b) => a - b)[Math.min(pass1.length, 20) >> 1] || 0;
+    const clean = ref > 0 ? pass1.filter(x => x >= ref * 0.5 && x <= ref * 2) : pass1;
+    if (!clean.length) return 0;
+    const top = clean.slice(0, 10).sort((a, b) => a - b);
+    return top[top.length >> 1]; // median of the newest 10 clean trades
   } catch {}
   return 0;
 }
