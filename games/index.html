@@ -45,6 +45,59 @@
   </div>
 </header>
 <main id="arcade-root"></main>
+<div id="geek-bar" style="max-width:1060px;margin:0 auto;padding:0 20px 26px">
+  <div class="card" style="background:#0d1420;border:1px solid #1d2b47;border-radius:16px;padding:16px;margin-top:8px">
+    <h2 style="margin:0 0 6px;font-size:16px">GEEK engine — your play, your PESA, your address</h2>
+    <p class="small" style="margin:4px 0;color:#8fa4c2;font-size:12.5px">Link your address once — every game on this site then plays under YOUR address, and the geek engine tracks every PESA you earn and settles it to that address. When an address is linked to a node, games never create a wallet for you — you just play.</p>
+    <div id="geek-ui"></div>
+  </div>
+</div>
+<script type="module">
+  const g = () => window.PESARAIL_GEEK;
+  function renderGeek() {
+    const el = document.getElementById("geek-ui");
+    const G = g(); if (!G || !el) return;
+    const snap = G.snapshot();
+    if (!snap.linked) {
+      el.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="geek-addr" placeholder="paste your Stellar address (G… 56 chars) — or create one at /wallet/" style="flex:1;min-width:260px;background:#0a111c;border:1px solid #1d2b47;border-radius:10px;color:#e7eef8;padding:10px 12px">
+          <button id="geek-link" style="background:#12d18e;border:0;border-radius:10px;color:#04120b;font-weight:700;padding:10px 16px;cursor:pointer">Link my node</button>
+          <a href="/wallet/" style="color:#7dd3fc;font-size:13px">no address? create one ↗</a>
+        </div>
+        <div id="geek-msg" style="font-size:12.5px;color:#8fa4c2;margin-top:6px"></div>`;
+      document.getElementById("geek-link").onclick = () => {
+        try {
+          G.link(document.getElementById("geek-addr").value);
+          renderGeek();
+        } catch (e) { document.getElementById("geek-msg").textContent = e.message; }
+      };
+      return;
+    }
+    const claim = (() => { try { return G.claim(); } catch { return null; } })();
+    el.innerHTML = `
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px">
+        <span>node <b style="font-family:monospace">${snap.address.slice(0,10)}…${snap.address.slice(-4)}</b></span>
+        <span>earned today <b>${snap.today} PESA</b></span>
+        <span>earned total <b>${snap.total} PESA</b></span>
+        <span>waiting to settle <b>${snap.unsettled} PESA</b></span>
+        <a href="/miniapp/" style="color:#7dd3fc">open dashboard ↗</a>
+      </div>
+      ${claim ? `<div style="margin-top:8px"><button id="geek-settle" style="background:#f0b429;border:0;border-radius:10px;color:#231a05;font-weight:700;padding:10px 16px;cursor:pointer">Claim ${claim.pesa} PESA — memo ${claim.memo} (copy)</button>
+      <span style="font-size:12px;color:#8fa4c2;margin-left:8px">Settlement signs a tiny claim memo from your wallet to the geek treasury — the engine then pays your PESA from the treasury. Open the mini app with your key unlocked to sign it in one tap.</span></div>` : `<div style="margin-top:8px;font-size:12.5px;color:#8fa4c2">Earn ≥ ${snap.minClaim} PESA to unlock a claim (daily caps keep rewards honest).</div>`}`;
+    const b = document.getElementById("geek-settle");
+    if (b) b.onclick = () => { navigator.clipboard?.writeText(claim.memo + " | " + claim.pesa + " PESA | " + claim.address); b.textContent = "Claim copied — open the mini app, unlock your key, paste into Stake? No — use the geek claim box there."; };
+  }
+  document.addEventListener("DOMContentLoaded", renderGeek);
+  setTimeout(renderGeek, 300);
+  setInterval(renderGeek, 5000);
+</script>
+<script src="/js/vendor/nacl-fast.js"></script>
+<script type="module">
+  import "/js/mesh/geek.js";
+  window.PESARAIL_GEEK.installShim();
+  window.PESARAIL_GEEK.expose();
+</script>
 <script src="/games/arcade.js"></script>
 <footer class="shell-foot">
   Arcade PESA is play money earned on this device. Settlement of queued rewards happens on the main rail.

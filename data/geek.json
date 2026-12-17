@@ -1,0 +1,15 @@
+{
+  "engine": "geek",
+  "version": 1,
+  "claimVersion": "GEEK1",
+  "treasury": "",
+  "asset": { "code": "PESA", "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" },
+  "rules": {
+    "perScorePesa": 0.002,
+    "minClaimPesa": 25,
+    "dailyCapPesaPerAddress": 50,
+    "dailyCapPesaTreasury": 2000
+  },
+  "gdrive": { "clientId": "" },
+  "note": "CEO: set 'treasury' to the geek rewards treasury G-address and seal GEEK_TREASURY_SECRET in repo secrets. Until both are set the engine runs DRY-RUN: it records payout plans in data/geek/paid.jsonl with status=pending and signs nothing. Google Drive backups: set gdrive.clientId to the site's Google OAuth client id (origin https://rectangle.co.ke)."
+}

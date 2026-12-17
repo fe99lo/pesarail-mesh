@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>PESA App — PesaRail Miniapp</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/js/vendor/nacl-fast.js"></script>
 <style>
 :root{
   --bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;
@@ -101,6 +102,19 @@ button:disabled{opacity:.45}
       <div data-go="buy">💱 Buy</div><div data-go="sell">💱 Sell</div><div data-go="send">📤 Send</div>
       <div data-go="swap">🔄 Swap</div><div data-go="stake">🔒 Stake</div><div data-go="history">🕘 History</div>
     </div>
+    <div class="card" id="keyscard" style="display:none">
+      <h2>🗝 Your key — act in-app, no bot needed</h2>
+      <p class="small mut">Unlock the PIN vault you created on the wallet page (or paste your secret once — it stays in memory only, never stored, never sent). With the key unlocked, <b>Buy, Sell, Send, Swap, Stake and Withdraw run right here</b> — signed on this device and settled straight on Stellar.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="key-pin" type="password" placeholder="PIN (device vault)" style="flex:1;min-width:150px" autocomplete="off">
+        <button onclick="keyUnlock()">Unlock vault</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <input id="key-secret" type="password" placeholder="…or paste S… secret (memory only)" style="flex:1;min-width:150px" autocomplete="off">
+        <button class="ghost" onclick="keyPaste()">Use once</button>
+      </div>
+      <div class="btnrow" style="margin-top:8px"><button class="ghost" id="key-lock" style="display:none" onclick="keyLock()">Lock key</button><span id="key-status" class="small mut">key locked — desk/bot lane active</span></div>
+    </div>
     <div class="card" id="linkcard" style="display:none">
       <h2>🔗 Link your wallet</h2>
       <p class="small mut">This device has no wallet linked yet. Your ORIGINAL wallet comes back when you link — never a new address. In the Telegram bot send <span class="mono">/link G…</span>, or paste your active address here to open its dashboard on the web:</p>
@@ -167,7 +181,7 @@ button:disabled{opacity:.45}
       <label for="sell-amt">Amount</label>
       <input id="sell-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
       <div class="plan" id="sell-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="sellCalc()">Price it</button><button class="ghost" onclick="sellBot()">Sell via the bot</button></div>
+      <div class="btnrow"><button onclick="sellCalc()">Price it</button><button class="ghost" onclick="sellBot()">Sell on the book — signed here</button></div>
       <div id="sell-msg" class="msg"></div>
       <p class="hint">Sells are OTC: the desk fills 100–10,000 PESA per order; PUSD redeems 1:1 against the licensed bank account.</p>
     </div>
@@ -188,7 +202,7 @@ button:disabled{opacity:.45}
       <div class="plan" id="send-plan" style="display:none"></div>
       <div class="btnrow">
         <button onclick="sendPlan()">Build send plan</button>
-        <button class="ghost" onclick="sendBot()">Send via the bot</button>
+        <button class="ghost" onclick="sendBot()">Send — signed here</button>
       </div>
       <div id="send-msg" class="msg"></div>
     </div>
@@ -214,7 +228,7 @@ button:disabled{opacity:.45}
       <label for="swap-amt">Amount</label>
       <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
       <div class="plan" id="swap-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="swapCalc()">Compute swap</button><button class="ghost" onclick="swapBot()">Swap via the bot</button></div>
+      <div class="btnrow"><button onclick="swapCalc()">Compute swap</button><button class="ghost" onclick="swapBot()">Swap — signed here</button></div>
       <div id="swap-msg" class="msg"></div>
     </div>
     <div class="card">
@@ -233,7 +247,7 @@ button:disabled{opacity:.45}
       <label for="stake-amt">Amount (PESA, ≥ 100)</label>
       <input id="stake-amt" type="number" inputmode="decimal" min="100" placeholder="e.g. 500">
       <div class="plan" id="stake-plan" style="display:none"></div>
-      <div class="btnrow"><button onclick="stakePlan()">Build stake plan</button><button class="ghost" onclick="stakeBot()">Stake via the bot</button></div>
+      <div class="btnrow"><button onclick="stakePlan()">Build stake plan</button><button id="stake-go" onclick="stakeNow()">Stake now — signed here</button><button class="ghost" onclick="stakeBot()">Stake via the bot</button></div>
       <div id="stake-msg" class="msg"></div>
     </div>
     <div class="card">
@@ -243,6 +257,7 @@ button:disabled{opacity:.45}
       <label for="unstake-amt">Amount to withdraw (PESA)</label>
       <input id="unstake-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
       <div class="plan" id="unstake-plan" style="display:none"></div>
+      <div id="positions"></div>
       <div class="btnrow"><button onclick="unstakePlan()">Build withdraw request</button><button class="ghost" onclick="unstakeBot()">Withdraw via the bot</button></div>
       <div id="unstake-msg" class="msg"></div>
     </div>
@@ -339,7 +354,8 @@ function linkAddr() {
 }
 
 /* market state */
-let wallAsk = 0, wallBid = 0, wallAskLive = 0, wallBidLive = 0, xlmUsd = 0, usdtKes = 0;
+let wallAsk = 0, wallBid = 0, wallAskLive = 0, wallBidLive = 0, xlmUsd = 0, usdtKes = 0, lastTrade = 0;
+function effAsk() { return wallAsk > 0 ? wallAsk : lastTrade; }
 function applySides(s) {
   wallAskLive = s.ask; wallBidLive = s.bid;
   if (s.ask > 0) { wallAsk = s.ask; localStorage.setItem("pesa-wallAsk", String(s.ask)); }
@@ -350,14 +366,14 @@ function applySides(s) {
 const usdOf = (code, amt) => {
   const a = Number(amt) || 0;
   if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
-  if (code === "PESA") return a * wallAsk * (xlmUsd || 0);
+  if (code === "PESA") return a * effAsk() * (xlmUsd || 0);
   if (code === "XLM") return a * (xlmUsd || 0);
   return 0;
 };
 const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
 
 async function wallSides() {
-  const asset = `credit_alphanum12&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}`;
+  const asset = `credit_alphanum4&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}`;
   const askQ = `selling_asset_type=${asset}&buying_asset_type=native`;
   const bidQ = `selling_asset_type=native&buying_asset_type=${asset}`;
   const [oa, ob] = await Promise.all([
@@ -368,9 +384,21 @@ async function wallSides() {
            bid: ob?.bids?.length ? Number(ob.bids[0].price) : 0 };
 }
 
+async function lastPrice() {
+  try {
+    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=25&order=desc`)).json();
+    for (const r of t._embedded?.records || []) {
+      const px = Number(r.price.d) / Number(r.price.n);
+      if (px > 0 && px < 1000) return px;
+    }
+  } catch {}
+  return 0;
+}
+
 let botUser = "";
 async function boot() {
   autofit();
+  $("keyscard").style.display = "block";
   try { botUser = ((await (await fetch("/data/bot.json")).json()).botUsername || "").replace(/^@/, ""); } catch {}
   try { const p = await (await fetch("/data/prices.json")).json();
     usdtKes = p.kesPerUsd || (p.prices || []).find(x => x.symbol === "USDT")?.kes || 0;
@@ -378,8 +406,9 @@ async function boot() {
   if (xlmUsd > 0) localStorage.setItem("pesa-xlmUsd", String(xlmUsd));
   else { const c = Number(localStorage.getItem("pesa-xlmUsd") || 0); if (c > 0) xlmUsd = c; }
   try { const sides = await wallSides(); applySides(sides); } catch {}
-  paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory();
-  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} paintMarket(); refreshBalances(); }, 15000);
+  lastTrade = await lastPrice();
+  paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory(); renderPositions();
+  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} lastTrade = await lastPrice().catch(() => 0); paintMarket(); refreshBalances(); }, 15000);
 }
 
 async function bootIdentity() {
@@ -398,16 +427,16 @@ async function bootIdentity() {
 }
 
 function paintMarket() {
-  const wp = wallAsk ? fmt(wallAsk, 6) + " XLM" + (wallAskLive === 0 ? " (last)" : "") : "quiet";
+  const wp = effAsk() ? fmt(effAsk(), 6) + " XLM" + (wallAskLive === 0 ? " (last trade)" : "") : "quiet";
   $("mk-wall").textContent = wp;
-  $("mk-usd").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd, 4) + (wallAskLive === 0 ? " (last)" : "") : "desk (OTC)";
+  $("mk-usd").textContent = effAsk() && xlmUsd ? "$" + fmt(effAsk() * xlmUsd, 4) + (wallAskLive === 0 ? " (last trade)" : "") : "desk (OTC)";
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
-  $("mk-fdv").textContent = wallAsk && xlmUsd ? "$" + fmt(wallAsk * xlmUsd * 1e8, 0) : "—";
+  $("mk-fdv").textContent = effAsk() && xlmUsd ? "$" + fmt(effAsk() * xlmUsd * 1e8, 0) : "—";
   $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
-  $("mini-strip").innerHTML = `<span>wall <b>${wallAskLive === 0 ? "OTC desk" : wp}</b></span>` + (wallAsk && xlmUsd ? `<span>≈ <b>$${fmt(wallAsk * xlmUsd, 4)}</b>${wallAskLive === 0 ? " (last)" : ""}</span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
+  $("mini-strip").innerHTML = `<span>wall <b>${wallAskLive === 0 ? (effAsk() ? "OTC · last " + fmt(effAsk(), 6) + " XLM" : "OTC desk") : wp}</b></span>` + (effAsk() && xlmUsd ? `<span>≈ <b>$${fmt(effAsk() * xlmUsd, 4)}</b>${wallAskLive === 0 ? " (last trade)" : ""}</span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
   $("buy-wall").textContent = wp;
   $("sell-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
-  $("swap-ask").textContent = wp; $("swap-ask2").textContent = wallAsk ? (wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "quiet") : "…";
+  $("swap-ask").textContent = wp; $("swap-ask2").textContent = effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "…";
 }
 
 async function refreshBalances() {
@@ -417,12 +446,12 @@ async function refreshBalances() {
     const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? Number(b.balance) : 0; };
     const pesa = bal("PESA");
     $("home-pesa").textContent = fmt(pesa) + " PESA";
-    const pesaUsd = wallAsk && xlmUsd ? pesa * wallAsk * xlmUsd : 0;
+    const pesaUsd = wallAsk && xlmUsd ? pesa * effAsk() * xlmUsd : 0;
     $("home-usd").textContent = (pesaUsd > 0 ? "≈ $" + fmt(pesaUsd, 2) + " · " : "OTC desk · /buy for live quote · ") + "supply fixed at 100M, issuer locked";
     const assets = ["PESA", "PUSD", "XLM", "USDC", "USDT0"];
     let total = 0, rows = "";
     for (const c of assets) { const b = bal(c); const u = usdOf(c, b); total += u;
-      const cell = (c === "PESA" && u === 0) ? '<span class="hint">desk quote</span>' : usdTxt(u);
+      const cell = (c === "PESA" && u === 0) ? '<span class="hint">no live quote</span>' : usdTxt(u);
       rows += `<tr><td>${c}</td><td class="mono">${fmt(b)}</td><td class="mono">${cell}</td></tr>`; }
     const xlmBal = bal("XLM");
     $("mini-bals").innerHTML = `<div class="kv" style="border-top:none"><span class="k">portfolio value</span><span class="v ok-num">${usdTxt(total)}</span></div><table><tr><th>asset</th><th>balance</th><th>USD</th></tr>${rows}</table><p class="hint">XLM native balance ${fmt(xlmBal)} (shown above); base reserve rows appear only on-chain.</p>`;
@@ -480,9 +509,9 @@ function buyCalc() {
   $("buy-msg").textContent = ""; $("buy-plan").style.display = "block";
   if (buyCoin === "PESA") {
     if (a < 100) $("buy-plan").innerHTML = '<p class="small mut">Fill-desk minimum is 100 PESA. Below 100, cross the wall with your own Stellar wallet — plan below is exact for that.</p>';
-    const cost = a * wallAsk, costUsd = xlmUsd ? cost * xlmUsd : 0;
+    const cost = a * effAsk(), costUsd = xlmUsd ? cost * xlmUsd : 0;
     $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} PESA</b></p>
-      <div class="kv"><span class="k">wall price</span><span class="v">${wallAsk ? fmt(wallAsk, 6) + " XLM" : "quiet"}</span></div>
+      <div class="kv"><span class="k">wall price</span><span class="v">${effAsk() ? fmt(effAsk(), 6) + " XLM" : "quiet"}</span></div>
       <div class="kv"><span class="k">cost (XLM)</span><span class="v">${cost ? fmt(cost, 6) + " XLM" : "—"}</span></div>
       <div class="kv"><span class="k">cost (USD)</span><span class="v">${usdTxt(costUsd)}</span></div>
       <div class="kv"><span class="k">cost (KES)</span><span class="v">${costUsd > 0 && usdtKes ? "KES " + fmt(costUsd * usdtKes, 2) : "—"}</span></div>
@@ -503,6 +532,7 @@ function botLink(cmd) {
 function buyBot() {
   const a = Number($("buy-amt").value) || 0;
   const msg = buyCoin === "PESA" ? `Buy PESA — ${a || "(amount)"} PESA at the wall price. My address: ${addr || "(link first)"}` : `Buy PUSD — ${a || "(amount)"} PUSD. My address: ${addr || "(link first)"}`;
+  void msg;
   const l = botLink("buy");
   if (l) { location.href = l; } else { $("buy-msg").textContent = "Open the bot and send: /buy " + (a || "") + " " + buyCoin; $("buy-msg").className = "msg ok"; }
 }
@@ -513,7 +543,7 @@ function sellCalc() {
   if (!(a > 0)) { $("sell-msg").textContent = "Enter an amount first."; $("sell-msg").className = "msg bad"; return; }
   $("sell-msg").textContent = ""; $("sell-plan").style.display = "block";
   if (c === "PESA") {
-    const proceeds = a * wallBid, u = xlmUsd ? proceeds * xlmUsd : 0;
+    const proceeds = a * (wallBid || effAsk()), u = xlmUsd ? proceeds * xlmUsd : 0;
     $("sell-plan").innerHTML = `<p class="small"><b>Plan — sell ${fmt(a)} PESA</b></p>
       <div class="kv"><span class="k">desk bid</span><span class="v">${wallBid ? fmt(wallBid, 6) + " XLM" : "quiet"}</span></div>
       <div class="kv"><span class="k">proceeds (XLM)</span><span class="v">${proceeds ? fmt(proceeds, 6) : "—"}</span></div>
@@ -569,17 +599,17 @@ function swapCalc() {
   if (!(a > 0)) { $("swap-msg").textContent = "Enter an amount."; $("swap-msg").className = "msg bad"; return; }
   $("swap-msg").textContent = ""; $("swap-plan").style.display = "block";
   if (from === "PESA") {
-    const out = a * wallAsk, u = xlmUsd ? out * xlmUsd : 0;
+    const out = a * effAsk(), u = xlmUsd ? out * xlmUsd : 0;
     $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} PESA → ${out ? fmt(out, 6) : "—"} XLM</b></p>
-      <div class="kv"><span class="k">rate</span><span class="v">${wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "wall quiet"}</span></div>
+      <div class="kv"><span class="k">rate</span><span class="v">${effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "wall quiet"}</span></div>
       <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out, 6) + " XLM" : "—"}</span></div>
       <div class="kv"><span class="k">≈ USD</span><span class="v">${usdTxt(u)}</span></div>
       <p class="hint">Executed by crossing the public wall ask with your own wallet, or OTC via the bot for 100–10,000 PESA.</p>
-      <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} PESA -> ${out ? fmt(out, 6) : "?"} XLM @ ${wallAsk || "?"}')">Copy plan</button></div>`;
+      <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} PESA -> ${out ? fmt(out, 6) : "?"} XLM @ ${effAsk() || "?"}')">Copy plan</button></div>`;
   } else {
-    const out = wallAsk ? a / wallAsk : 0;
+    const out = effAsk() ? a / effAsk() : 0;
     $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} XLM → ${out ? fmt(out) : "—"} PESA</b></p>
-      <div class="kv"><span class="k">rate</span><span class="v">${wallAsk ? "1 PESA = " + fmt(wallAsk, 6) + " XLM" : "wall quiet"}</span></div>
+      <div class="kv"><span class="k">rate</span><span class="v">${effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "wall quiet"}</span></div>
       <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out) + " PESA" : "—"}</span></div>
       <p class="hint">Trustline to PESA (issuer below) must exist first — any Stellar wallet does this in "add asset".</p>
       <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} XLM -> ${out ? fmt(out) : "?"} PESA · issuer ${PESA_ISSUER}')">Copy plan</button></div>`;
@@ -604,10 +634,141 @@ function stakePlan() {
 function stakeBot() { const a = Number($("stake-amt").value) || 0; $("stake-msg").textContent = a >= 100 ? "In the bot send: /stake " + a + (addr ? " · " + addr : "") : "Minimum 100 PESA."; $("stake-msg").className = "msg ok"; }
 
 /* plumbing */
+/* ============ IN-APP EXECUTION ENGINE (no bot needed) ============ */
+let EX = null;
+async function loadExecutor() {
+  if (!EX) EX = await import("/js/mesh/executor.js");
+  return EX;
+}
+function keyStatus(text, cls = "mut") { $("key-status").textContent = text; $("key-status").className = "small " + cls; }
+async function keyUnlock() {
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    const env = K.vaultLoad();
+    if (!env) { keyStatus("no vault on this device — create one on the wallet page", "bad"); return; }
+    const seed32 = await K.openEnvelope(env, $("key-pin").value);
+    const ex = await loadExecutor();
+    const a = ex.openSession(seed32, "vault");
+    $("key-pin").value = ""; $("key-lock").style.display = "inline-block";
+    keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
+  } catch (e) { keyStatus(e.message, "bad"); }
+}
+async function keyPaste() {
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    const s = $("key-secret").value.trim();
+    if (!K.isSSeed(s)) { keyStatus("that is not a valid S… secret key", "bad"); return; }
+    const km = K.createKeyFromSecret(s);
+    $("key-secret").value = "";
+    const ex = await loadExecutor();
+    const a = ex.openSession(km.seed32, "pasted");
+    $("key-lock").style.display = "inline-block";
+    keyStatus("key in memory (never stored) — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
+  } catch (e) { keyStatus(e.message, "bad"); }
+}
+async function keyLock() {
+  if (EX) { EX.releaseSession(); }
+  $("key-lock").style.display = "none";
+  keyStatus("key locked and scrubbed from memory", "mut");
+}
+const sessionOn = () => EX && EX.sessionActive();
+const needKey = () => "Unlock your key above (PIN vault or one-time paste) to sign here — or use the bot lane below.";
+async function stakeNow() {
+  if (!sessionOn()) { $("stake-msg").textContent = needKey(); $("stake-msg").className = "msg bad"; return; }
+  try {
+    $("stake-msg").textContent = "building + signing in your browser…"; $("stake-msg").className = "msg mut";
+    const a = Number($("stake-amt").value);
+    if (!(a >= 100)) throw new Error("minimum stake is 100 PESA");
+    const res = await EX.stake(String(a));
+    if (res.ok) { $("stake-msg").innerHTML = "STAKED — " + fmt(a) + " PESA to the escrow with memo <span class='mono'>" + EX.stakeMemo(addr) + "</span>. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0, 12) + "…</a> — your position and its 7-day countdown appear under Withdraw."; $("stake-msg").className = "msg ok"; renderPositions(); }
+    else { $("stake-msg").textContent = "failed: " + (res.error || "see the explorer"); $("stake-msg").className = "msg bad"; }
+  } catch (e) { $("stake-msg").textContent = e.message; $("stake-msg").className = "msg bad"; }
+}
+let POSITIONS = [];
+async function renderPositions() {
+  if (!addr) return;
+  const ex = await loadExecutor();
+  try { POSITIONS = await ex.stakePositions(addr); } catch { POSITIONS = []; }
+  if (!POSITIONS.length) { $("positions").innerHTML = '<p class="small mut">No stake positions found on the ledger for this address yet.</p>'; return; }
+  let h = '<h3 style="margin:10px 0 6px">Your positions (read live from the escrow ledger)</h3>';
+  for (const p of POSITIONS) {
+    const okColor = p.matured ? "var(--green)" : "var(--amber)";
+    h += `<div class="kv"><span class="k"><b>${fmt(p.amount)} PESA</b><br><span class="hint">memo ${esc(p.memo)}</span></span><span class="v"><span style="color:${okColor};font-weight:800">${p.matured ? "MATURED — WITHDRAW NOW" : "cooling down"}</span><br><span class="hint">${p.matured ? "matured " + p.matureAt.slice(0,16).replace("T"," ") + " UTC" : "matures " + p.matureAt.slice(0,16).replace("T"," ") + " UTC"}</span><br><a class="expl" target="_blank" rel="noopener" href="https://stellar.expert/explorer/public/tx/${p.txHash}">stake tx ↗</a></span></div>` +
+      (p.matured ? `<div class="btnrow"><button onclick="withdrawNow('${p.memo}')">WITHDRAW ${fmt(p.amount)} PESA — signed here</button></div>` : "");
+  }
+  $("positions").innerHTML = h;
+}
+async function withdrawNow(memo) {
+  if (!sessionOn()) { $("unstake-msg").textContent = needKey(); $("unstake-msg").className = "msg bad"; return; }
+  try {
+    $("unstake-msg").textContent = "signing your release request…"; $("unstake-msg").className = "msg mut";
+    const pos = POSITIONS.find(p => p.memo === memo);
+    const res = await EX.requestWithdraw(memo, String(pos.amount));
+    if (res.ok) { $("unstake-msg").innerHTML = "RELEASE REQUEST SIGNED — the desk settles from the escrow to " + addr.slice(0,10) + "…. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("unstake-msg").className = "msg ok"; }
+    else { $("unstake-msg").textContent = "failed: " + (res.error || "see the explorer"); $("unstake-msg").className = "msg bad"; }
+  } catch (e) { $("unstake-msg").textContent = e.message; $("unstake-msg").className = "msg bad"; }
+}
+
+async function sendNow() {
+  if (!sessionOn()) { sendBot(); return; }
+  try {
+    $("send-msg").textContent = "signing in your browser…"; $("send-msg").className = "msg mut";
+    const c = $("send-coin").value, d = $("send-dest").value.trim(), a = Number($("send-amt").value), m = $("send-memo").value.trim();
+    if (!(a > 0) || !d) throw new Error("fill destination and amount first");
+    const res = await EX.send({ destination: d, assetCode: c, amount: String(a), memoText: m || undefined });
+    if (res.ok) { $("send-msg").innerHTML = "SENT " + fmt(a) + " " + c + " — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("send-msg").className = "msg ok"; refreshBalances(); refreshHistory(); }
+    else { $("send-msg").textContent = "failed: " + (res.error || "see the explorer"); $("send-msg").className = "msg bad"; }
+  } catch (e) { $("send-msg").textContent = e.message; $("send-msg").className = "msg bad"; }
+}
+async function swapNow() {
+  if (!sessionOn()) { swapBot(); return; }
+  try {
+    $("swap-msg").textContent = "crossing the live wall — signed in your browser…"; $("swap-msg").className = "msg mut";
+    const from = $("swap-from").value, a = Number($("swap-amt").value);
+    if (!(a > 0)) throw new Error("enter an amount");
+    const dir = from === "PESA" ? "PESA->XLM" : "XLM->PESA";
+    const res = await EX.swap({ direction: dir, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("swap-msg").innerHTML = "SWAPPED — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a> — filled at the book's price, no desk in the loop."; $("swap-msg").className = "msg ok"; refreshBalances(); }
+    else { $("swap-msg").textContent = "failed: " + (res.error || "the wall was quiet on that side"); $("swap-msg").className = "msg bad"; }
+  } catch (e) { $("swap-msg").textContent = e.message; $("swap-msg").className = "msg bad"; }
+}
+async function buyNow() {
+  if (!sessionOn()) { buyBot(); return; }
+  try {
+    $("buy-msg").textContent = "signing your buy order in your browser…"; $("buy-msg").className = "msg mut";
+    const a = Number($("buy-amt").value);
+    if (!(a > 0)) throw new Error("enter an amount");
+    if (buyCoin !== "PESA") throw new Error("PUSD is acquired through the desk at $1.00 — use the desk lane (PESA buys run on the open book here).");
+    const px = effAsk();
+    if (!px) throw new Error("no wall/last-trade price — try again in a moment");
+    const res = await EX.buyPesa({ amountPesa: String(a), priceXlm: px * 1.01 }); // 1% ceiling over the wall
+    if (res.ok) { $("buy-msg").innerHTML = "BUY ORDER PLACED — " + fmt(a) + " PESA at ≤ " + fmt(px*1.01,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
+    else { $("buy-msg").textContent = "failed: " + (res.error || "see the explorer"); $("buy-msg").className = "msg bad"; }
+  } catch (e) { $("buy-msg").textContent = e.message; $("buy-msg").className = "msg bad"; }
+}
+async function sellNow() {
+  if (!sessionOn()) { sellBot(); return; }
+  try {
+    $("sell-msg").textContent = "signing your sell order in your browser…"; $("sell-msg").className = "msg mut";
+    const a = Number($("sell-amt").value), c = $("sell-coin").value;
+    if (!(a > 0)) throw new Error("enter an amount");
+    if (c !== "PESA") throw new Error("PUSD redeems 1:1 through the desk — use the desk lane (PESA sells run on the open book here).");
+    const px = wallBid > 0 ? wallBid : effAsk();
+    if (!px) throw new Error("no market price — try again in a moment");
+    const res = await EX.sellPesa({ amountPesa: String(a), priceXlm: Math.max(px * 0.99, 0.0000001) }); // 1% floor under the bid
+    if (res.ok) { $("sell-msg").innerHTML = "SELL ORDER PLACED — " + fmt(a) + " PESA at ≥ " + fmt(px*0.99,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
+    else { $("sell-msg").textContent = "failed: " + (res.error || "see the explorer"); $("sell-msg").className = "msg bad"; }
+  } catch (e) { $("sell-msg").textContent = e.message; $("sell-msg").className = "msg bad"; }
+}
 function copyAddr() { const a = addr || ""; if (!a) return; navigator.clipboard?.writeText(a); tg?.HapticFeedback?.impactOccurred?.("light"); }
 function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactOccurred?.("light"); }
 window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
+window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
+window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock;
+window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
 
 function unstakePlan() {
   const a = Number($("unstake-amt").value);

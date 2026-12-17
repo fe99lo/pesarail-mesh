@@ -1,0 +1,50 @@
+name: geek
+# GEEK engine — the settlement node for game rewards.
+# Reads claim memos (GEEK1|game|pesa|nonce) that players sign onto the public
+# ledger (tiny payments to the geek treasury), applies the guards, and pays
+# PESA from the treasury to the player address. Runs DRY-RUN (plans recorded,
+# nothing signed) until the CEO sets data/geek.json treasury + seals
+# GEEK_TREASURY_SECRET in repo secrets.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geek
+  cancel-in-progress: true
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run the geek settlement engine
+        env:
+          GEEK_TREASURY_SECRET: ${{ secrets.GEEK_TREASURY_SECRET }}
+        run: node scripts/geek-engine.mjs
+      - name: Commit the settlement log
+        run: |
+          git config user.name "pesarail-geek"
+          git config user.email "geek@users.noreply.github.com"
+          mkdir -p data/geek
+          if [ ! -f data/geek/paid.jsonl ]; then echo '{"at":"'"$(date -u +%FT%TZ)"'","status":"engine-initialized"}' > data/geek/paid.jsonl; fi
+          git add data/geek/paid.jsonl
+          if git diff --cached --quiet; then
+            echo "No geek movements to record."
+          else
+            git commit -m "geek: settlement run $(date -u +%FT%TZ)"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"
+              sleep 10
+            done
+            exit 1
+          fi

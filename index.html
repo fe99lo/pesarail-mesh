@@ -429,7 +429,7 @@ async function renderStrip(){
   html+=`<div class="chip"><span>pUSD</span><b>$1.00</b><small>${fx?('KES '+num(fx.v)):'KES —'} · peg 1:1</small></div>`;
   try{
     const PESA_ISSUER='GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M';
-    const ob=await jget(`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`);
+    const ob=await jget(`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}&buying_asset_type=native`);
     const ask=ob&&ob.asks&&ob.asks[0];
     if(ask){ const wp=parseFloat(ask.price);
       html+=`<div class="chip"><span>PESA · wall</span><b>${wp.toFixed(6)} XLM</b><small>${fx?('$'+(wp*fx.v).toFixed(4)+' · '):''}${ask.amount?num(parseFloat(ask.amount))+' deep':''}</small></div>`; }

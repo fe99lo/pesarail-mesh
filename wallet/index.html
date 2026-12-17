@@ -4,18 +4,18 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>My Wallet — Rectangle / PesaRail</title>
-<meta name="description" content="Your PESA wallet — the original one. Two doors: Telegram or your address. PESA is the stake you hold; PUSD is the money you spend." />
+<meta name="description" content="Your PESA wallet — create a self-custodial wallet in your browser, keep the keys safe, back it up to a file, Google Drive or Gmail. PESA is the stake you hold; PUSD is the money you spend." />
+<script src="/js/vendor/nacl-fast.js"></script>
 <style>
 :root{--bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;--amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
 .wrap{max-width:980px;margin:0 auto;padding:0 16px}
 nav{display:flex;align-items:center;justify-content:space-between;height:58px;border-bottom:1px solid var(--line)}
 nav .brand{font-weight:800;letter-spacing:.5px}nav a{color:var(--mut);font-size:13.5px;text-decoration:none;margin-left:10px;padding:9px 8px;display:inline-block}
-h1{font-size:clamp(1.6rem,5vw,2.4rem);margin:26px 0 6px}h2{font-size:1.05rem;margin:0 0 8px}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);margin:26px 0 6px}h2{font-size:1.05rem;margin:0 0 8px}h3{font-size:.95rem;margin:12px 0 6px}
 .sub{color:var(--mut);font-size:14px;margin:0 0 18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
-.banner{border-color:rgba(251,191,36,.4)}
-.banner h2{color:var(--amber)}
+.banner{border-color:rgba(251,191,36,.4)}.banner h2{color:var(--amber)}
 .expl{font-size:11px;color:#7dd3fc;text-decoration:none}
 .assets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:640px){.assets{grid-template-columns:1fr}}
@@ -31,22 +31,30 @@ h1{font-size:clamp(1.6rem,5vw,2.4rem);margin:26px 0 6px}h2{font-size:1.05rem;mar
 .strip{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;margin:8px 0}
 .strip b{font-family:var(--mono)}
 .live{color:var(--green);font-size:12px}
-input,button{font:inherit}
-input{background:#0a111c;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;width:100%;max-width:560px}
+input,button,select{font:inherit}
+input,select{background:#0a111c;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;width:100%;max-width:560px}
 button{background:var(--green);border:0;border-radius:10px;color:#04120b;font-weight:700;padding:10px 16px;cursor:pointer}
 button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.amber{background:var(--amber)}
 button:disabled{opacity:.45}
 .msg{font-size:13.5px;margin-top:8px;color:var(--mut)}.msg.ok{color:var(--green)}.msg.bad{color:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{color:var(--mut);text-align:left;padding:6px 8px}td{padding:6px 8px;border-top:1px solid var(--line)}
 .mono{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
 .small{font-size:12.5px}.mut{color:var(--mut)}
+.steps{counter-reset:s;padding-left:0;list-style:none}
+.steps li{counter-increment:s;margin:8px 0;padding-left:34px;position:relative;font-size:13.5px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:#0a111c;border:1px solid var(--line);color:var(--amber);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px}
+.mnemonic{font-family:var(--mono);font-size:15px;line-height:2;letter-spacing:.5px;word-spacing:14px;user-select:all}
 footer{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px;color:var(--mut);font-size:12.5px}
 a{color:#7dd3fc}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{background:#0a111c;border:1px solid var(--line);color:var(--mut);padding:8px 14px}
+.tabs button.on{border-color:var(--green);color:var(--ink)}
 </style>
 </head>
 <body>
-<nav class="wrap"><div class="brand">PESARAIL</div><div><a href="/">Home</a><a href="/games/">Arcade</a><a href="/telegram-app/">PESA App</a><a href="/.well-known/stellar.toml">SEP-1</a></div></nav>
+<nav class="wrap"><div class="brand">PESARAIL</div><div><a href="/">Home</a><a href="/games/">Arcade</a><a href="/miniapp/">Mini app</a><a href="/.well-known/stellar.toml">SEP-1</a></div></nav>
 
 <div class="wrap">
   <h1>My Wallet</h1>
@@ -54,7 +62,6 @@ a{color:#7dd3fc}
 
   <div class="strip" id="market-strip"><span class="mut">loading live market…</span></div>
 
-  <!-- THE ORIGINAL ASSET EXPLAINER — verbatim -->
   <div class="card banner">
     <h2>Two different things live here — know the difference</h2>
     <div class="assets">
@@ -78,100 +85,347 @@ a{color:#7dd3fc}
     <p class="rule">Rule of thumb — <b>PUSD is the money you spend (always $1). PESA is the stake you hold (price moves).</b> They are different assets and never interchangeable.</p>
   </div>
 
-  <!-- TWO DOORS -->
-  <div class="card">
-    <h2>Open YOUR wallet — it already exists</h2>
-    <p class="small mut">Every wallet created on the rail — via the Telegram leg or the web — is still yours. You do not need a new address. Pick a door:</p>
-    <div class="kv"><span class="k">door 1 · telegram</span><span class="v"><a id="tg-link" href="#">open the bot ↗</a></span></div>
-    <p class="small mut">The bot shows your wallet card, links this chat once (<span class="mono">/link G…</span>), and reads your original custodial wallet live. In the bot: <b>My Wallet</b>, <b>Buy PESA</b>, <b>Send</b>, <b>Market</b>, <b>How it works</b>, <b>About</b> — the full app.</p>
-    <div class="kv"><span class="k">door 2 · your address</span><span class="v"></span></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
-      <input id="addr" type="text" placeholder="paste your G… address (56 chars)" style="flex:1;min-width:260px">
-      <button id="btn-open">Open dashboard</button>
-    </div>
-    <div id="lookup-msg" class="msg"></div>
-  </div>
-
-  <!-- LIVE DASHBOARD -->
-  <div class="card" id="dash" style="display:none">
-    <h2>Live dashboard — <span id="dash-addr" class="mono"></span></h2>
-    <div id="dash-bal"></div>
-    <h2 style="margin-top:16px">Recent activity</h2>
-    <div id="dash-hist" style="overflow-x:auto"></div>
-    <p class="small mut">Balances and history are read live from the public ledger. Nothing on this page can freeze, lie or lose your keys — it has none.</p>
-  </div>
-
   <!-- CREATE -->
-  <div class="card">
-    <h2>New to the rail? Create a wallet</h2>
-    <p class="small mut">A self-custodial Stellar wallet is generated <b>in your browser</b> — the secret key never leaves this device and is never sent anywhere. Download the backup, fund it with ≥1.5 XLM (the account reserve — refundable), and the rail is yours.</p>
-    <button id="btn-create" class="ghost">Create my wallet</button>
+  <div class="card" id="create-card">
+    <h2>New to the rail? Create your own wallet — keys never leave this device</h2>
+    <p class="small mut">A self-custodial Stellar wallet is generated <b>in your browser</b> with the operating system's secure random generator. The secret key is never sent anywhere — there is no server in this flow. Set a PIN and the key is stored encrypted on this device, with backups you can put on Google Drive or email to yourself.</p>
+    <div class="tabs" id="create-tabs">
+      <button id="tab-quick" class="on">Quick wallet</button>
+      <button id="tab-mnemonic">24-word wallet</button>
+      <button id="tab-import">Import</button>
+    </div>
+
+    <div id="pane-quick">
+      <button id="btn-create" class="amber">Create my wallet</button>
+      <p class="small mut" style="margin-top:6px">One tap. Works offline. No CDN, no SDK download at click-time — the key math ships with this page.</p>
+    </div>
+
+    <div id="pane-mnemonic" style="display:none">
+      <p class="small mut">A 24-word backup phrase (BIP-39) that deterministically produces your key — the standard used by Freighter and every Stellar wallet. Write the words on paper.</p>
+      <button id="btn-mnemonic" class="amber">Create 24-word wallet</button>
+    </div>
+
+    <div id="pane-import" style="display:none">
+      <p class="small mut">Already have a wallet? Paste its secret key (starts with S…). It stays on this device and is encrypted with your PIN below.</p>
+      <input id="import-secret" type="password" placeholder="S… secret key (never leaves this device)" autocomplete="off">
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="pin" type="password" placeholder="choose a PIN (4+ chars) — encrypts the key on this device" style="flex:1;min-width:240px" autocomplete="new-password">
+    </div>
     <div id="create-out" style="display:none;margin-top:12px">
       <div class="kv"><span class="k">public address (share freely)</span><span class="v mono" id="new-pub"></span></div>
-      <div class="kv"><span class="k">secret key (shown ONCE — keep offline)</span><span class="v mono" id="new-sec"></span></div>
-      <div style="margin-top:10px"><button id="btn-dl">Download backup file</button></div>
-      <p class="small mut" style="margin-top:8px">The backup file is plaintext JSON — store it offline. Anyone holding it holds the wallet.</p>
+      <div id="secret-row" class="kv"><span class="k">secret key (shown ONCE — keep offline)</span><span class="v mono" id="new-sec"></span></div>
+      <div id="mnemonic-row" style="display:none;margin-top:10px">
+        <h3>Your 24 words — write them on paper, keep them offline</h3>
+        <div class="mnemonic" id="new-words"></div>
+        <p class="small mut">These words ARE the wallet. Anyone with them holds it. No one can recover them for you.</p>
+      </div>
+      <div class="steps" style="margin-top:12px">
+        <li>Save the PIN vault on this device (button below) — unlock with your PIN any time.</li>
+        <li>Download the encrypted backup file — the file is useless without your PIN.</li>
+        <li>Copy it to Google Drive and/or email it to yourself (buttons below).</li>
+        <li>Fund the address with ≥1.5 XLM (the account reserve — refundable). Then add assets PESA/PUSD in the mini app.</li>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-save">Save PIN vault on this device</button>
+        <button id="btn-dl" class="ghost">Download encrypted backup</button>
+        <button id="btn-gdrive" class="ghost">Back up to Google Drive</button>
+        <button id="btn-gmail" class="ghost">Email it to me (Gmail)</button>
+        <button id="btn-copy" class="ghost">Copy encrypted payload</button>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="gmail-to" type="email" placeholder="your gmail address" style="max-width:280px">
+      </div>
     </div>
     <div id="create-msg" class="msg"></div>
+  </div>
+
+  <!-- RESTORE -->
+  <div class="card">
+    <h2>Restore on a new device</h2>
+    <div class="tabs" id="restore-tabs">
+      <button id="rt-pin" class="on">PIN vault / backup file</button>
+      <button id="rt-words">24 words</button>
+    </div>
+    <div id="rpane-pin">
+      <input id="restore-file" type="file" accept="application/json" style="max-width:420px">
+      <div style="margin-top:8px"><input id="restore-pin" type="password" placeholder="PIN for the backup" autocomplete="off" style="max-width:280px"></div>
+      <button id="btn-restore" class="ghost" style="margin-top:8px">Restore encrypted backup</button>
+    </div>
+    <div id="rpane-words" style="display:none">
+      <input id="restore-words" type="text" placeholder="your 24 words, space separated" autocomplete="off">
+      <button id="btn-restore-words" class="ghost" style="margin-top:8px">Restore from words</button>
+    </div>
+    <div id="restore-msg" class="msg"></div>
+  </div>
+
+  <!-- UNLOCK + LIVE DASHBOARD -->
+  <div class="card">
+    <h2>Open YOUR dashboard</h2>
+    <p class="small mut">Unlock the PIN vault stored on this device, or open any address read-only (door 2 below). Every wallet created on the rail — Telegram leg or web — is still yours.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <input id="unlock-pin" type="password" placeholder="PIN to unlock this device's vault" style="flex:1;min-width:240px" autocomplete="off">
+      <button id="btn-unlock">Unlock vault</button>
+      <button id="btn-lock" class="ghost" disabled>Lock</button>
+    </div>
+    <div id="unlock-msg" class="msg"></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <input id="addr" type="text" placeholder="…or paste any G… address (56 chars) to open it read-only" style="flex:1;min-width:260px">
+      <button id="btn-open" class="ghost">Open read-only</button>
+    </div>
+  </div>
+
+  <div class="card" id="dash" style="display:none">
+    <h2>Live dashboard — <span id="dash-addr" class="mono"></span> <span id="session-tag" class="small mut"></span></h2>
+    <div id="dash-bal"></div>
+    <h2 style="margin-top:16px">Recent activity — tap a row to open it on the explorer</h2>
+    <div id="dash-hist" style="overflow-x:auto"></div>
+    <div id="session-actions" style="display:none;margin-top:14px">
+      <h3>With your key unlocked you can act right here (no bot needed)</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" onclick="kitAct('trustPESA')">Add PESA trustline</button>
+        <button class="ghost" onclick="kitAct('trustPUSD')">Add PUSD trustline</button>
+      </div>
+      <div id="act-msg" class="msg"></div>
+    </div>
+    <p class="small mut">Balances and history are read live from the public ledger. Nothing on this page can freeze, lie or lose your keys — the key lives encrypted on this device only.</p>
   </div>
 
   <footer>Rectangle · global dollar settlement on Stellar · PUSD issued by <span class="mono">GBP6…FPZC</span> · PESA issuer locked at genesis · first corridor: Kenya</footer>
 </div>
 
 <script type="module">
+import * as K from "/js/mesh/wallet-kit.js";
 const HZ = "https://horizon.stellar.org";
 const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
 const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
+const msg = (id, text, cls = "mut") => { const m = $(id); m.className = "msg " + cls; m.textContent = text; };
 
-let botUser = "";
-try { const b = await (await fetch("/data/bot.json")).json(); botUser = (b.botUsername || "").replace(/^@/, ""); } catch {}
-if (botUser) { $("tg-link").href = "https://t.me/" + botUser + "?start=wallet"; $("tg-link").textContent = "t.me/" + botUser + " ↗"; }
-else { $("tg-link").href = "/telegram-app/"; $("tg-link").textContent = "open the PESA App (bot username pending — set data/bot.json)"; }
+let envelope = null;   // encrypted vault envelope (device or imported file)
+let session = null;    // { seed32, address } unlocked in memory only
+let pendingKey = null; // freshly created KeyMaterial awaiting "save vault"
 
+/* market strip — CORRECT asset types (PESA is alphanum4) + last-trade anchor */
+let xlmUsd = 0, lastTrade = 0, wall = null;
 async function wallPrice() {
-  const ob = await (await fetch(`${HZ}/order_book?selling_asset_type=credit_alphanum12&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`)).json();
+  const assetQ = `credit_alphanum4&credit_alphanum_code=PESA&asset_issuer=${PESA_ISSUER}`;
+  const ob = await (await fetch(`${HZ}/order_book?selling_asset_type=${assetQ}&buying_asset_type=native`)).json();
   const asks = ob.asks || [];
   return asks.length ? { price: Number(asks[0].price), amount: Number(asks[0].amount) } : null;
 }
-let xlmUsd = 0, wall = null;
+async function lastPrice() {
+  try {
+    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=25&order=desc`)).json();
+    for (const r of t._embedded?.records || []) {
+      const px = Number(r.price.d) / Number(r.price.n);
+      if (px > 0 && px < 1000) return px; // skip dust-book artifacts
+    }
+  } catch {}
+  return 0;
+}
 async function pollMarket() {
   try {
-    const [wallNow, cg] = await Promise.all([
+    const [w, lp, cg] = await Promise.all([
       wallPrice().catch(() => null),
+      lastPrice(),
       fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=usd").then(r => r.json()).catch(() => null),
     ]);
     xlmUsd = cg?.stellar?.usd || 0;
     if (!xlmUsd) { try { const p = await (await fetch("/data/prices.json")).json(); xlmUsd = (p.prices || []).find(x => x.symbol === "XLM")?.usd || 0; } catch {} }
-    wall = wallNow;
-    let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b></span>`;
-    if (wall && xlmUsd) {
-      html += `<span>≈ <b>$${fmt(wall.price * xlmUsd)}</b> / PESA</span><span>FDV <b>$${fmt(wall.price * xlmUsd * 1e8, 0)}</b></span>`;
-    }
+    wall = w; lastTrade = lp;
+    const eff = wall ? wall.price : lastTrade;
+    let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b>${!wall && lastTrade ? " (last trade " + fmt(lastTrade, 6) + " XLM)" : ""}</span>`;
+    if (eff && xlmUsd) html += `<span>≈ <b>$${fmt(eff * xlmUsd)}</b> / PESA</span><span>FDV <b>$${fmt(eff * xlmUsd * 1e8, 0)}</b></span>`;
     if (xlmUsd) html += `<span>XLM/USD <b>$${fmt(xlmUsd)}</b></span>`;
     html += `<span>PUSD <b>$1.00</b> (pegged)</span><span class="live">● ${new Date().toISOString().slice(11, 19)} UTC</span>`;
     $("market-strip").innerHTML = html;
   } catch {}
 }
-pollMarket();
-setInterval(pollMarket, 10000);
+pollMarket(); setInterval(pollMarket, 10000);
 
-async function openDashboard() {
-  const addr = ($("addr").value || "").trim().toUpperCase();
-  const m = $("lookup-msg");
-  if (!/^G[A-Z2-7]{55}$/.test(addr)) { m.className = "msg bad"; m.textContent = "That is not a Stellar address — 56 chars starting with G."; return; }
-  m.className = "msg mut"; m.textContent = "reading the ledger…";
+/* create tabs */
+const panes = { quick: "pane-quick", mnemonic: "pane-mnemonic", import: "pane-import" };
+for (const [tab, pane] of [["tab-quick","quick"],["tab-mnemonic","mnemonic"],["tab-import","import"]]) {
+  $(tab).onclick = () => {
+    for (const p of Object.values(panes)) $(p).style.display = "none";
+    $(pane).style.display = "block";
+    ["tab-quick","tab-mnemonic","tab-import"].forEach(t => $(t).classList.remove("on"));
+    $(tab).classList.add("on");
+  };
+}
+
+async function ensureNacl() {
+  if (!K.naclReady()) throw new Error("the key-math library did not load — reload the page (no other network step is needed)");
+}
+
+async function presentKey(km, withSecret) {
+  pendingKey = km;
+  $("new-pub").textContent = km.address;
+  $("new-sec").textContent = withSecret ? km.secret : "••• hidden — stored encrypted once you save the PIN vault";
+  $("create-out").style.display = "block";
+  $("secret-row").style.display = withSecret ? "flex" : "none";
+  if (km.mnemonic) {
+    $("mnemonic-row").style.display = "block";
+    $("new-words").textContent = km.mnemonic;
+  } else {
+    $("mnemonic-row").style.display = "none";
+  }
+  bindBackupButtons();
+  msg("create-msg", "Wallet created locally. Complete the 4 steps — save the vault and take a backup BEFORE leaving this page.", "ok");
+}
+
+$("btn-create").onclick = async () => {
+  const m = $("create-msg");
   try {
-    const acc = await (await fetch(`${HZ}/accounts/${addr}`)).json();
+    m.className = "msg mut"; m.textContent = "generating in your browser (no network)…";
+    await ensureNacl();
+    const km = K.createKeyRandom();
+    await presentKey(km, true);
+  } catch (e) { msg("create-msg", "key generation failed: " + e.message, "bad"); }
+};
+
+$("btn-mnemonic").onclick = async () => {
+  try {
+    msg("create-msg", "generating 24 words in your browser (no network)…");
+    await ensureNacl();
+    const km = await K.createKeyWithMnemonic();
+    await presentKey(km, true);
+  } catch (e) { msg("create-msg", "key generation failed: " + e.message, "bad"); }
+};
+
+/* import pane → present immediately on click of the main create button when pane active */
+$("import-secret").addEventListener("change", async () => {
+  try {
+    const v = $("import-secret").value.trim();
+    if (!v) return;
+    await ensureNacl();
+    const km = K.createKeyFromSecret(v);
+    $("import-secret").value = "";
+    await presentKey(km, false);
+    msg("create-msg", "Key imported — it never left this device. Save the PIN vault and take a backup.", "ok");
+  } catch (e) { msg("create-msg", "import failed: " + e.message, "bad"); }
+});
+
+/* PIN vault + backups */
+function bindBackupButtons() {
+  $("btn-save").onclick = async () => {
+    try {
+      const pin = $("pin").value;
+      if (!pendingKey) throw new Error("create a wallet first");
+      envelope = await K.sealEnvelope(pendingKey.seed32, pendingKey.address, pin);
+      K.vaultStore(envelope);
+      msg("create-msg", "Vault saved on this device. Unlock it any time with the PIN — and take an off-device backup too.", "ok");
+    } catch (e) { msg("create-msg", e.message, "bad"); }
+  };
+  const requireEnv = () => {
+    if (!envelope) {
+      // build one on the fly from the pending key so every backup door works
+      const pin = $("pin").value;
+      if (!pendingKey) throw new Error("create a wallet first");
+      if (!pin || pin.length < 4) throw new Error("enter your PIN (4+ chars) first — it encrypts the backup");
+      envelope = K.sealEnvelope(pendingKey.seed32, pendingKey.address, pin);
+    }
+    return envelope;
+  };
+  $("btn-dl").onclick = () => { try { K.backupDownload(requireEnv()); } catch (e) { msg("create-msg", e.message, "bad"); } };
+  $("btn-copy").onclick = async () => { try { await K.backupCopy(requireEnv()); msg("create-msg", "Encrypted payload copied to clipboard.", "ok"); } catch (e) { msg("create-msg", e.message, "bad"); } };
+  $("btn-gmail").onclick = () => {
+    try {
+      const env = requireEnv();
+      const to = $("gmail-to").value.trim();
+      if (!to) throw new Error("enter your gmail address first");
+      K.backupGmail(env, to);
+      msg("create-msg", "Gmail opened with the encrypted backup — press send. The file is useless without your PIN.", "ok");
+    } catch (e) { msg("create-msg", e.message, "bad"); }
+  };
+  $("btn-gdrive").onclick = async () => {
+    try {
+      const cfg = { clientId: "" };
+      try { const g = await (await fetch("/data/geek.json")).json(); cfg.clientId = g.gdrive?.clientId || ""; } catch {}
+      if (!cfg.clientId) throw new Error("Google Drive backup needs the site's Google OAuth client id — ask the desk to seal it in data/geek.json (gdrive.clientId). Until then use Download or Gmail.");
+      const id = await K.backupGoogleDrive(requireEnv(), cfg);
+      msg("create-msg", "Uploaded to Google Drive (app folder). File id " + id.slice(0, 10) + "…", "ok");
+    } catch (e) { msg("create-msg", e.message, "bad"); }
+  };
+}
+
+/* restore */
+$("rt-pin").onclick = () => { $("rpane-pin").style.display = "block"; $("rpane-words").style.display = "none"; $("rt-pin").classList.add("on"); $("rt-words").classList.remove("on"); };
+$("rt-words").onclick = () => { $("rpane-pin").style.display = "none"; $("rpane-words").style.display = "block"; $("rt-words").classList.add("on"); $("rt-pin").classList.remove("on"); };
+
+$("btn-restore").onclick = async () => {
+  try {
+    const f = $("restore-file").files[0];
+    let env;
+    if (f) env = K.backupParse(await f.text());
+    else env = K.vaultLoad();
+    if (!env) throw new Error("choose a backup file first (or this device has no saved vault)");
+    const seed32 = await K.openEnvelope(env, $("restore-pin").value);
+    envelope = env;
+    await unlock(seed32, "restored backup");
+  } catch (e) { msg("restore-msg", e.message, "bad"); }
+};
+
+$("btn-restore-words").onclick = async () => {
+  try {
+    msg("restore-msg", "deriving your key from the words…");
+    const km = await K.createKeyFromMnemonic($("restore-words").value);
+    await unlock(km.seed32, "restored from words");
+    msg("restore-msg", "Wallet restored from words — address " + km.address.slice(0, 10) + "…", "ok");
+  } catch (e) { msg("restore-msg", e.message, "bad"); }
+};
+
+/* session + dashboard */
+
+async function unlock(seed32, tag) {
+  session = { seed32, address: "" };
+  // derive the address from the seed via nacl
+  const kp = window.nacl.sign.keyPair.fromSeed(seed32);
+  session.address = K.encodeGAddress(kp.publicKey);
+  $("btn-lock").disabled = false;
+  $("session-tag").textContent = "· unlocked (" + tag + ")";
+  $("session-actions").style.display = "block";
+  $("addr").value = session.address;
+  await openDashboard(session.address);
+}
+
+$("btn-unlock").onclick = async () => {
+  try {
+    const env = K.vaultLoad();
+    if (!env) throw new Error("no vault saved on this device yet — create or restore a wallet above");
+    const seed32 = await K.openEnvelope(env, $("unlock-pin").value);
+    envelope = env;
+    await unlock(seed32, "device vault");
+    msg("unlock-msg", "Vault unlocked — key is in memory only, zeroed when you lock.", "ok");
+  } catch (e) { msg("unlock-msg", e.message, "bad"); }
+};
+
+$("btn-lock").onclick = () => {
+  if (session) { K.zeroSeed(session.seed32); session = null; }
+  $("btn-lock").disabled = true;
+  $("session-tag").textContent = "";
+  $("session-actions").style.display = "none";
+  msg("unlock-msg", "Locked — the key material is scrubbed from memory.", "ok");
+};
+
+async function openDashboard(addr) {
+  const m = $("unlock-msg");
+  const a = String(addr || "").trim().toUpperCase();
+  if (!K.isGAddress(a)) { msg("unlock-msg", "That is not a Stellar address — 56 chars starting with G.", "bad"); return; }
+  try {
+    const acc = await (await fetch(`${HZ}/accounts/${a}`)).json();
     if (!acc.balances) throw new Error("account not found");
-    $("dash-addr").textContent = addr;
+    $("dash-addr").textContent = a;
+    const eff = wall ? wall.price : lastTrade;
     const usdOf = (code, amt) => {
-      const a = Number(amt) || 0;
-      if (code === "PUSD" || code === "USDC" || code === "USDT0") return a;
-      if (code === "PESA") return a * (wall?.price || 0) * (xlmUsd || 0);
-      if (code === "XLM") return a * (xlmUsd || 0);
+      const v = Number(amt) || 0;
+      if (code === "PUSD" || code === "USDC" || code === "USDT0") return v;
+      if (code === "PESA") return v * (eff || 0) * (xlmUsd || 0);
+      if (code === "XLM") return v * (xlmUsd || 0);
       return 0;
     };
     const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
@@ -184,47 +438,42 @@ async function openDashboard() {
     if (acc.balances?.length) rows = `<div class="kv" style="border-top:none"><span class="k"><b>portfolio value</b></span><span class="v"><b>${usdTxt(total)}</b></span></div>` + rows;
     else rows = `<p class="small mut">account not yet funded — fund it to activate</p>`;
     $("dash-bal").innerHTML = rows;
-    const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=8&order=desc`)).json();
+    const pays = await (await fetch(`${HZ}/accounts/${a}/payments?limit=12&order=desc`)).json();
     const recs = pays._embedded?.records || [];
     let h = '<table><tr><th>when (UTC)</th><th>type</th><th>amount</th><th>direction</th><th></th></tr>';
     for (const p of recs) {
       const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
-      const dir = p.source_account === addr ? "out ↗" : "in ↙";
+      const dir = p.source_account === a ? "out ↗" : "in ↙";
       const u = usdOf(code, p.amount);
-      h += `<tr><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="expl">' + usdTxt(u) + "</span>" : ""}</td><td>${dir}</td><td><a class="expl" target="_blank" rel="noopener" href="https://stellar.expert/explorer/public/tx/${p.transaction_hash}">explorer ↗</a></td></tr>`;
+      h += `<tr onclick="window.open('https://stellar.expert/explorer/public/tx/${p.transaction_hash}','_blank')" style="cursor:pointer"><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="expl">' + usdTxt(u) + "</span>" : ""}</td><td>${dir}</td><td><a class="expl" target="_blank" rel="noopener" href="https://stellar.expert/explorer/public/tx/${p.transaction_hash}" onclick="event.stopPropagation()">explorer ↗</a></td></tr>`;
     }
     h += "</table>";
     $("dash-hist").innerHTML = recs.length ? h : '<p class="small mut">no payments yet</p>';
     $("dash").style.display = "block";
-    m.className = "msg ok"; m.textContent = "Live from the ledger.";
+    msg("unlock-msg", "Live from the ledger.", "ok");
   } catch (e) {
-    m.className = "msg bad"; m.textContent = "not found on mainnet (unfunded address?) — fund it first, or check the address.";
+    msg("unlock-msg", "not found on mainnet (unfunded address?) — fund it first, or check the address.", "bad");
   }
 }
-$("btn-open").onclick = openDashboard;
-$("addr").addEventListener("keydown", e => { if (e.key === "Enter") openDashboard(); });
+$("btn-open").onclick = () => openDashboard($("addr").value);
+$("addr").addEventListener("keydown", e => { if (e.key === "Enter") openDashboard($("addr").value); });
 
-$("btn-create").onclick = async () => {
-  const m = $("create-msg");
+/* in-session actions (executor module) */
+window.kitAct = async kind => {
+  if (!session) return msg("act-msg", "unlock the vault first", "bad");
   try {
-    m.className = "msg mut"; m.textContent = "generating in your browser (no network)…";
-    const { Keypair, Networks } = await import("https://esm.run/@stellar/stellar-sdk@12");
-    const kp = Keypair.random();
-    $("new-pub").textContent = kp.publicKey();
-    $("new-sec").textContent = kp.secret();
-    $("create-out").style.display = "block";
-    $("btn-dl").onclick = () => {
-      const blob = new Blob([JSON.stringify({ note: "PesaRail self-custodial wallet backup — anyone holding this file holds the wallet", address: kp.publicKey(), secret: kp.secret(), createdAt: new Date().toISOString() }, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "pesarail-wallet-backup.json";
-      a.click();
-    };
-    m.className = "msg ok"; m.textContent = "Wallet created locally. Download the backup BEFORE leaving this page.";
-  } catch (e) {
-    m.className = "msg bad"; m.textContent = "key generation failed: " + e.message;
-  }
+    msg("act-msg", "building + signing in your browser…");
+    const { openSession, addPesaTrustline, addPusdTrustline, releaseSession } = await import("/js/mesh/executor.js");
+    openSession(session.seed32, "vault");
+    const res = kind === "trustPESA" ? await addPesaTrustline() : await addPusdTrustline();
+    releaseSession();
+    if (res.ok) { msg("act-msg", "done — " + (res.hash ? "tx " + res.hash.slice(0, 12) + "…" : "") + " view on the explorer", "ok"); window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank"); }
+    else msg("act-msg", "failed: " + (res.error || "unknown"), "bad");
+  } catch (e) { msg("act-msg", e.message, "bad"); }
 };
+
+/* boot: load device vault presence */
+if (K.vaultLoad()) envelope = K.vaultLoad();
 </script>
 </body>
 </html>
