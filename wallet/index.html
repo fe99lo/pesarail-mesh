@@ -182,11 +182,36 @@ a{color:#7dd3fc}
     <h2 style="margin-top:16px">Recent activity — tap a row to open it on the explorer</h2>
     <div id="dash-hist" style="overflow-x:auto"></div>
     <div id="session-actions" style="display:none;margin-top:14px">
-      <h3>With your key unlocked you can act right here (no bot needed)</h3>
+      <h3>With your key unlocked, everything executes right here (no bot needed)</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="ghost" onclick="kitAct('trustPESA')">Add PESA trustline</button>
         <button class="ghost" onclick="kitAct('trustPUSD')">Add PUSD trustline</button>
       </div>
+      <h3 style="margin-top:16px">Execute — send, buy, sell, swap, stake, withdraw</h3>
+      <p class="small mut">Every action is built and signed in this browser with your unlocked key and settled straight on Stellar mainnet — stamped on-chain, tx hash in hand.</p>
+      <div style="display:grid;gap:10px;margin-top:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="ax-send-coin" style="max-width:130px"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+          <input id="ax-send-dest" placeholder="destination G… (56 chars)" style="flex:1;min-width:200px" autocomplete="off" spellcheck="false">
+          <input id="ax-send-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:110px">
+          <input id="ax-send-memo" placeholder="memo (optional)" style="max-width:150px">
+          <button onclick="kitExec('send')">Send — signed here</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="ax-buy-amt" type="number" inputmode="decimal" placeholder="PESA to buy" style="max-width:170px">
+          <button onclick="kitExec('buy')">Buy PESA — cross the wall</button>
+          <input id="ax-sell-amt" type="number" inputmode="decimal" placeholder="PESA to sell" style="max-width:170px">
+          <button class="ghost" onclick="kitExec('sell')">Sell PESA — open book</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="ax-swap-dir" style="max-width:170px"><option value="PESA-&gt;XLM">PESA → XLM</option><option value="XLM-&gt;PESA">XLM → PESA</option></select>
+          <input id="ax-swap-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:110px">
+          <button onclick="kitExec('swap')">Swap — at the wall</button>
+          <input id="ax-stake-amt" type="number" inputmode="decimal" placeholder="PESA to stake (≥ 100)" style="max-width:200px">
+          <button onclick="kitExec('stake')">Stake — 7-day cooldown</button>
+        </div>
+      </div>
+      <div id="ax-positions" style="margin-top:12px"></div>
       <div id="act-msg" class="msg"></div>
     </div>
     <p class="small mut">Balances and history are read live from the public ledger. Nothing on this page can freeze, lie or lose your keys — the key lives encrypted on this device only.</p>
@@ -403,6 +428,7 @@ async function unlock(seed32, tag) {
   $("session-actions").style.display = "block";
   $("addr").value = session.address;
   await openDashboard(session.address);
+  renderStakePositions();
 }
 
 $("btn-unlock").onclick = async () => {
@@ -481,6 +507,77 @@ window.kitAct = async kind => {
     releaseSession();
     if (res.ok) { msg("act-msg", "done — " + (res.hash ? "tx " + res.hash.slice(0, 12) + "…" : "") + " view on the explorer", "ok"); window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank"); }
     else msg("act-msg", "failed: " + (res.error || "unknown"), "bad");
+  } catch (e) { msg("act-msg", e.message, "bad"); }
+};
+
+/* full execution panel — send / buy / sell / swap / stake, signed in-browser */
+window.kitExec = async kind => {
+  if (!session) return msg("act-msg", "unlock the vault first", "bad");
+  try {
+    msg("act-msg", "building + signing in your browser…");
+    const EX = await import("/js/mesh/executor.js");
+    if (!EX.sessionActive()) EX.openSession(session.seed32, "vault");
+    let res;
+    if (kind === "send") {
+      const d = $("ax-send-dest").value.trim().toUpperCase(), a = Number($("ax-send-amt").value);
+      if (!K.isGAddress(d)) throw new Error("destination must be a G… address (56 chars)");
+      if (!(a > 0)) throw new Error("enter an amount");
+      res = await EX.send({ destination: d, assetCode: $("ax-send-coin").value, amount: String(a), memoText: $("ax-send-memo").value.trim() || undefined });
+    } else if (kind === "buy") {
+      const a = Number($("ax-buy-amt").value);
+      if (!(a > 0)) throw new Error("enter an amount");
+      const px = (wall?.price || lastTrade || 0);
+      if (!px) throw new Error("no wall or last-trade price right now — try again shortly");
+      res = await EX.buyPesa({ amountPesa: String(a), priceXlm: px * 1.01 }); // 1% ceiling over the wall
+    } else if (kind === "sell") {
+      const a = Number($("ax-sell-amt").value);
+      if (!(a > 0)) throw new Error("enter an amount");
+      const px = (wall?.price || lastTrade || 0);
+      if (!px) throw new Error("no market price right now — try again shortly");
+      res = await EX.sellPesa({ amountPesa: String(a), priceXlm: Math.max(px * 0.99, 0.0000001) }); // 1% floor under the wall
+    } else if (kind === "swap") {
+      const a = Number($("ax-swap-amt").value);
+      if (!(a > 0)) throw new Error("enter an amount");
+      res = await EX.swap({ direction: $("ax-swap-dir").value.replace("-&gt;", "->"), amount: String(a), slippagePct: 0.02 });
+    } else if (kind === "stake") {
+      const a = Number($("ax-stake-amt").value);
+      if (!(a >= 100)) throw new Error("minimum stake is 100 PESA");
+      res = await EX.stake(String(a));
+    }
+    if (res?.ok) {
+      msg("act-msg", "settled on mainnet — tx " + (res.hash || "").slice(0, 16) + "… explorer view opening", "ok");
+      if (res.hash) window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank");
+      if (kind === "stake") renderStakePositions();
+      openDashboard(session.address);
+    } else if (res) msg("act-msg", "failed: " + (res.error || "unknown"), "bad");
+  } catch (e) { msg("act-msg", e.message, "bad"); }
+};
+
+/* withdraw lane — positions read live from the escrow ledger, matured ones sign */
+async function renderStakePositions() {
+  if (!session) return;
+  try {
+    const EX = await import("/js/mesh/executor.js");
+    const pos = await EX.stakePositions(session.address);
+    const el = $("ax-positions");
+    if (!pos?.length) { el.innerHTML = '<p class="small mut">No stake positions on the ledger for this address yet — stake above and they appear here with their 7-day countdowns.</p>'; return; }
+    el.innerHTML = '<h3 style="margin:0 0 6px">Your stake positions (live from the escrow ledger)</h3>' + pos.map(p =>
+      `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">` +
+      `<span class="small">🔐 <b>${esc(fmt(p.amount))} PESA</b> · memo <span class="mono">${esc(p.memo)}</span> · ${p.matured ? '<b style="color:#0a8f63">MATURED — withdraw now</b>' : 'cools ' + esc(String(p.matureAt || "").slice(0, 16).replace("T", " ")) + " UTC"}</span>` +
+      (p.matured ? `<button onclick="kitWithdraw('${esc(p.memo)}')">Withdraw — signed here</button>` : "") +
+      `</div>`).join("");
+  } catch { /* positions read is best-effort */ }
+}
+window.kitWithdraw = async memo => {
+  if (!session) return msg("act-msg", "unlock the vault first", "bad");
+  try {
+    msg("act-msg", "signing your release request…");
+    const EX = await import("/js/mesh/executor.js");
+    if (!EX.sessionActive()) EX.openSession(session.seed32, "vault");
+    const p = (await EX.stakePositions(session.address)).find(x => x.memo === memo);
+    const res = await EX.requestWithdraw(memo, String(p.amount));
+    if (res.ok) { msg("act-msg", "release request signed — the desk settles from escrow to your wallet. tx " + (res.hash || "").slice(0, 12) + "…", "ok"); if (res.hash) window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank"); }
+    else msg("act-msg", "failed: " + (res.error || "unknown") + " — early requests are rejected by the 7-day cooldown, by design", "bad");
   } catch (e) { msg("act-msg", e.message, "bad"); }
 };
 
