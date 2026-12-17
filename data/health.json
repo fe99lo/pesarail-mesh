@@ -1,6 +1,6 @@
 {
   "schema": "mesh.health/v1",
-  "checkedAt": "2026-12-17T10:15:37Z",
+  "checkedAt": "2026-12-17T16:46:00Z",
   "mesh": {
     "up": true,
     "index": "200",
@@ -9,6 +9,7 @@
     "games": "200",
     "wallet": "200",
     "prices": "200",
+    "pesaPrice": "ok",
     "activities": "200",
     "attestation": "200",
     "memberWallets": "200",
