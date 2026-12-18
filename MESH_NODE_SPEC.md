@@ -188,6 +188,19 @@ vault always has a Reset door (the envelope is per-device; on-chain funds are
 never touched). The unlock path cross-checks the vault against the linked
 address and warns instead of silently switching identities.
 
+Desk-era addresses get their own door: the first active wallets were created
+by the desk in the bot era, so their owners were never shown an S… key and
+"paste your secret" is impossible for them. `createGeneratedVault()` in the
+same kernel onboards them explicitly: a fresh keypair is generated in the
+browser, the S… secret is shown ONCE and creation is refused until the user
+confirms saving it (a hard consent gate in code), the PIN vault binds the new
+ACTIVE address, and a `mesh.successor/v1` record ties it to the legacy
+address. Nothing moves on-chain: the desk-era wallet stays intact and
+readable, the desk lane still serves it, the unlock cross-check recognizes
+the legacy/active pair as one identity, and `/link` re-points the chat to the
+active address. Blank-key submission through the guarded path stays refused
+in every environment.
+
 The miniapp button on every reply binds the Telegram channel to the web
 channel — one identity, both front doors.
 

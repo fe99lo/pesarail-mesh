@@ -23,10 +23,27 @@
  *   - existing identity + blank key      → refused with exact guidance
  *   - existing identity + wrong key      → refused, both addresses named
  *   - existing identity + G… pasted      → refused with "that is public" note
+ *   - desk-era wallet, no secret to paste → createGeneratedVault(): the
+ *                                          EXPLICIT generate-and-save door
+ *                                          (consent-gated, secret shown once,
+ *                                          successor record keeps the
+ *                                          original visible and linked)
  *   - no identity + blank key            → fresh wallet allowed (explicit)
  *   - wrong PIN at unlock                → envelope stays sealed, retry
  *   - vault bound to the wrong address   → checkUnlockIdentity() flags it,
  *                                          the page offers Reset + re-bind
+ *
+ * THE DESK-ERA DOOR (why it exists): the first active addresses were created
+ * by the desk in the bot era — the secret key was never shown to the user, so
+ * there is nothing to paste and a PIN vault can never unlock that address
+ * cryptographically. Refusing them forever is not onboarding. So this kernel
+ * provides the honest alternative: generate a FRESH keypair now, make the
+ * user save the shown-once secret (hard consent gate — confirmed:false is
+ * refused), seal it in the PIN vault, and record a successor record
+ * (mesh.successor/v1) that ties the new ACTIVE address to the legacy one.
+ * Nothing on-chain is touched: the legacy wallet stays intact and readable,
+ * the desk lane still serves it, and /link re-points the chat to the active
+ * address so one identity follows the user across every environment.
  */
 
 import {
@@ -174,12 +191,24 @@ export async function bindVault({ pin, input, existingAddr, allowGenerate = fals
  * identity? When nothing is linked, the vault key may adopt (match: true,
  * adopted: true). When an identity exists and differs, the page must warn
  * and offer Reset + re-bind — never silently switch the user's identity.
+ *
+ * Successor-aware: when the environment's identity is the LEGACY desk-era
+ * address and the vault holds its recorded ACTIVE successor, that is a match
+ * (kind: "successor") — one identity, two chapters. Any other pair mismatches.
+ *
+ * @param {string} openedAddr   address the opened vault derives
+ * @param {string} existingAddr the linked identity (G…), "" when none
+ * @param {{legacy:string, active:string}|null} [successor] stored
+ *        mesh.successor/v1 record (loadSuccessor()), when the page has one
  */
-export function checkUnlockIdentity(openedAddr, existingAddr) {
+export function checkUnlockIdentity(openedAddr, existingAddr, successor = null) {
   const opened = String(openedAddr || "").trim().toUpperCase();
   const existing = String(existingAddr || "").trim().toUpperCase();
-  if (!existing) return { match: true, adopted: true, openedAddr: opened, existingAddr: "" };
-  return { match: opened === existing, adopted: false, openedAddr: opened, existingAddr: existing };
+  if (!existing) return { match: true, adopted: true, openedAddr: opened, existingAddr: "", kind: "adopt" };
+  if (successor && successor.legacy === existing && successor.active === opened) {
+    return { match: true, adopted: false, openedAddr: opened, existingAddr: existing, kind: "successor" };
+  }
+  return { match: opened === existing, adopted: false, openedAddr: opened, existingAddr: existing, kind: "direct" };
 }
 
 /** The exact repair text for a vault that holds the wrong address. */
@@ -187,8 +216,84 @@ export function repairMessage(openedAddr, existingAddr) {
   return (
     `This device's vault holds ${shortAddr(openedAddr)} — not your linked wallet ${shortAddr(existingAddr)}. ` +
     `Nothing on-chain is affected: your dashboard stays ${shortAddr(existingAddr)} and the desk lane keeps working. ` +
-    `To fix the vault: tap "Reset vault" (clears this device's envelope only), then create it again with YOUR S… secret or 24 words so it unlocks ${shortAddr(existingAddr)}.`
+    `To fix the vault: tap "Reset vault" (clears this device's envelope only), then create it again with YOUR S… secret or 24 words — or, if your wallet is a desk-era one you never held a secret for, use "Generate & save new key".`
   );
+}
+
+/* ---------------- the desk-era door: generate & save ----------------
+   For addresses created by the desk in the bot era: the user never received
+   an S… key, so "paste your secret" is impossible. This path onboards them
+   with a NEW self-custodial key, under three hard rules:
+   1. CONSENT GATE — `confirmed` must be true: the page shows the secret
+      first and only enables creation after the user confirms saving it.
+   2. THE ORIGINAL IS NEVER TOUCHED — no funds move; a successor record
+      (mesh.successor/v1) names legacy + active so dashboards and unlocks
+      recognize both as one identity.
+   3. EXPLICIT, NEVER SILENT — the pages show the new address and the
+      /link command that re-points the chat to it; nothing happens in the
+      background. A blank-key submit through bindVault() stays refused. */
+
+export const SUCCESSOR_SCHEMA = "mesh.successor/v1";
+
+/** Build the successor record tying a legacy desk-era address to the new active one. */
+export function successorRecord(legacyAddr, activeAddr) {
+  const legacy = String(legacyAddr || "").trim().toUpperCase();
+  const active = String(activeAddr || "").trim().toUpperCase();
+  if (!isGAddress(legacy)) throw new VaultBindError(CODES.BAD_INPUT, "successor record needs the valid legacy address (G + 56)");
+  if (!isGAddress(active)) throw new VaultBindError(CODES.BAD_INPUT, "successor record needs the valid active address (G + 56)");
+  return { schema: SUCCESSOR_SCHEMA, legacy, active, at: new Date().toISOString() };
+}
+
+/**
+ * Parse a stored successor record (localStorage value or parsed object).
+ * Returns the record when valid, null otherwise — pages never crash on junk.
+ */
+export function loadSuccessor(raw) {
+  try {
+    const r = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!r || r.schema !== SUCCESSOR_SCHEMA) return null;
+    const clean = successorRecord(r.legacy, r.active);
+    return { legacy: clean.legacy, active: clean.active, at: String(r.at || "") };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The desk-era onboarding: generate a fresh keypair and seal it in a PIN
+ * vault, with the consent gate enforced in code.
+ *
+ * @param {object} args
+ * @param {string} args.pin          the PIN (≥ 4 chars) — never leaves the device
+ * @param {boolean} args.confirmed   true ONLY after the page showed the secret
+ *        and the user confirmed saving it (shown-once disclosure)
+ * @param {string|null} [args.successorOf] the legacy desk-era address this
+ *        new wallet succeeds (null for a plain brand-new wallet)
+ * @returns {Promise<{env:object, address:string, secret:string,
+ *                    generated:true, successor:object|null}>}
+ */
+export async function createGeneratedVault({ pin, confirmed = false, successorOf = null }) {
+  if (!confirmed) {
+    throw new VaultBindError(
+      CODES.BAD_INPUT,
+      "save your new secret key first, then confirm it — tick \"I saved my secret key\" before creating the vault. The secret is shown once and cannot be recovered."
+    );
+  }
+  if (typeof pin !== "string" || pin.length < 4) {
+    throw new VaultBindError(CODES.BAD_PIN, "choose a PIN of at least 4 characters — it encrypts the key on this device");
+  }
+  if (successorOf && !isGAddress(String(successorOf).trim().toUpperCase())) {
+    throw new VaultBindError(CODES.BAD_INPUT, "successorOf must be a valid Stellar address (G + 56) — the desk-era wallet this new wallet succeeds");
+  }
+  const km = createKeyRandom();
+  const env = await sealEnvelope(km.seed32, km.address, pin);
+  return {
+    env,
+    address: km.address,
+    secret: km.secret,
+    generated: true,
+    successor: successorOf ? successorRecord(successorOf, km.address) : null,
+  };
 }
 
 /** Validate a mnemonic string (thin wrapper so pages need not import the kit for this). */

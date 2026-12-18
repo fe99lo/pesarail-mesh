@@ -171,7 +171,10 @@ test("unlock cross-check: match, mismatch, and adopt-when-unlinked", async () =>
   const u = await existingUser();
   const other = kit.createKeyRandom();
 
-  assert.deepEqual(VB.checkUnlockIdentity(u.addr, u.addr), { match: true, adopted: false, openedAddr: u.addr, existingAddr: u.addr });
+  const direct = VB.checkUnlockIdentity(u.addr, u.addr);
+  assert.equal(direct.match, true);
+  assert.equal(direct.adopted, false);
+  assert.equal(direct.kind, "direct");
   const mismatch = VB.checkUnlockIdentity(other.address, u.addr);
   assert.equal(mismatch.match, false);
   assert.equal(mismatch.adopted, false);
@@ -222,4 +225,68 @@ test("materialFromInput: same S… and same words → same address every time", 
   const b = await VB.materialFromInput(km.mnemonic);
   assert.equal(a.address, b.address);
   assert.equal(a.address, km.address);
+});
+
+/* ══ the desk-era door: generate & save (CEO: "first active addresses did
+   not have those secret keys — they must also be onboarded: create a vault,
+   generate a secret key and save") ══ */
+
+const DESK_ERA = "GD5ZK47MBLTLWCUARDMO7SXV2IOPJJZE3OYS6NSLBLYGGKQIHCMOIJX3"; // member-wallets roster, real legacy address
+
+test("desk-era door: consent gate — creating before 'I saved my secret key' is refused", async () => {
+  await assert.rejects(
+    () => VB.createGeneratedVault({ pin: "2468", confirmed: false, successorOf: DESK_ERA }),
+    (e) => e.code === VB.CODES.BAD_INPUT && /I saved my secret key/.test(e.message)
+  );
+});
+
+test("desk-era e2e: generate → save → PIN vault binds the NEW key, successor record ties the ORIGINAL", async () => {
+  const bound = await VB.createGeneratedVault({ pin: "2468", confirmed: true, successorOf: DESK_ERA });
+  // the vault binds a genuinely new self-custodial address — never the legacy one
+  assert.ok(kit.isGAddress(bound.address));
+  assert.notEqual(bound.address, DESK_ERA);
+  // the shown-once secret independently derives exactly that address (node:crypto)
+  const seed = kit.decodeSSeed(bound.secret);
+  assert.equal(kit.encodeGAddress(nodePubFromSeed(seed)), bound.address);
+  // the PIN opens the envelope to the same address
+  assert.equal(addressOfSeed(await kit.openEnvelope(bound.env, "2468")), bound.address);
+  assert.notEqual(addressOfSeed(await kit.openEnvelope(bound.env, "2468")), DESK_ERA);
+  // wrong PIN stays sealed
+  await assert.rejects(() => kit.openEnvelope(bound.env, "0000"));
+  // the successor record names both chapters of the identity
+  assert.equal(bound.successor.schema, "mesh.successor/v1");
+  assert.equal(bound.successor.legacy, DESK_ERA);
+  assert.equal(bound.successor.active, bound.address);
+  assert.ok(bound.successor.at);
+  // unlock cross-check recognizes the pair as ONE identity
+  const chk = VB.checkUnlockIdentity(bound.address, DESK_ERA, bound.successor);
+  assert.equal(chk.match, true);
+  assert.equal(chk.kind, "successor");
+  // and without the record it still warns (the page controls storage)
+  assert.equal(VB.checkUnlockIdentity(bound.address, DESK_ERA).match, false);
+});
+
+test("desk-era door: brand-new user (no successorOf) generates a plain wallet", async () => {
+  const bound = await VB.createGeneratedVault({ pin: "2468", confirmed: true, successorOf: null });
+  assert.ok(kit.isGAddress(bound.address));
+  assert.equal(bound.successor, null);
+  assert.equal(VB.checkUnlockIdentity(bound.address, "").adopted, true);
+});
+
+test("desk-era door: invalid successorOf is refused before any key is generated", async () => {
+  await assert.rejects(
+    () => VB.createGeneratedVault({ pin: "2468", confirmed: true, successorOf: "GNOTREAL" }),
+    (e) => e.code === VB.CODES.BAD_INPUT && /successorOf/.test(e.message)
+  );
+});
+
+test("successor record: round trip survives storage, junk never crashes the page", () => {
+  const rec = VB.successorRecord(DESK_ERA, "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M");
+  const loaded = VB.loadSuccessor(JSON.stringify(rec));
+  assert.equal(loaded.legacy, DESK_ERA);
+  assert.equal(loaded.active, "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M");
+  assert.equal(VB.loadSuccessor(JSON.stringify({ ...rec, schema: "mesh.successor/v9" })), null);
+  assert.equal(VB.loadSuccessor("not json at all {"), null);
+  assert.equal(VB.loadSuccessor(null), null);
+  assert.throws(() => VB.successorRecord("GSHORT", rec.active), /legacy/);
 });

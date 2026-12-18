@@ -333,16 +333,18 @@ export const VAULT_MANUAL =
   `Enable it (2 minutes, once per device)\n` +
   `1 • Open the PESA App (button below — or the Menu button).\n` +
   `2 • On Home, find the card "Your key — act in-app, no bot needed".\n` +
-  `3 • Under "First time here? No PIN yet?" choose a PIN (4+ characters).\n` +
+  `3 • Under "No PIN yet?" choose a PIN (4+ characters).\n` +
   `4 • Paste YOUR S… secret or your 24 words, then tap "Create PIN vault here". The rule is now ENFORCED in code (js/mesh/vault-bind.js): with your linked address present, the vault wraps only the key that opens exactly that address — a blank key is refused, because it would mint a different address. Only brand-new users with no linked wallet may start blank.\n` +
   `5 • Done — every action now signs in-app, and the PIN always unlocks your ORIGINAL wallet.\n\n` +
+  `No secret key at all? (desk-era wallets — the fourth door)\n` +
+  `The first active addresses were created by the desk in the bot era: an S… key was never shown to you, so there is nothing to paste. In the same key card, tap "Generate & save new key" — the app generates YOUR OWN key, shows the S… secret ONCE (save it, tick "I saved my secret key"), and creates the PIN vault bound to that new address. A successor record ties it to your original desk-era wallet: the original stays on-chain, untouched and readable, the desk lane still serves it, and the unlock check recognizes both as one identity. Then /link your new address in this chat so balances follow it everywhere.\n\n` +
   `Unlock / lock\n` +
   `• Unlock: type your PIN in the PIN box → "Unlock vault".\n` +
   `• Paste-lane: no vault? Paste your S… key once — it stays in memory only, never stored, never sent.\n` +
   `• Lock: "Lock key" scrubs the key from memory.\n\n` +
   `Wrong address in the vault, or forgot the PIN? (the repair door)\n` +
-  `• Unlock now cross-checks the vault against your linked address and warns loudly instead of silently moving a different wallet.\n` +
-  `• "Reset vault" (in the app's key card) clears only that device's encrypted envelope — your wallet on-chain is untouched. Re-create the vault with your S… secret or 24 words.\n\n` +
+  `• Unlock now cross-checks the vault against your linked address (successor-aware: a desk-era wallet and its generated successor count as one identity) and warns loudly instead of silently moving a different wallet.\n` +
+  `• "Reset vault" (in the app's key card) clears only that device's encrypted envelope — your wallet on-chain is untouched. Re-create the vault with your S… secret or 24 words — or, if you never had a secret, with "Generate & save new key".\n\n` +
   `Backups (do this the day you enable it)\n` +
   `• Wallet page (button below) → "Download backup file" — the encrypted file is useless without your PIN.\n` +
   `• Email it to yourself via Gmail or drop it in your Google Drive from the same page.\n` +

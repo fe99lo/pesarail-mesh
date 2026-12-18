@@ -97,6 +97,7 @@ button:disabled{opacity:.45}
     <div class="card">
       <h2>Balances (live ledger · USD under each asset)</h2>
       <div id="mini-bals"><p class="small mut">resolving identity…</p></div>
+      <div id="legacy-note" class="small mut" style="display:none;margin-top:6px"></div>
     </div>
     <div class="tiles">
       <div data-go="buy">💱 Buy</div><div data-go="sell">💱 Sell</div><div data-go="send">📤 Send</div>
@@ -124,6 +125,19 @@ button:disabled{opacity:.45}
           <input id="key-secret2" type="password" placeholder="your S… secret or 24 words (required when a wallet is linked)" style="flex:1;min-width:150px" autocomplete="off">
         </div>
         <div class="btnrow" style="margin-top:8px"><button onclick="keySetup()">Create PIN vault here</button><span id="key-setup-msg" class="small mut">then unlock with the PIN above — Buy, Sell, Send, Swap, Stake, Withdraw all run in-app, stamped on-chain.</span></div>
+        <div style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px">
+          <p class="small mut"><b>No secret key at all?</b> The first active addresses were created by the desk in the bot era — an S… key was never shown to you, so there is nothing to paste. Onboard here instead: generate your own key, save it, and the PIN vault binds to it. Your original desk-era wallet stays untouched and visible, and the desk lane still serves it.</p>
+          <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Generate &amp; save new key</button></div>
+          <div id="key-gen" style="display:none">
+            <p class="small mut">Your new secret key — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere.</p>
+            <div class="mono" id="key-gen-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
+            <div class="btnrow" style="margin-top:6px"><button class="ghost" onclick="cpyGenSecret()">Copy secret</button></div>
+            <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" id="key-gen-saved"> I saved my secret key — I understand it cannot be recovered</label>
+            <p class="hint" id="key-gen-target"></p>
+            <div class="btnrow"><button onclick="keyGenVault()">Create PIN vault for the new key</button></div>
+          </div>
+          <div id="key-gen-msg" class="small mut"></div>
+        </div>
       </div>
       <details style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
         <summary class="small" style="cursor:pointer;color:var(--amber)">🗝 Unlock vault guide — what it is, how to enable it, backups (optional feature)</summary>
@@ -372,7 +386,7 @@ function linkAddr() {
   $("link-addr").classList.remove("bad");
   addr = a; localStorage.setItem("pesa-addr", a);
   $("link-msg").textContent = "Linked on this device — loading your dashboard…"; $("link-msg").className = "msg ok";
-  setTimeout(bootIdentity, 400);
+  setTimeout(() => { bootIdentity(); paintLegacyNote(); }, 400);
 }
 
 /* market state */
@@ -710,9 +724,9 @@ async function keyUnlock() {
     $("key-pin").value = ""; $("key-lock").style.display = "inline-block";
     paintVaultInfo();
     if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok"); return; }
-    const chk = VB.checkUnlockIdentity(a, addr);
+    const chk = VB.checkUnlockIdentity(a, addr, VB.loadSuccessor(localStorage.getItem("pesa-successor.v1")));
     if (chk.match) {
-      keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+      keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4) + (chk.kind === "successor" ? " · successor of your desk-era wallet — one identity" : ""), "ok");
     } else {
       // the vault holds a different address than the linked identity — warn,
       // offer the repair door, never silently switch the user's identity
@@ -775,7 +789,7 @@ async function keySetup() {
   } catch (e) {
     m.textContent = e.message; m.className = "small bad";
     if (e && e.code === "VAULT_BIND_NEEDS_SECRET" && addr) {
-      m.innerHTML = "Your wallet <span class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</span> is already linked here. Paste its <b>S… secret</b> (wallet page → Restore from backup, if you saved one) or its <b>24 words</b> above — the vault then unlocks YOUR original address. A blank key would mint a different address, so it is refused.";
+      m.innerHTML = "Your wallet <span class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</span> is already linked here. Paste its <b>S… secret</b> (wallet page → Restore from backup, if you saved one) or its <b>24 words</b> above — the vault then unlocks YOUR original address. A blank key would mint a different address, so it is refused. Never had a secret (desk-era wallet)? Use <b>Generate &amp; save new key</b> below.";
     }
   }
 }
@@ -801,7 +815,7 @@ async function paintSetupIdentity() {
   const el = $("key-setup-id");
   if (!el) return;
   el.innerHTML = addr
-    ? "binding target: <b class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</b> — your original wallet. Paste its S… secret or 24 words below."
+    ? "binding target: <b class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</b> — your original wallet. Paste its S… secret or 24 words below. Never held a secret for it (desk-era wallet)? Use <b>Generate &amp; save new key</b>."
     : "no wallet linked in this environment yet — a blank key creates a fresh wallet; paste an S… secret to wrap an existing one instead.";
 }
 async function keyReset() {
@@ -818,6 +832,77 @@ async function keyReset() {
     await paintSetupIdentity();
     keyStatus("vault cleared from this device — create a new one bound to " + (addr ? VB.shortAddr(addr) : "your address once linked"), "mut");
   } catch (e) { keyStatus(e.message, "bad"); }
+}
+/* The desk-era door — for users who never received an S… key because their
+   first wallet was created by the desk in the bot era. Explicit and
+   consented by design: the secret is shown once and creation is refused
+   until the user confirms saving it (enforced in vault-bind.js), the
+   original wallet stays untouched, and a mesh.successor/v1 record ties the
+   new ACTIVE address to the legacy one — the unlock cross-check recognizes
+   both chapters as one identity, and /link re-points the chat to the new
+   address so balances follow everywhere. */
+let genPending = null;
+function keyGenStart() {
+  (async () => {
+    try {
+      const K = await import("/js/mesh/wallet-kit.js");
+      const VB = await import("/js/mesh/vault-bind.js");
+      genPending = K.createKeyRandom();
+      $("key-gen").style.display = "block";
+      $("key-gen-secret").textContent = genPending.secret;
+      $("key-gen-saved").checked = false;
+      $("key-gen-target").innerHTML = "new address: <b class='mono'>" + VB.shortAddr(genPending.address) + "</b>" +
+        (addr ? " — successor of your desk-era wallet <b class='mono'>" + VB.shortAddr(addr) + "</b> (it stays visible and untouched)" : "") +
+        ". After creating the vault, /link this new address in the bot chat so balances follow it.";
+      $("key-gen-msg").textContent = "";
+    } catch (e) { const m = $("key-gen-msg"); m.textContent = e.message; m.className = "small bad"; }
+  })();
+}
+function cpyGenSecret() {
+  if (!genPending) return;
+  try {
+    navigator.clipboard?.writeText(genPending.secret);
+    $("key-gen-msg").textContent = "secret copied — store it somewhere safe, then tick 'I saved my secret key'.";
+    $("key-gen-msg").className = "small mut";
+  } catch { /* clipboard unavailable — the secret stays visible to select by hand */ }
+}
+async function keyGenVault() {
+  const m = $("key-gen-msg");
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    const VB = await import("/js/mesh/vault-bind.js");
+    if (!genPending) throw new Error("tap 'Generate & save new key' first");
+    if (!$("key-gen-saved").checked) throw new Error("tick 'I saved my secret key' first — the secret is shown once and cannot be recovered");
+    const pin = $("key-newpin").value;
+    const legacy = addr || null;
+    const bound = await VB.createGeneratedVault({ pin, confirmed: true, successorOf: legacy });
+    K.vaultStore(bound.env);
+    if (bound.successor) localStorage.setItem("pesa-successor.v1", JSON.stringify(bound.successor));
+    if (legacy) localStorage.setItem("pesa-legacy-addr", legacy);
+    addr = bound.address;
+    localStorage.setItem("pesa-addr", addr);
+    genPending = null;
+    $("key-newpin").value = "";
+    $("key-gen").style.display = "none";
+    $("key-setup").style.display = "none";
+    paintVaultInfo();
+    paintLegacyNote();
+    const seed32 = await K.openEnvelope(bound.env, pin);
+    const ex = await loadExecutor();
+    ex.openSession(seed32, "vault");
+    $("key-lock").style.display = "inline-block";
+    keyStatus("PIN vault created for your new key " + bound.address.slice(0, 8) + "…" + bound.address.slice(-6) + (legacy ? " — successor of " + legacy.slice(0, 8) + "…" + legacy.slice(-6) : "") + ". In-app execution active.", "ok");
+    $("key-status").innerHTML += " · In the bot send <b>/link " + bound.address + "</b> so this chat follows the new address" + (legacy ? " — your desk-era wallet stays on-chain and readable." : ".");
+    bootIdentity();
+  } catch (e) { m.textContent = e.message; m.className = "small bad"; }
+}
+function paintLegacyNote() {
+  const el = $("legacy-note");
+  if (!el) return;
+  const legacy = localStorage.getItem("pesa-legacy-addr");
+  if (!legacy) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.innerHTML = "🔖 original desk-era wallet <span class='mono'>" + legacy.slice(0, 10) + "…" + legacy.slice(-6) + "</span> — still on-chain and untouched · <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/account/" + legacy + "'>ledger ↗</a>";
 }
 const sessionOn = () => EX && EX.sessionActive();
 const needKey = () => "Unlock your key above (PIN vault or one-time paste) to sign here — or use the bot lane below.";
@@ -913,7 +998,7 @@ function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactO
 window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
 window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
-window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup; window.keyReset = keyReset;
+window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup; window.keyReset = keyReset; window.keyGenStart = keyGenStart; window.cpyGenSecret = cpyGenSecret; window.keyGenVault = keyGenVault;
 window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
 
 function unstakePlan() {
