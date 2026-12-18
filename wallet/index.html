@@ -164,7 +164,7 @@ a{color:#7dd3fc}
       </div>
     </div>
     <div id="rec-msg" class="msg"></div>
-    <p class="small mut" style="margin-top:8px">Recovery needs Telegram's signature, so open this page once from the PesaRail app inside Telegram (or use the mini app's <b>Recover my secret key</b> button). From a plain browser, create a vault with "Generate &amp; save new key" in the mini app instead — or ask the desk for a dual-control reveal.</p>
+    <p class="small mut" style="margin-top:8px">Recovery needs Telegram's signature, so open this page once from the PesaRail app inside Telegram (or use the mini app's <b>Recover my secret key</b> button). It also needs the desk leg awake — when the desk leg is suspended (mesh advancement phase), use the mini app's <b>Migrate — generate &amp; save my secret key</b> door instead (works everywhere, keeps your desk-era wallet untouched), or ask the desk for a dual-control reveal.</p>
   </div>
 
   <!-- RESTORE -->
@@ -435,6 +435,17 @@ let recPending = null; // { address, secret } of the ORIGINAL wallet — memory 
 $("btn-rec-start").onclick = async () => {
   const m = $("rec-msg");
   try {
+    // desk-leg gate: the same-address recovery lives on the desk (Render
+    // monolith, layered custody). When the desk leg is suspended (mesh
+    // advancement phase), say so honestly — never fire a doomed request
+    // at a sleeping host. The mini app's migration door keeps old-era
+    // users onboardable meanwhile; resuming the leg re-arms this button.
+    let leg = "";
+    try { leg = ((await (await fetch("/data/ops.json")).json()).renderLeg) || ""; } catch { /* offline — let the fetch attempt decide */ }
+    if (leg && leg !== "active") {
+      msg("rec-msg", "The desk leg is asleep right now (renderLeg = " + leg + " — suspended during the mesh advancement), so the desk cannot release your original key this minute. Use the mini app's migration door — 'Migrate — generate & save my secret key' — which works everywhere, today, and keeps your desk-era wallet untouched. When the desk leg resumes, this button hands you your ORIGINAL key — same address, no new one.", "bad");
+      return;
+    }
     msg("rec-msg", "asking the desk for YOUR original key (Telegram-verified)…");
     const initData = (window.Telegram?.WebApp?.initData) || "";
     const rec = await VB.recoverLegacySecret({ initData });

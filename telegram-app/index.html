@@ -137,8 +137,8 @@ button:disabled{opacity:.45}
           </div>
           <div id="key-rec-msg" class="small mut"></div>
           <div style="border-top:1px dotted var(--line);margin-top:10px;padding-top:10px">
-            <p class="small mut"><b>Fallback — when recovery is unavailable</b> (plain browser without Telegram's signature, or custody cannot re-open): generate a brand-new self-custodial key instead. It is recorded as the successor of your desk-era wallet — the original stays on-chain, visible and untouched, and one identity follows you across every environment.</p>
-            <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Fallback: Generate &amp; save new key</button></div>
+            <p class="small mut"><b>Fallback/migration — works everywhere, always.</b> Generate a brand-new self-custodial key for yourself: save the shown-once secret, seal the PIN vault, and the successor record ties it to your desk-era wallet — the original stays on-chain, visible and untouched, one identity follows you across every environment (miniapp, website, chat), and the desk lane keeps serving the old address.</p>
+            <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Migrate — generate &amp; save my secret key</button></div>
             <div id="key-gen" style="display:none">
               <p class="small mut">Your NEW (fallback) secret key — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere.</p>
               <div class="mono" id="key-gen-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
@@ -887,6 +887,19 @@ let recPending = null; // { address, secret } — the ORIGINAL wallet's key, sho
 async function keyRecoverStart() {
   const m = $("key-rec-msg");
   try {
+    // desk-leg gate: the same-address recovery lives on the desk (Render
+    // monolith, layered custody). When the desk leg is suspended (mesh
+    // advancement phase, mesh.ops.renderLeg ≠ "active"), say so honestly —
+    // never fire a doomed request at a sleeping host. The migration door
+    // below keeps old-era users onboardable in the meantime, and this
+    // button automatically returns their ORIGINAL key when the leg resumes.
+    let leg = "";
+    try { leg = ((await (await fetch("/data/ops.json")).json()).renderLeg) || ""; } catch { /* offline — let the fetch attempt decide */ }
+    if (leg && leg !== "active") {
+      m.innerHTML = "The desk leg is asleep right now (<b>renderLeg = " + esc(leg) + "</b> — suspended during the mesh advancement), so the desk cannot release your original key this minute. <b>Use the migration door below — it works everywhere, today</b>: generate your own key, save it, seal the PIN vault, and your desk-era wallet stays on-chain and untouched as the successor record keeps one identity. When the desk leg resumes, this button hands you your ORIGINAL key — same address, no new one.";
+      m.className = "small mut";
+      return;
+    }
     const VB = await import("/js/mesh/vault-bind.js");
     const initData = (window.Telegram?.WebApp?.initData) || "";
     m.textContent = "asking the desk for YOUR original key (Telegram-verified)…"; m.className = "small mut";
