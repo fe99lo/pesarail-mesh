@@ -115,21 +115,24 @@ button:disabled{opacity:.45}
         <button class="ghost" onclick="keyPaste()">Use once</button>
       </div>
       <div class="btnrow" style="margin-top:8px"><button class="ghost" id="key-lock" style="display:none" onclick="keyLock()">Lock key</button><span id="key-status" class="small mut">key locked — desk/bot lane active</span></div>
+      <div id="vault-info" style="display:none;margin-top:6px" class="small mut">vault on this device binds <span class="mono" id="vault-info-addr">—</span> · <button class="chipbtn" type="button" onclick="keyReset()">Reset vault</button></div>
       <div id="key-setup" style="display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
-        <p class="small mut"><b>First time here? No PIN yet?</b> Existing users can enable the PIN vault right here — set a PIN now and every action after that unlocks with it. Bring your secret key (S…) to wrap, or let the app generate a fresh wallet for you. The PIN encrypts the key on this device only; it never leaves it.</p>
+        <p class="small mut"><b>First time here? No PIN yet?</b> Set a PIN and every action after that unlocks with it. One rule is enforced in code: <b>the vault binds YOUR ORIGINAL address — never a new one.</b> If a wallet is linked in this environment, paste its S… secret or its 24 words; a blank key is accepted only when no wallet is linked yet (brand-new users). The PIN encrypts the key on this device only; it never leaves it.</p>
+        <div id="key-setup-id" class="hint">resolving your wallet…</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input id="key-newpin" type="password" placeholder="choose a PIN (4+ chars)" style="flex:1;min-width:150px" autocomplete="new-password">
-          <input id="key-secret2" type="password" placeholder="your S… secret (blank = generate new)" style="flex:1;min-width:150px" autocomplete="off">
+          <input id="key-secret2" type="password" placeholder="your S… secret or 24 words (required when a wallet is linked)" style="flex:1;min-width:150px" autocomplete="off">
         </div>
         <div class="btnrow" style="margin-top:8px"><button onclick="keySetup()">Create PIN vault here</button><span id="key-setup-msg" class="small mut">then unlock with the PIN above — Buy, Sell, Send, Swap, Stake, Withdraw all run in-app, stamped on-chain.</span></div>
       </div>
       <details style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
         <summary class="small" style="cursor:pointer;color:var(--amber)">🗝 Unlock vault guide — what it is, how to enable it, backups (optional feature)</summary>
         <p class="small mut">The vault is <b>optional</b>. Your wallet exists on-chain already — as long as your address is linked, the app and the bot recognize you with no PIN and no access code. Unlocking the vault simply lets Buy, Sell, Send, Swap, Stake and Withdraw sign right here, stamped on-chain.</p>
-        <p class="small mut"><b>Enable (2 minutes, once per device):</b> 1) choose a PIN (4+ characters); 2) paste your existing S… secret — existing users: paste YOUR S… so the vault unlocks your ORIGINAL wallet, never a new address — or leave it blank to generate a fresh wallet; 3) tap "Create PIN vault here".</p>
+        <p class="small mut"><b>Enable (2 minutes, once per device):</b> 1) choose a PIN (4+ characters); 2) paste YOUR S… secret or your 24 words — the app binds the vault to your linked address and refuses anything else, so the PIN always unlocks your ORIGINAL wallet, never a new one. A blank key is only accepted when no wallet is linked yet (brand-new users). 3) Tap "Create PIN vault here".</p>
         <p class="small mut"><b>Unlock:</b> PIN box → "Unlock vault". <b>No vault yet?</b> Paste your S… key once — memory only, never stored, never sent. <b>Lock:</b> "Lock key" scrubs the key from memory.</p>
         <p class="small mut"><b>Backups (do this the day you enable it):</b> wallet page → "Download backup file", then email it to yourself (Gmail) or drop it in Google Drive — the encrypted file is useless without your PIN. New device? Restore there the same way.</p>
-        <p class="small mut"><b>Rules that keep you safe:</b> the PIN never leaves this device and nobody can recover it; the vault is per-device; money lives on-chain — <span class="mono">/link G…</span> keeps your dashboard readable anywhere, and only your key can move it.</p>
+        <p class="small mut"><b>Wrong address in the vault, or forgot the PIN?</b> "Reset vault" clears only this device's encrypted envelope — your wallet on-chain is untouched — then you re-create the vault with your S… secret or 24 words. Every failure has a door.</p>
+        <p class="small mut"><b>Rules that keep you safe:</b> the PIN never leaves this device and nobody can recover it; the vault is per-device; a vault can never replace your linked address (enforced in code); money lives on-chain — <span class="mono">/link G…</span> keeps your dashboard readable anywhere, and only your key can move it.</p>
       </details>
     </div>
     <div class="card" id="linkcard" style="display:none">
@@ -461,7 +464,7 @@ async function boot() {
   await lastPrice();
   paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory(); renderPositions();
   setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} await lastPrice().catch(() => {}); paintMarket(); refreshBalances(); }, 15000);
-  try { const K = await import("/js/mesh/wallet-kit.js"); if (!K.vaultLoad()) { $("key-setup").style.display = "block"; } } catch {}
+  try { const K = await import("/js/mesh/wallet-kit.js"); paintVaultInfo(); if (!K.vaultLoad()) { $("key-setup").style.display = "block"; paintSetupIdentity(); } } catch {}
 }
 
 async function bootIdentity() {
@@ -698,27 +701,40 @@ function keyStatus(text, cls = "mut") { $("key-status").textContent = text; $("k
 async function keyUnlock() {
   try {
     const K = await import("/js/mesh/wallet-kit.js");
+    const VB = await import("/js/mesh/vault-bind.js");
     const env = K.vaultLoad();
-    if (!env) { keyStatus("no vault on this device — create one on the wallet page", "bad"); return; }
+    if (!env) { keyStatus("no vault on this device — create one below (it binds your linked address)", "bad"); return; }
     const seed32 = await K.openEnvelope(env, $("key-pin").value);
     const ex = await loadExecutor();
     const a = ex.openSession(seed32, "vault");
     $("key-pin").value = ""; $("key-lock").style.display = "inline-block";
-    keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
-    if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
+    paintVaultInfo();
+    if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok"); return; }
+    const chk = VB.checkUnlockIdentity(a, addr);
+    if (chk.match) {
+      keyStatus("key unlocked — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    } else {
+      // the vault holds a different address than the linked identity — warn,
+      // offer the repair door, never silently switch the user's identity
+      keyStatus("this vault holds " + VB.shortAddr(a) + ", not your linked " + VB.shortAddr(addr) + " — signing moves THAT wallet. Reset + re-bind below.", "bad");
+      $("key-setup").style.display = "block";
+      paintSetupIdentity();
+    }
   } catch (e) { keyStatus(e.message, "bad"); }
 }
 async function keyPaste() {
   try {
     const K = await import("/js/mesh/wallet-kit.js");
-    const s = $("key-secret").value.trim();
+    const VB = await import("/js/mesh/vault-bind.js");
+    const s = $("key-secret").value.trim().toUpperCase();
     if (!K.isSSeed(s)) { keyStatus("that is not a valid S… secret key", "bad"); return; }
     const km = K.createKeyFromSecret(s);
     $("key-secret").value = "";
     const ex = await loadExecutor();
     const a = ex.openSession(km.seed32, "pasted");
     $("key-lock").style.display = "inline-block";
-    keyStatus("key in memory (never stored) — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    const off = addr && !VB.checkUnlockIdentity(a, addr).match;
+    keyStatus("key in memory (never stored) — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4) + (off ? " — NOTE: not your linked " + VB.shortAddr(addr) + ", signing moves " + VB.shortAddr(a) : ""), off ? "bad" : "ok");
     if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
   } catch (e) { keyStatus(e.message, "bad"); }
 }
@@ -727,35 +743,81 @@ async function keyLock() {
   $("key-lock").style.display = "none";
   keyStatus("key locked and scrubbed from memory", "mut");
 }
-/* First-time PIN enablement — existing users have no PIN yet. Create the
-   device vault in-app: wrap an existing secret (S…) or generate a fresh
-   wallet, encrypted by the PIN. Nothing leaves the device. */
+/* First-time PIN enablement — identity-bound by the shared kernel
+   (js/mesh/vault-bind.js): with a linked address the vault wraps ONLY the
+   key that derives that exact address (S… secret or 24 words); a fresh
+   wallet is minted only when this environment has no linked identity. This
+   closes the reported gap where enabling a PIN landed the unlock on another
+   address — a replacement address can no longer be bound over an identity. */
 async function keySetup() {
   const m = $("key-setup-msg");
   try {
     const K = await import("/js/mesh/wallet-kit.js");
-    if (K.vaultLoad()) { m.textContent = "a vault already exists on this device — unlock it with your PIN above."; m.className = "small bad"; return; }
+    const VB = await import("/js/mesh/vault-bind.js");
+    if (K.vaultLoad()) { m.textContent = "a vault already exists on this device — unlock it with your PIN above, or Reset vault below."; m.className = "small bad"; return; }
     const pin = $("key-newpin").value;
     if (!pin || pin.length < 4) throw new Error("choose a PIN of at least 4 characters — it encrypts the key on this device");
-    const s = $("key-secret2").value.trim();
-    let km;
-    if (s) {
-      if (!K.isSSeed(s)) throw new Error("that is not a valid S… secret key — leave the field blank to generate a fresh wallet instead");
-      km = K.createKeyFromSecret(s);
-    } else {
-      km = K.createKeyRandom();
-    }
-    const env = await K.sealEnvelope(km.seed32, km.address, pin);
-    K.vaultStore(env);
+    // resolve the identity FIRST — registry/roster/link may know the original address
+    await paintSetupIdentity();
+    const input = $("key-secret2").value.trim();
+    const bound = await VB.bindVault({ pin, input, existingAddr: addr, allowGenerate: !addr });
+    K.vaultStore(bound.env);
     $("key-newpin").value = ""; $("key-secret2").value = "";
     $("key-setup").style.display = "none";
+    paintVaultInfo();
+    const seed32 = await K.openEnvelope(bound.env, pin);
     const ex = await loadExecutor();
-    const a = ex.openSession(km.seed32, "vault");
+    const a = ex.openSession(seed32, "vault");
     $("key-lock").style.display = "inline-block";
-    keyStatus("PIN vault created — in-app execution active for " + a.slice(0, 8) + "…" + a.slice(-4), "ok");
+    keyStatus("PIN vault created for " + a.slice(0, 8) + "…" + a.slice(-4) + (bound.generated ? " — NEW wallet" : " — your ORIGINAL wallet") + ". In-app execution active.", "ok");
     if (!addr) { addr = a; localStorage.setItem("pesa-addr", a); bootIdentity(); }
-    if (!s) { $("key-status").innerHTML += " · <b>save your secret key now</b>: " + km.secret + " — it is shown once and never stored"; }
-  } catch (e) { m.textContent = e.message; m.className = "small bad"; }
+    if (bound.generated) { $("key-status").innerHTML += " · <b>save your secret key now</b>: " + bound.secret + " — it is shown once and never stored"; }
+  } catch (e) {
+    m.textContent = e.message; m.className = "small bad";
+    if (e && e.code === "VAULT_BIND_NEEDS_SECRET" && addr) {
+      m.innerHTML = "Your wallet <span class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</span> is already linked here. Paste its <b>S… secret</b> (wallet page → Restore from backup, if you saved one) or its <b>24 words</b> above — the vault then unlocks YOUR original address. A blank key would mint a different address, so it is refused.";
+    }
+  }
+}
+/* Vault info + reset — the repair door. A per-device envelope can always be
+   cleared (money lives on-chain; the desk lane keeps working), so a wrong
+   binding or a forgotten PIN never locks the user out of re-onboarding. */
+function paintVaultInfo() {
+  (async () => {
+    try {
+      const K = await import("/js/mesh/wallet-kit.js");
+      const env = K.vaultLoad();
+      const row = $("vault-info");
+      if (!env) { row.style.display = "none"; return; }
+      $("vault-info-addr").textContent = env.address.slice(0, 10) + "…" + env.address.slice(-6);
+      row.style.display = "block";
+    } catch { /* best-effort */ }
+  })();
+}
+async function paintSetupIdentity() {
+  if (!addr) {
+    try { const r = await resolveAddress(); if (r) { addr = r; localStorage.setItem("pesa-addr", r); } } catch { /* offline — blank-key rule decides below */ }
+  }
+  const el = $("key-setup-id");
+  if (!el) return;
+  el.innerHTML = addr
+    ? "binding target: <b class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</b> — your original wallet. Paste its S… secret or 24 words below."
+    : "no wallet linked in this environment yet — a blank key creates a fresh wallet; paste an S… secret to wrap an existing one instead.";
+}
+async function keyReset() {
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    const VB = await import("/js/mesh/vault-bind.js");
+    const proceed = tg?.showConfirm
+      ? await new Promise(res => { try { tg.showConfirm("Reset the PIN vault on this device? Your wallet on-chain is untouched — you will re-create the vault with your S… secret or 24 words.", res); } catch { res(true); } })
+      : confirm("Reset the PIN vault on this device? Your wallet on-chain is untouched.");
+    if (!proceed) return;
+    K.vaultClear();
+    paintVaultInfo();
+    $("key-setup").style.display = "block";
+    await paintSetupIdentity();
+    keyStatus("vault cleared from this device — create a new one bound to " + (addr ? VB.shortAddr(addr) : "your address once linked"), "mut");
+  } catch (e) { keyStatus(e.message, "bad"); }
 }
 const sessionOn = () => EX && EX.sessionActive();
 const needKey = () => "Unlock your key above (PIN vault or one-time paste) to sign here — or use the bot lane below.";
@@ -851,7 +913,7 @@ function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactO
 window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
 window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
-window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup;
+window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup; window.keyReset = keyReset;
 window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
 
 function unstakePlan() {
