@@ -132,6 +132,12 @@ test("tx: envelope decodes with the official SDK and signature verifies independ
     sourceG: pubG,
     sequence: 1234567n,
     memoText: "STK-TEST123",
+    // fixed time bounds — the builder defaults maxTime to now+180s, so the
+    // two independent derivations (buildSignedEnvelopeB64 vs txHash) would
+    // disagree whenever the wall clock ticks a second between them. Pinning
+    // the bounds makes the build byte-identical and the test deterministic.
+    minTime: 0n,
+    maxTime: 4102444800n,
     operations: [
       { kind: "payment", destination: escrow, asset: { type: "native" }, amount: "12.5" },
       {
@@ -188,6 +194,8 @@ test("tx: pathPaymentStrictSend encodes destMin (the swap corruption fix)", asyn
   const spec = {
     sourceG: pubG,
     sequence: 42n,
+    minTime: 0n,
+    maxTime: 4102444800n, // pinned — see the hash-parity note above
     operations: [
       {
         kind: "pathPaymentStrictSend",
