@@ -180,6 +180,13 @@ The `/link` registry enforces the node's identity rule: one address belongs to
 one chat within the node — a linked chat is recognized by its address alone,
 no access code, no PIN. The vault (`/vault` manual, and the guide inside the
 miniapp key card) is an OPTIONAL per-device PIN convenience layered on top.
+The bind is identity-checked in shared code (`js/mesh/vault-bind.js`, used by
+the miniapp, the telegram-app and the website): an existing linked address can
+only be wrapped by the key that derives it (its S… secret or 24 words) — a PIN
+can never mint a replacement address over an identity, and a mis-bound device
+vault always has a Reset door (the envelope is per-device; on-chain funds are
+never touched). The unlock path cross-checks the vault against the linked
+address and warns instead of silently switching identities.
 
 The miniapp button on every reply binds the Telegram channel to the web
 channel — one identity, both front doors.
