@@ -54,7 +54,7 @@ a{color:#7dd3fc}
 </style>
 </head>
 <body>
-<nav class="wrap"><div class="brand">PESARAIL</div><div><a href="/">Home</a><a href="/games/">Arcade</a><a href="/miniapp/">Mini app</a><a href="/.well-known/stellar.toml">SEP-1</a></div></nav>
+<nav class="wrap"><div class="brand">PESARAIL</div><div><a href="/">Home</a><a href="/gateway/" style="color:var(--amber)">Special Gateway</a><a href="/games/">Arcade</a><a href="/miniapp/">Mini app</a><a href="/.well-known/stellar.toml">SEP-1</a></div></nav>
 
 <div class="wrap">
   <h1>My Wallet</h1>
@@ -249,6 +249,8 @@ a{color:#7dd3fc}
 <script type="module">
 import * as K from "/js/mesh/wallet-kit.js";
 import * as VB from "/js/mesh/vault-bind.js";
+import * as G from "/js/mesh/gateway.js";
+import * as BH from "/js/mesh/backup-helpers.js";
 const HZ = "https://horizon.stellar.org";
 const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
 const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
@@ -404,17 +406,15 @@ function bindBackupButtons() {
     }
     return envelope;
   };
-  $("btn-dl").onclick = () => { try { K.backupDownload(requireEnv()); } catch (e) { msg("create-msg", e.message, "bad"); } };
-  $("btn-copy").onclick = async () => { try { await K.backupCopy(requireEnv()); msg("create-msg", "Encrypted payload copied to clipboard.", "ok"); } catch (e) { msg("create-msg", e.message, "bad"); } };
-  $("btn-gmail").onclick = () => {
+  $("btn-dl").onclick = () => { try { BH.backupDownload(requireEnv()); } catch (e) { msg("create-msg", e.message, "bad"); } };
+  $("btn-copy").onclick = async () => { try { const via = await BH.copyText(JSON.stringify(requireEnv())); msg("create-msg", "Encrypted payload copied (" + via + ").", "ok"); } catch (e) { msg("create-msg", e.message, "bad"); } };
+  $("btn-gmail").onclick = async () => {
     try {
       const env = requireEnv();
       const to = $("gmail-to").value.trim();
       if (!to) throw new Error("enter your gmail address first");
-      const opened = K.backupGmail(env, to);
-      msg("create-msg", opened
-        ? "Gmail opened with the encrypted backup — press send. The file is useless without your PIN. No new tab? Tap 'Copy encrypted payload' and paste it into a new email."
-        : "Popup blocked — tap 'Copy encrypted payload' and paste it into a new email to yourself.", opened ? "ok" : "bad");
+      const r = await BH.gmailBackup(env, to);
+      msg("create-msg", r.note, r.opened || r.copied ? "ok" : "bad");
     } catch (e) { msg("create-msg", e.message, "bad"); }
   };
   $("btn-gdrive").onclick = async () => {
@@ -429,24 +429,25 @@ function bindBackupButtons() {
 }
 
 /* desk-era recovery — the ORIGINAL key, shown once (shared kernel vault-bind.js).
-   Works inside Telegram (the page carries Telegram's initData signature when
-   opened as a Telegram web app); refused with guidance from a plain browser. */
+   THE FIX (CEO directive): the old gate trusted a stale renderLeg flag and
+   Telegram's initData alone, so the button could be dead for weeks. Now the
+   button probes the desk LIVE — when the desk is awake it hands out the
+   original key exactly as before; when it is asleep it routes to the SPECIAL
+   GATEWAY (/gateway), which reissues the ORIGINAL key through a single-use
+   claim code with no desk and no Telegram signature required. Either way the
+   key released is the key of the user's EXISTING address — never a new one. */
 let recPending = null; // { address, secret } of the ORIGINAL wallet — memory only
 $("btn-rec-start").onclick = async () => {
   const m = $("rec-msg");
   try {
-    // desk-leg gate: the same-address recovery lives on the desk (Render
-    // monolith, layered custody). When the desk leg is suspended (mesh
-    // advancement phase), say so honestly — never fire a doomed request
-    // at a sleeping host. The mini app's migration door keeps old-era
-    // users onboardable meanwhile; resuming the leg re-arms this button.
-    let leg = "";
-    try { leg = ((await (await fetch("/data/ops.json")).json()).renderLeg) || ""; } catch { /* offline — let the fetch attempt decide */ }
-    if (leg && leg !== "active") {
-      msg("rec-msg", "The desk leg is asleep right now (renderLeg = " + leg + " — suspended during the mesh advancement), so the desk cannot release your original key this minute. Use the mini app's migration door — 'Migrate — generate & save my secret key' — which works everywhere, today, and keeps your desk-era wallet untouched. When the desk leg resumes, this button hands you your ORIGINAL key — same address, no new one.", "bad");
+    msg("rec-msg", "probing the desk leg live…");
+    const up = await G.deskAwake();
+    if (!up) {
+      m.innerHTML = "The desk leg is asleep right now, so it cannot release your original key this minute — but you are NOT blocked. The <b>Special Gateway</b> runs on the mesh and reissues the secret key of YOUR ORIGINAL address through a single-use claim code:<div class='steps'><li>Open the PesaRail bot in Telegram from the chat linked to your address and send <b>/gateway</b>.</li><li>The bot replies with an 8-character claim code and, a minute later, your sealed envelope.</li><li>Open <a href='/gateway/'>rectangle.co.ke/gateway/</a> → Special login → paste the code + envelope.</li><li>Your key is shown once — save it, set your PIN. The vault binds YOUR SAME address.</li></div><p class='small mut' style='margin-top:6px'>No new address is ever created, and the desk door below re-arms automatically the moment the leg wakes.</p>";
+      m.className = "msg mut";
       return;
     }
-    msg("rec-msg", "asking the desk for YOUR original key (Telegram-verified)…");
+    msg("rec-msg", "desk is awake — asking it for YOUR original key (Telegram-verified)…");
     const initData = (window.Telegram?.WebApp?.initData) || "";
     const rec = await VB.recoverLegacySecret({ initData });
     recPending = rec;
@@ -457,7 +458,10 @@ $("btn-rec-start").onclick = async () => {
   } catch (e) {
     recPending = null;
     $("rec-out").style.display = "none";
-    msg("rec-msg", e.message, "bad");
+    m.innerHTML = esc(e.message) + (e.code === "VAULT_BIND_NO_TELEGRAM"
+      ? " <span class='small mut'>Telegram's signature only exists inside the PesaRail app in Telegram — open this page from there once, or use the Special Gateway instead: send <b>/gateway</b> to the bot, then finish at <a href='/gateway/'>rectangle.co.ke/gateway/</a>.</span>"
+      : " <span class='small mut'>The Special Gateway is the door that always works: send <b>/gateway</b> to the bot from your linked chat, then finish at <a href='/gateway/'>rectangle.co.ke/gateway/</a>.</span>");
+    m.className = "msg bad";
   }
 };
 $("btn-rec-vault").onclick = async () => {
@@ -482,15 +486,13 @@ $("btn-rec-dl").onclick = () => {
     K.backupDownload(envelope);
   } catch (e) { msg("rec-msg", e.message, "bad"); }
 };
-$("btn-rec-gmail").onclick = () => {
+$("btn-rec-gmail").onclick = async () => {
   try {
     if (!envelope) throw new Error("save the PIN vault first");
     const to = $("rec-gmail-to").value.trim();
     if (!to) throw new Error("enter your gmail address first");
-    const opened = K.backupGmail(envelope, to);
-    msg("rec-msg", opened
-      ? "Gmail opened with the encrypted backup — press send. The file is useless without your PIN. No new tab? Tap 'Copy encrypted payload' in the create card and paste it into a new email."
-      : "Popup blocked — tap 'Copy encrypted payload' in the create card and paste it into a new email to yourself.", opened ? "ok" : "bad");
+    const r = await BH.gmailBackup(envelope, to);
+    msg("rec-msg", r.note, r.opened || r.copied ? "ok" : "bad");
   } catch (e) { msg("rec-msg", e.message, "bad"); }
 };
 

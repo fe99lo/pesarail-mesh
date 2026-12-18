@@ -1,6 +1,6 @@
 {
   "schema": "mesh.ops/v1",
-  "updatedAt": "2026-12-15T14:00:00Z",
+  "updatedAt": "2026-12-18T10:00:00Z",
   "primaryLeg": "mesh-pages",
   "renderLeg": "suspended",
   "customDomain": {
@@ -12,26 +12,35 @@
   },
   "render": {
     "service": "pesarail",
-    "config": "render.yaml (private repo fe99lo/PesaRail) — UNTOUCHED: env vars, healthCheckPath /api/health, scale settings all preserved",
+    "config": "render.yaml (private repo fe99lo/PesaRail) \u2014 UNTOUCHED: env vars, healthCheckPath /api/health, scale settings all preserved",
     "webappUrl": "https://pesarail-web-n1rj.onrender.com",
     "healthPath": "/api/health",
-    "legacyTomlHost": "pesarail-web-oelw.onrender.com (retired — issuer home_domain re-point to rectangle.co.ke via CEO desk signer or ops/cpp/stellar-set-domain)",
+    "legacyTomlHost": "pesarail-web-oelw.onrender.com (retired \u2014 issuer home_domain re-point to rectangle.co.ke via CEO desk signer or ops/cpp/stellar-set-domain)",
     "suspendedAt": "2026-12-15",
-    "suspendedBy": "CEO decision — mesh advancement phase",
-    "resume": "Unsuspend in the Render dashboard, then flip mesh.ops.renderLeg to \"active\" from the CEO desk (control console) or the CeoDesk CLI. The keepalive workflow resumes pinging /api/health automatically once the flag is active. Render free instance consumes ~720 of 750 free instance-hours if kept awake — keep only one service awake."
+    "suspendedBy": "CEO decision \u2014 mesh advancement phase",
+    "resume": "Unsuspend in the Render dashboard, then flip mesh.ops.renderLeg to \"active\" from the CEO desk (control console) or the CeoDesk CLI. The keepalive workflow resumes pinging /api/health automatically once the flag is active. Render free instance consumes ~720 of 750 free instance-hours if kept awake \u2014 keep only one service awake."
   },
   "bot": {
-    "telegram": "mesh-relay (C++17, ops/cpp/mesh-relay.cpp) — the bot runs ON THE MESH now: GitHub Actions cron */5 runs one poll cycle per invocation, answers /start /app /prices /stats /attestation /link /balance /bridge from public snapshots + Horizon, no host process needed. Full Rust bot (pesarail-bot) remains the Render-leg engine.",
+    "telegram": "mesh-relay (C++17, ops/cpp/mesh-relay.cpp) \u2014 the bot runs ON THE MESH now: GitHub Actions cron */5 runs one poll cycle per invocation, answers /start /app /prices /stats /attestation /link /balance /bridge from public snapshots + Horizon, no host process needed. Full Rust bot (pesarail-bot) remains the Render-leg engine.",
     "wiring": "CEO desk -> Bot & channels: paste TG_BOT_TOKEN once -> panel re-points menu button + commands to the CURRENT site (kills the retired-Render URLs Telegram still stores), clears the old webhook, stores the token as a sealed-box repo secret (TG_BOT_TOKEN) and dispatches mesh-relay.yml.",
     "miniappUrl": "https://rectangle.co.ke/miniapp/",
     "miniappUrlCustomDomain": "https://rectangle.co.ke/miniapp/ (once DNS lands)",
     "shimUrl": "https://rectangle.co.ke/telegram-app/",
     "menuButton": "Managed by the CEO desk panel (setChatMenuButton -> current origin miniapp) and re-assertable any time from the desk.",
     "relayWorkflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/mesh-relay.yml",
-    "registry": "data/bot-registry.json — chat->public-address links created by /link; committed only when changed (git as the distributed database)"
+    "registry": "data/bot-registry.json \u2014 chat->public-address links created by /link; committed only when changed (git as the distributed database)"
   },
   "keepalive": {
     "workflow": "https://github.com/fe99lo/pesarail-mesh/actions/workflows/keepalive.yml",
     "cadence": "*/30 on the public repo (free Actions minutes); probes Mesh leg + rectangle.co.ke always, Render leg only when renderLeg=active; commits data/health.json on change"
+  },
+  "gateway": {
+    "what": "THE SPECIAL GATEWAY \u2014 the gate alternative to the vault-PIN wall: the algorithm finds the pioneer's ACTIVE wallet, and the ORIGINAL secret key of that SAME address is reissued through a single-use claim code delivered to the pioneer's own linked Telegram chat. No address ever migrates; no new address is ever minted.",
+    "trigger": "send /gateway to @Pesarailbot from the chat linked to the address (bot-registry.json identity rule)",
+    "ceremony": "relay files a REQUESTED claim on fe99lo/PesaRail@state-backups (ops/gateway/claims/<id>.json, no code stored) \u2192 dispatches gateway-unseal.yml \u2192 the runner unseals the custody seed (keylayer: rootSecret \u2192 shard B wrap \u2192 DEK \u2192 envelope), GATE-verifies it re-derives exactly the requested address, re-seals it to the claim code in the pesarail.vault.v1 browser envelope format, commits SEALED \u2192 the relay delivers the sealed envelope into the pioneer's chat and strips it (DELIVERED)",
+    "finish": "rectangle.co.ke/gateway/ \u2192 Special login \u2192 paste claim code + envelope \u2192 ORIGINAL key shown once \u2192 PIN \u2192 vault bound to the SAME address \u2192 send/sell/buy/swap/stake/withdraw/trade all unlock in-app immediately",
+    "ceoManualDoor": "run gateway-unseal.yml by hand in fe99lo/PesaRail (address + claim code + claim id) \u2014 same ceremony without the bot",
+    "secret": "GATEWAY_PAT on fe99lo/pesarail-mesh (repo access to fe99lo/PesaRail for claims + dispatches)",
+    "whySafe": "claim code single-use, never stored in the claim file; envelope is AES-256-GCM (useless without the code); GATE aborts on any custody/address mismatch; replays refused (REQUESTED\u2192SEALED\u2192DELIVERED); seed never printed or logged"
   }
 }

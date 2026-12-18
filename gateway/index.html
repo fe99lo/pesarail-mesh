@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Special Gateway — Rectangle / PesaRail</title>
+<meta name="description" content="The special login for PesaRail pioneers: the algorithm finds your active wallet, your ORIGINAL secret key is reissued for the SAME address through a single-use claim code, and your PIN vault binds it. No wallet migration, no new address — send, sell, buy, swap, stake and withdraw unlock immediately." />
+<script src="/js/vendor/nacl-fast.js"></script>
+<style>
+:root{--bg:#070b14;--card:#0d1420;--line:#1c2836;--ink:#e7eef8;--mut:#8fa4c2;--amber:#fbbf24;--green:#12d18e;--red:#f43f5e;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+nav{display:flex;align-items:center;justify-content:space-between;height:58px;border-bottom:1px solid var(--line)}
+nav .brand{font-weight:800;letter-spacing:.5px}nav a{color:var(--mut);font-size:13.5px;text-decoration:none;margin-left:10px;padding:9px 8px;display:inline-block}
+h1{font-size:clamp(1.6rem,5vw,2.3rem);margin:26px 0 6px}h2{font-size:1.05rem;margin:0 0 8px}h3{font-size:.95rem;margin:12px 0 6px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.banner{border-color:rgba(251,191,36,.4)}.banner h2{color:var(--amber)}
+button{background:#16233a;color:var(--ink);border:1px solid #2b3c58;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
+button.amber{background:linear-gradient(135deg,#b45309,#f59e0b);color:#0b0e14;font-weight:800;border-color:transparent}
+button.ghost{background:transparent}
+input,textarea{background:#0a111c;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;width:100%}
+textarea{font-family:var(--mono);font-size:12px;min-height:96px;resize:vertical}
+.mono{font-family:var(--mono)}
+.kv{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 0;font-size:14px;flex-wrap:wrap}
+.kv .k{color:var(--mut)}.kv .v{text-align:right;max-width:60%}
+.msg{margin-top:10px;font-size:14px}
+.msg.ok{color:var(--green)}.msg.bad{color:var(--red)}.msg.mut{color:var(--mut)}
+.small{font-size:13px}.hint{font-size:12px;color:var(--mut)}
+.steps{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--mut)}
+.steps li{margin:5px 0}
+#claim-secret{background:#0a111c;border:1px dashed rgba(251,191,36,.5);border-radius:10px;padding:10px 12px;word-break:break-all;font-family:var(--mono);font-size:13px}
+.gate{display:none;margin-top:12px}
+footer{border-top:1px solid var(--line);margin-top:26px;padding:16px 0;color:var(--mut);font-size:12.5px}
+</style>
+</head>
+<body>
+<nav><div class="wrap" style="display:flex;justify-content:space-between;align-items:center;width:100%">
+  <span class="brand">PesaRail · Special Gateway</span>
+  <span><a href="/">home</a><a href="/wallet/">wallet</a><a href="/miniapp/">app</a></span>
+</div></nav>
+<div class="wrap">
+  <h1>Special Gateway</h1>
+  <p class="sub">The gate alternative to the vault-PIN wall: the algorithm finds your <b>active wallet</b>, and your <b>ORIGINAL secret key is reissued for the SAME address</b> through a single-use claim code sent to your own linked Telegram chat. Nothing migrates, no new address is ever minted, and once the vault is bound, send, sell, buy, swap, stake and withdraw all run immediately — from the app, the website and the bot.</p>
+
+  <!-- DOOR 1 — SPECIAL LOGIN -->
+  <div class="card banner" id="login-card">
+    <h2>Special login — reissue MY original key (same address)</h2>
+    <p class="small mut">Pioneers: send <b>/gateway</b> to the PesaRail bot <b>from the Telegram chat linked to your address</b>. The bot replies with an 8-character claim code and, a minute later, a sealed envelope. Paste both below — the code is single-use and the envelope opens only for you. Your key is shown <b>once</b>; save it, then set your PIN. The PIN vault binds <b>exactly your original address</b>.</p>
+    <div style="margin-top:10px">
+      <input id="claim-code" placeholder="claim code (8 characters, from the bot)" maxlength="16" autocomplete="off" style="max-width:340px">
+    </div>
+    <div style="margin-top:10px">
+      <textarea id="claim-env" placeholder="paste the sealed envelope the bot sent you — the JSON starting with {&quot;v&quot;:1"></textarea>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="btn-claim-open" class="amber">Open my special login</button>
+      <button id="btn-claim-clear" class="ghost">Clear</button>
+    </div>
+    <div class="gate" id="claim-open">
+      <div class="kv"><span class="k">your ORIGINAL address (no new one)</span><span class="v mono" id="claim-addr">—</span></div>
+      <div style="margin-top:8px"><span class="k small mut">secret key of that address (shown ONCE — keep offline)</span>
+        <div id="claim-secret">—</div>
+      </div>
+      <div style="margin-top:10px">
+        <label class="small"><input type="checkbox" id="claim-saved" style="width:auto"> I saved my secret key offline — show the vault step</label>
+      </div>
+      <div class="gate" id="claim-vault">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+          <input id="claim-pin" type="password" placeholder="choose a PIN (4+ chars) — encrypts the key on this device" style="flex:1;min-width:240px" autocomplete="new-password">
+          <button id="btn-claim-vault" class="amber">Seal PIN vault for MY original wallet</button>
+        </div>
+      </div>
+      <div class="gate" id="claim-done">
+        <div class="kv"><span class="k">vault bound to</span><span class="v mono" style="color:var(--green)" id="done-addr">—</span></div>
+        <div class="steps">
+          <li>Your ORIGINAL wallet is now self-custodial <b>on this device</b> — same address, nothing moved on-chain.</li>
+          <li><b>Send, sell, buy, swap, stake, withdraw and trade</b> all run from the vault immediately — open the dashboard below.</li>
+          <li>Take a backup too (download / Gmail) — the file is useless without your PIN.</li>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <a href="/wallet/" style="text-decoration:none"><button class="amber">Open my dashboard (wallet page)</button></a>
+          <a href="/miniapp/" style="text-decoration:none"><button class="amber">Open the app</button></a>
+          <button id="btn-claim-dl" class="ghost">Download encrypted backup</button>
+          <button id="btn-claim-copy" class="ghost">Copy encrypted payload</button>
+          <button id="btn-claim-gmail" class="ghost">Email it to me (Gmail)</button>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="claim-gmail-to" type="email" placeholder="your gmail address" style="max-width:280px">
+        </div>
+      </div>
+    </div>
+    <div id="claim-msg" class="msg"></div>
+  </div>
+
+  <!-- DOOR 2 — ACTIVE-WALLET SCAN -->
+  <div class="card" id="scan-card">
+    <h2>Find my active wallet — the algorithm</h2>
+    <p class="small mut">Paste a G… address and the gateway classifies it live: an <b>active pioneer wallet</b> (in platform custody — the Special Login reissues its original key), a self-custodial wallet (you hold the key), or an unfunded address. Read-only — nothing is changed, nothing is revealed.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <input id="scan-addr" placeholder="G… address (56 chars)" style="flex:1;min-width:260px">
+      <button id="btn-scan" class="amber">Scan</button>
+    </div>
+    <div class="gate" id="scan-out">
+      <div class="kv"><span class="k">verdict</span><span class="v" id="scan-verdict">—</span></div>
+      <div class="kv"><span class="k">on mainnet</span><span class="v" id="scan-funded">—</span></div>
+      <div class="kv"><span class="k">PESA trustline</span><span class="v" id="scan-pesa">—</span></div>
+      <div class="kv"><span class="k">PUSD trustline</span><span class="v" id="scan-pusd">—</span></div>
+      <div class="kv"><span class="k">identity in the mesh</span><span class="v" id="scan-linked">—</span></div>
+      <p class="small" id="scan-why" style="margin-top:8px"></p>
+      <div id="scan-next"></div>
+    </div>
+    <div id="scan-msg" class="msg"></div>
+  </div>
+
+  <!-- DOOR 3 — DESK DOOR (when the desk leg is awake) -->
+  <div class="card" id="desk-card">
+    <h2>Desk door — Telegram-verified recovery (when the desk leg is awake)</h2>
+    <p class="small mut">The desk (Render leg) can release your original key after Telegram's initData signature — this is the original "Recover my secret key" door, now probing the desk <b>live</b> instead of trusting a stale flag. When the desk leg is suspended, the Special Login above is your path — it runs on the mesh and needs no desk at all.</p>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button id="btn-desk" class="ghost">Probe the desk leg</button>
+      <span class="hint" id="desk-state">not probed yet</span>
+    </div>
+    <div id="desk-msg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>How the special login is safe</h2>
+    <div class="steps">
+      <li>Your claim code is <b>single-use</b> and is delivered only to the Telegram chat already linked to your address — the system's identity rule: one address belongs to one chat within the node.</li>
+      <li>The envelope is sealed with AES-256-GCM (the exact format your PIN vault uses). Without the code it is an inert block of text.</li>
+      <li>The runner verifies the unsealed key <b>re-derives exactly your address</b> before anything is released — a mismatched custody record aborts with nothing revealed.</li>
+      <li>The key is shown once, here, in your browser — it never passes through chat logs in the clear, and the sealed record is single-use (replays are refused).</li>
+      <li>Treat the code like cash: anyone holding it and the envelope could open it — keep the chat private.</li>
+    </div>
+  </div>
+
+  <footer>PesaRail Special Gateway · the address IS the identity — pioneers keep their original wallet, always.</footer>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const msg = (id, text, cls) => { const el = $(id); el.textContent = text || ""; el.className = "msg" + (cls ? " " + cls : ""); };
+
+const K = await import("/js/mesh/wallet-kit.js");
+const VB = await import("/js/mesh/vault-bind.js");
+const G = await import("/js/mesh/gateway.js");
+const BH = await import("/js/mesh/backup-helpers.js");
+
+let claimPending = null; // { seed32, secret, address } — memory only, sealed once
+
+/* ---------- DOOR 1: special login ---------- */
+$("btn-claim-open").onclick = async () => {
+  try {
+    msg("claim-msg", "opening the envelope with your claim code…", "mut");
+    const env = G.parseClaimInput($("claim-env").value);
+    if (!env) throw new Error("that is not a sealed envelope — paste the exact JSON the bot sent (starts with {\"v\":1)");
+    const opened = await G.openClaim(env, $("claim-code").value);
+    claimPending = opened;
+    $("claim-addr").textContent = opened.address;
+    $("claim-secret").textContent = opened.secret;
+    $("claim-open").style.display = "block";
+    $("claim-vault").style.display = "none";
+    $("claim-done").style.display = "none";
+    $("claim-saved").checked = false;
+    msg("claim-msg", "This is the secret key of YOUR ORIGINAL wallet " + G.shortAddr(opened.address) + " — shown once. Save it offline, then tick the box to seal your PIN vault. No new address was created.", "ok");
+  } catch (e) {
+    claimPending = null;
+    $("claim-open").style.display = "none";
+    msg("claim-msg", e.message, "bad");
+  }
+};
+$("btn-claim-clear").onclick = () => { $("claim-env").value = ""; $("claim-code").value = ""; msg("claim-msg", ""); };
+$("claim-saved").onchange = () => { $("claim-vault").style.display = $("claim-saved").checked ? "block" : "none"; };
+$("btn-claim-vault").onclick = async () => {
+  try {
+    if (!claimPending) throw new Error("open the envelope first");
+    if (!$("claim-saved").checked) throw new Error("tick 'I saved my secret key' first — the key is shown once");
+    const pin = $("claim-pin").value;
+    // bindVault re-verifies that this key derives exactly claimPending.address —
+    // the vault can never bind a different address over the original identity.
+    const bound = await VB.bindVault({ pin, input: claimPending.secret, existingAddr: claimPending.address });
+    K.vaultStore(bound.env);
+    $("done-addr").textContent = bound.address;
+    $("claim-secret").textContent = "••• sealed in this device's PIN vault";
+    $("claim-vault").style.display = "none";
+    $("claim-done").style.display = "block";
+    msg("claim-msg", "PIN vault bound to YOUR ORIGINAL wallet " + G.shortAddr(bound.address) + " — same address, now self-custodial. Everything unblocks now: send, sell, buy, swap, stake, withdraw, trade.", "ok");
+    claimPending = null;
+  } catch (e) { msg("claim-msg", e.message, "bad"); }
+};
+const requireClaimEnv = () => {
+  const env = K.vaultLoad();
+  if (!env) throw new Error("seal the PIN vault first");
+  return env;
+};
+$("btn-claim-dl").onclick = () => { try { BH.backupDownload(requireClaimEnv()); msg("claim-msg", "Encrypted backup downloaded — useless without your PIN.", "ok"); } catch (e) { msg("claim-msg", e.message, "bad"); } };
+$("btn-claim-copy").onclick = async () => {
+  try { const via = await BH.copyText(JSON.stringify(requireClaimEnv())); msg("claim-msg", "Encrypted payload copied (" + via + ").", "ok"); }
+  catch (e) { msg("claim-msg", e.message, "bad"); }
+};
+$("btn-claim-gmail").onclick = async () => {
+  try {
+    const r = await BH.gmailBackup(requireClaimEnv(), $("claim-gmail-to").value);
+    msg("claim-msg", r.note, r.opened || r.copied ? "ok" : "bad");
+  } catch (e) { msg("claim-msg", e.message, "bad"); }
+};
+
+/* ---------- DOOR 2: the active-wallet algorithm ---------- */
+$("btn-scan").onclick = async () => {
+  try {
+    msg("scan-msg", "reading the ledger and the mesh identity indexes…", "mut");
+    const v = await G.classifyAddress($("scan-addr").value);
+    $("scan-out").style.display = "block";
+    $("scan-verdict").innerHTML = v.klass === G.GATEWAY_CLASSES.PIONEER
+      ? "<b style='color:var(--amber)'>ACTIVE PIONEER WALLET — custody era</b>"
+      : v.klass === G.GATEWAY_CLASSES.SELF_CUSTODIAL
+        ? "<b style='color:var(--green)'>ACTIVE WALLET — self-custodial or web-era</b>"
+        : "<b>NOT ON MAINNET YET</b>";
+    $("scan-funded").textContent = v.funded ? "yes — account active" : "no";
+    $("scan-pesa").textContent = v.trustlines.pesa ? "yes" : "no (add asset PESA when funded)";
+    $("scan-pusd").textContent = v.trustlines.pusd ? "yes" : "no (add asset PUSD when funded)";
+    $("scan-linked").textContent = v.linked ? "yes — a Telegram chat is linked to it" : (v.member ? "known member wallet (" + esc(v.member.displayName || v.member.tgId || "member") + ")" : "not linked in this node");
+    $("scan-why").textContent = v.why;
+    $("scan-next").innerHTML = v.klass === G.GATEWAY_CLASSES.PIONEER
+      ? '<p class="small mut" style="margin-top:6px">Next step: open the PesaRail bot in Telegram from your linked chat and send <b>/gateway</b> — then use Special Login above.</p>'
+      : v.klass === G.GATEWAY_CLASSES.SELF_CUSTODIAL
+        ? '<p class="small mut" style="margin-top:6px">Next step: <a href="/wallet/">wallet page</a> → Restore (PIN vault / 24 words) — or, if the key was never shown to you and the address is linked to your chat, /gateway serves it too.</p>'
+        : '<p class="small mut" style="margin-top:6px">Next step: fund the address with ≥1 XLM (the account reserve) — then rescan.</p>';
+    msg("scan-msg", "", "mut");
+  } catch (e) { $("scan-out").style.display = "none"; msg("scan-msg", e.message, "bad"); }
+};
+$("scan-addr").addEventListener("keydown", e => { if (e.key === "Enter") $("btn-scan").click(); });
+
+/* ---------- DOOR 3: desk probe (live, never a stale flag) ---------- */
+$("btn-desk").onclick = async () => {
+  $("desk-state").textContent = "probing…";
+  const up = await G.deskAwake();
+  $("desk-state").textContent = up ? "desk leg is AWAKE" : "desk leg is asleep (suspended) — the Special Login above does not need it";
+  if (up) {
+    const initData = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || "";
+    if (!initData) {
+      msg("desk-msg", "The desk is awake, but Telegram's signature is only present when this page is opened from the PesaRail app inside Telegram. Open it from there once and tap again — or just use the Special Login above, which works everywhere.", "mut");
+      return;
+    }
+    msg("desk-msg", "desk awake + Telegram signature present — fetching YOUR original key…", "mut");
+    try {
+      const rec = await VB.recoverLegacySecret({ initData });
+      await BH.copyText(rec.secret).catch(() => {});
+      msg("desk-msg", "Desk door open: your original key for " + G.shortAddr(rec.address) + " was released and copied to your clipboard (shown once — store it safely). Seal it now: paste it into a PIN vault on the wallet page — it binds the SAME address.", "ok");
+    } catch (e) { msg("desk-msg", e.message + " The Special Login above is the gate alternative that always works.", "bad"); }
+  } else {
+    msg("desk-msg", "", "mut");
+  }
+};
+
+/* auto-scan when arriving from the wallet page with ?addr=G… */
+try {
+  const q = new URLSearchParams(location.search).get("addr");
+  if (q && K.isGAddress(q.trim().toUpperCase())) { $("scan-addr").value = q.trim().toUpperCase(); $("btn-scan").click(); }
+} catch {}
+</script>
+</body>
+</html>

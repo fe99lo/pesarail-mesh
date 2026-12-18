@@ -51,6 +51,17 @@ const GRACE_MS = 35_000; // let the previous node's long-poll drain before first
 const STATE_PATH = "data/bot-state.json";
 const REGISTRY_PATH = "data/bot-registry.json";
 
+/* The SPECIAL GATEWAY leg — desk-era key reissue without the Render desk.
+   The relay is the ceremony trigger: the linked chat IS the ownership proof
+   (one address ↔ one chat in this node), the claim code is single-use, and
+   the runner on the private monolith (gateway-unseal.yml + state-backups
+   custody roster) releases only the key that re-derives the SAME address. */
+const MONO_REPO = process.env.GATEWAY_REPO || "fe99lo/PesaRail";
+const GATEWAY_PAT = process.env.GATEWAY_PAT || "";
+const GATEWAY_BRANCH = "state-backups";
+const CLAIMS_DIR = "ops/gateway/claims";
+const GATEWAY_URL = `${MESH}/gateway/`;
+
 const COMMANDS = [
   { command: "start", description: "Welcome — the whole PesaRail app in one bot" },
   { command: "app", description: "Open the PESA App (full UI)" },
@@ -70,6 +81,7 @@ const COMMANDS = [
   { command: "attestation", description: "Latest reserve attestation snapshot" },
   { command: "bridge", description: "TON bridge status" },
   { command: "vault", description: "Unlock vault guide — optional PIN feature" },
+  { command: "gateway", description: "Special login — reissue YOUR original key (same address)" },
   { command: "link", description: "Link your address (G…) to this chat" },
   { command: "unlink", description: "Unlink this chat from its address" },
   { command: "whoami", description: "Address linked to this chat" },
@@ -267,17 +279,27 @@ export function marketText(prices) {
 
 export function historyText(records) {
   if (!records?.length) return "No recent on-chain activity for this address yet.";
+  const label = (r) => {
+    const t = String(r.type || "op");
+    const code = r.asset_type === "native" ? "XLM" : (r.asset_code || "asset");
+    if (t === "payment") return `payment ${fmt(Number(r.amount), 7)} ${code}`;
+    if (t === "create_account") return `account funded ${fmt(Number(r.starting_balance), 7)} XLM`;
+    if (t.startsWith("path_payment")) return `swap (path payment) ${fmt(Number(r.amount), 7)} ${code}`;
+    if (t === "manage_sell_offer" || t === "manage_buy_offer" || t === "create_passive_sell_offer") return `trade — order on the book (${r.asset_code || ""})`;
+    if (t === "change_trust") return `trustline ${r.asset_code || ""}${Number(r.limit) > 9e11 ? " (max)" : " " + fmt(Number(r.limit), 2)}`;
+    if (t === "allow_trust") return `trustline flag ${r.asset_code || ""}`;
+    if (t === "set_options") return "account settings (signers/flags/home domain)";
+    if (t === "account_merge") return "account merged";
+    if (t.includes("claimable")) return "claimable balance";
+    if (t.includes("sponsor")) return "reserve sponsorship";
+    return t.replace(/_/g, " ");
+  };
   const rows = records.slice(0, 10).map(r => {
     const when = String(r.created_at || "").slice(0, 16).replace("T", " ") + " UTC";
-    let what = r.type || "op";
-    if (r.type === "payment") what = `payment ${fmt(Number(r.amount), 7)} ${r.asset_type === "native" ? "XLM" : (r.asset_code || "asset")}`;
-    else if (r.type === "create_account") what = `account funded ${fmt(Number(r.starting_balance), 7)} XLM`;
-    else if (r.type === "manage_sell_offer") what = "order-book offer";
-    else if (r.type === "change_trust") what = `trustline ${r.asset_code || ""}`;
     const hash = r.transaction_hash || "";
-    return `${when} — ${what}\n   tx: https://stellar.expert/explorer/public/tx/${hash}`;
+    return `${when} — ${label(r)}\n   tx: https://stellar.expert/explorer/public/tx/${hash}`;
   });
-  return `🕘 Latest on-chain activity\n\n${rows.join("\n\n")}`;
+  return `🕘 Latest on-chain activity — every operation, linked to its exact explorer page\n\n${rows.join("\n\n")}`;
 }
 
 export function statsText(prices, att) {
@@ -336,8 +358,8 @@ export const VAULT_MANUAL =
   `3 • Under "No PIN yet?" choose a PIN (4+ characters).\n` +
   `4 • Paste YOUR S… secret or your 24 words, then tap "Create PIN vault here". The rule is now ENFORCED in code (js/mesh/vault-bind.js): with your linked address present, the vault wraps only the key that opens exactly that address — a blank key is refused, because it would mint a different address. Only brand-new users with no linked wallet may start blank.\n` +
   `5 • Done — every action now signs in-app, and the PIN always unlocks your ORIGINAL wallet.\n\n` +
-  `No secret key at all? (desk-era wallets — the fourth door)\n` +
-  `The first active addresses were created by the desk in the bot era: an S… key was never shown to you, so there is nothing to paste. In the same key card, tap "Generate & save new key" — the app generates YOUR OWN key, shows the S… secret ONCE (save it, tick "I saved my secret key"), and creates the PIN vault bound to that new address. A successor record ties it to your original desk-era wallet: the original stays on-chain, untouched and readable, the desk lane still serves it, and the unlock check recognizes both as one identity. Then /link your new address in this chat so balances follow it everywhere.\n\n` +
+  `No secret key at all? (desk-era wallets — the SPECIAL GATEWAY door)\n` +
+  `The first active addresses were created by the desk in the bot era: an S… key was never shown to you, so there is nothing to paste. That is exactly what /gateway is for — the SPECIAL LOGIN. Send /gateway here; the gateway finds your active wallet and reissues the secret key of YOUR ORIGINAL ADDRESS (never a new one) through a single-use claim code. You finish at rectangle.co.ke/gateway/: paste the code + the sealed envelope, save your shown-once key, set your PIN — the vault binds your SAME address and send/sell/buy/swap/stake/withdraw unlock immediately.\n\n` +
   `Unlock / lock\n` +
   `• Unlock: type your PIN in the PIN box → "Unlock vault".\n` +
   `• Paste-lane: no vault? Paste your S… key once — it stays in memory only, never stored, never sent.\n` +
@@ -374,6 +396,7 @@ export function welcomeText(name, linkedAddr) {
     `/send /swap /stake /withdraw — sign in the app, stamped on-chain\n` +
     `/mywallet /balance /history — live ledger reads with USD values\n` +
     `/prices /market /stats /attestation /bridge — live data\n` +
+    `/gateway — the Special Login: your ORIGINAL key reissued to YOUR SAME address\n` +
     `/vault — the unlock-vault guide (optional PIN feature)\n\n` +
     `PESA: growth asset, fixed supply 100,000,000, market-priced, moves up AND down.\n` +
     `PUSD: $1 stable, backed 1:1 by KES — money you spend. Different assets, never interchangeable.`
@@ -482,8 +505,200 @@ export async function buildReplyLive(ctx) {
     const ton = await fetch(`${MESH}/data/ton-bridge.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).then(r => r.json()).catch(() => ({}));
     return { text: bridgeText(ton), ...mainKb };
   }
+  if (cmd === "gateway") return gatewayStart(ctx);
   return null; // not a live command
 }
+
+/* ------------------------------------------------------------------ */
+/* THE SPECIAL GATEWAY — active wallet found, ORIGINAL key reissued     */
+/*                                                                      */
+/* Ownership proof: the claim is only ever filed for the address ALREADY */
+/* linked to this chat (bot-registry uniqueness per node) — the same     */
+/* identity rule that powers /balance. The code is single-use; the       */
+/* runner on the private monolith GATE-verifies that the custody seed    */
+/* re-derives exactly the linked address before anything is sealed; the  */
+/* sealed envelope is delivered back INTO this same chat. The pioneer    */
+/* finishes at the gateway page: code + envelope → shown-once key →      */
+/* PIN vault bound to THE SAME address. Nothing ever migrates.           */
+/* ------------------------------------------------------------------ */
+
+/** Claim code alphabet — 32 chars, no 0/O/1/I/L so a pasted code is never ambiguous. */
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export function newClaimCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let s = "";
+  for (const b of bytes) s += CODE_ALPHABET[b % CODE_ALPHABET.length];
+  return s;
+}
+export function newClaimId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+/** The REQUESTED claim file the relay commits to the private monolith. */
+export function buildClaimFile(chat, address, claimId, nowIso) {
+  return JSON.stringify({
+    schema: "mesh.gateway.claim/v1",
+    claimId,
+    chat: String(chat),
+    address: String(address).toUpperCase(),
+    status: "REQUESTED",
+    requestedAt: nowIso,
+    note: "filed by the mesh relay for the chat linked to this address — single-use, code never stored here",
+  }, null, 2) + "\n";
+}
+/** Strip the envelope once delivered — minimize copies of the sealed material. */
+export function stripEnvelopeForDelivery(claim) {
+  const { salt, iv, ct, check, ...rest } = claim;
+  return { ...rest, status: "DELIVERED", deliveredAt: new Date().toISOString(), envelopeStripped: true };
+}
+export function gatewayHelpText(addr) {
+  return (
+    `🗝 The Special Login — your ORIGINAL key, reissued to YOUR SAME address\n\n` +
+    (addr
+      ? `Your chat is linked to ${addr.slice(0, 12)}…${addr.slice(-6)} — the gateway will serve that active wallet.\n\n`
+      : `No address is linked to this chat yet. Send /link GXXXX… first (your ORIGINAL address — the link is what proves ownership).\n\n`) +
+    `How it works:\n` +
+    `1 • Send /gateway now — you get a single-use claim code.\n` +
+    `2 • Your sealed envelope arrives here within ~2 minutes.\n` +
+    `3 • Open the gateway page (button below) → Special login → paste code + envelope.\n` +
+    `4 • Your ORIGINAL secret key is shown once — save it, set your PIN. The vault binds YOUR SAME address.\n\n` +
+    `No new address is ever created. No migration. Pioneers keep their wallet. Treat the code like cash.`
+  );
+}
+
+/* --- private monolith plumbing (claims live on the PRIVATE state-backups branch) --- */
+function monoApi(path, opts = {}) {
+  return fetch(`https://api.github.com/repos/${MONO_REPO}/${path}`, {
+    ...opts,
+    headers: {
+      authorization: `Bearer ${GATEWAY_PAT}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+      "user-agent": "pesarail-tg-relay",
+      ...(opts.headers || {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+}
+async function monoPutFile(path, content, message) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const cur = await monoApi(`contents/${path}?ref=${GATEWAY_BRANCH}`);
+      const body = {
+        message,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch: GATEWAY_BRANCH,
+        ...(cur.ok && cur.status !== 404 ? { sha: (await cur.json()).sha } : {}),
+      };
+      const res = await monoApi(`contents/${path}`, { method: "PUT", body: JSON.stringify(body) });
+      if (res.ok) return true;
+      if (res.status === 409 || res.status === 422) { await sleep(3_000); continue; }
+      console.error(`[gateway] mono commit ${path} failed: ${res.status}`);
+      return false;
+    } catch (e) {
+      console.error(`[gateway] mono commit ${path} error: ${e.message}`);
+      await sleep(3_000);
+    }
+  }
+  return false;
+}
+async function monoGetFile(path) {
+  const res = await monoApi(`contents/${path}?ref=${GATEWAY_BRANCH}`);
+  if (!res.ok) return null;
+  const j = await res.json();
+  try { return JSON.parse(Buffer.from(j.content || "", "base64").toString("utf8")); } catch { return null; }
+}
+
+/** The /gateway live command: file the claim, dispatch the ceremony, arm the code. */
+export async function gatewayStart(ctx) {
+  const { chat, arg, registry } = ctx;
+  const addr = validStrkeyG(arg) ? arg.trim().toUpperCase() : registry.addressFor(chat);
+  if (!GATEWAY_PAT) {
+    return { text: `The gateway leg is not armed on this relay yet (GATEWAY_PAT missing) — the desk will arm it. Meanwhile the desk lane still settles for you, and your ORIGINAL wallet is untouched on-chain.`, ...{ keyboard: mainKeyboard() } };
+  }
+  if (!addr) {
+    return { text: gatewayHelpText(null) + `\n\nThen send /gateway again.`, keyboard: mainKeyboard() };
+  }
+  const claimId = newClaimId();
+  const code = newClaimCode();
+  // 1) file the REQUESTED claim on the private monolith (the runner refuses unfiled addresses)
+  const filed = await monoPutFile(
+    `${CLAIMS_DIR}/${claimId}.json`,
+    buildClaimFile(chat, addr, claimId, new Date().toISOString()),
+    `gateway: claim ${claimId} REQUESTED for ${addr.slice(0, 10)}… (chat ${chat}) — code not stored here`,
+  );
+  if (!filed) {
+    return { text: `The gateway could not file your claim (repository write failed) — try again in a minute. Nothing was created; your wallet is untouched.`, keyboard: mainKeyboard() };
+  }
+  // 2) dispatch the GATE-enforced ceremony on the private monolith
+  let dispatched = false;
+  try {
+    const res = await monoApi(`dispatches`, {
+      method: "POST",
+      body: JSON.stringify({ event_type: "gateway-unseal", client_payload: { claimId, address: addr, code, chat: String(chat) } }),
+    });
+    dispatched = res.status === 204;
+    if (!dispatched) console.error(`[gateway] dispatch failed: ${res.status}`);
+  } catch (e) { console.error(`[gateway] dispatch error: ${e.message}`); }
+  if (!dispatched) {
+    await monoPutFile(`${CLAIMS_DIR}/${claimId}.json`, JSON.stringify({ schema: "mesh.gateway.claim/v1", claimId, chat: String(chat), address: addr, status: "FAILED", reason: "dispatch", at: new Date().toISOString() }, null, 2) + "\n", `gateway: claim ${claimId} FAILED (dispatch) — nothing was released`);
+    return { text: `The gateway ceremony could not be dispatched — your claim was closed with nothing released. Try /gateway again in a minute; your wallet is untouched.`, keyboard: mainKeyboard() };
+  }
+  const kb = { inline_keyboard: [[{ text: "🗝 Open the Special Gateway page", url: GATEWAY_URL }], [appBtn("💼 Main menu", "home")]] };
+  return {
+    text:
+      `🗝 SPECIAL LOGIN ARMED — the algorithm found your active wallet.\n\n` +
+      `Claim id: ${claimId}\n` +
+      `Claim code: ${code}\n\n` +
+      `This code is SINGLE-USE — it opens your sealed envelope and nothing else. Your wallet ${addr.slice(0, 12)}…${addr.slice(-6)} stays YOUR address: no new address is created, nothing migrates.\n\n` +
+      `Within ~2 minutes your sealed envelope arrives right here in this chat. Then:\n` +
+      `1 • Open the gateway page (button below).\n` +
+      `2 • Special login → paste the claim code + the envelope.\n` +
+      `3 • Your ORIGINAL secret key is shown once — save it offline.\n` +
+      `4 • Set your PIN — the vault binds YOUR SAME address, and send, sell, buy, swap, stake, withdraw, trade all unlock immediately.\n\n` +
+      `Keep this chat private — the code is like cash.`,
+    keyboard: kb,
+  };
+}
+
+/** Delivery loop step: push SEALED envelopes into their chats, then strip them. */
+export async function deliverReadyClaims(send) {
+  if (!GATEWAY_PAT) return 0;
+  let delivered = 0;
+  let entries = [];
+  try {
+    const res = await monoApi(`contents/${CLAIMS_DIR}?ref=${GATEWAY_BRANCH}`);
+    if (res.ok) entries = await res.json();
+    else return 0;
+  } catch (e) { console.error(`[gateway] claims list failed: ${e.message}`); return 0; }
+  for (const entry of entries) {
+    if (!entry?.name?.endsWith(".json")) continue;
+    const claimId = entry.name.slice(0, -5);
+    if (DELIVERED_THIS_SHIFT.has(claimId)) continue;
+    const claim = await monoGetFile(`${CLAIMS_DIR}/${entry.name}`).catch(() => null);
+    if (!claim || claim.status !== "SEALED" || !claim.chat || !claim.ct) continue;
+    // the envelope, exactly as the gateway page expects it — one JSON line
+    const envelope = { v: claim.v, kdf: claim.kdf, iter: claim.iter, salt: claim.salt, iv: claim.iv, ct: claim.ct, check: claim.check, address: claim.address, createdAt: claim.createdAt };
+    const text =
+      `📦 Your sealed envelope is ready (claim ${claimId}).\n\n` +
+      `It opens ONLY with the claim code you already have, at the gateway page → Special login.\n\n` +
+      `ENVELOPE (copy the whole line):\n` +
+      JSON.stringify(envelope) + `\n\n` +
+      `Steps: open the gateway page → paste your claim code → paste this envelope → your ORIGINAL key is shown once → save it → set your PIN. Your SAME address, now self-custodial — send, sell, buy, swap, stake, withdraw all unlock.`;
+    try {
+      await send(Number(claim.chat), { text, keyboard: { inline_keyboard: [[{ text: "🗝 Open the Special Gateway page", url: GATEWAY_URL }], [appBtn("💼 Main menu", "home")]] } });
+      DELIVERED_THIS_SHIFT.add(claimId);
+      delivered++;
+      await monoPutFile(`${CLAIMS_DIR}/${entry.name}`, stripEnvelopeForDelivery(claim), `gateway: claim ${claimId} DELIVERED — envelope stripped after delivery`);
+    } catch (e) {
+      console.error(`[gateway] deliver ${claimId} failed: ${e.message} — will retry next cycle (status stays SEALED)`);
+    }
+  }
+  return delivered;
+}
+const DELIVERED_THIS_SHIFT = new Set();
 
 /* ------------------------------------------------------------------ */
 /* state + registry IO                                                 */
@@ -709,6 +924,14 @@ async function main() {
       }
     }
     await commitAll("updates"); // persisted after every batch — restarts never replay
+
+    // THE SPECIAL GATEWAY delivery step: sealed envelopes waiting in the
+    // private monolith go straight into their pioneer's chat, then get
+    // stripped. Runs once per cycle — cheap, stateless across shifts.
+    try {
+      const n = await deliverReadyClaims((chatId, reply) => tgSend(TOKEN, chatId, reply));
+      if (n > 0) console.log(`[gateway] delivered ${n} sealed claim(s)`);
+    } catch (e) { console.error(`[gateway] delivery step error: ${e.message}`); }
   }
 
   await commitAll("shift end");

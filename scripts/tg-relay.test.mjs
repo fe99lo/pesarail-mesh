@@ -8,6 +8,7 @@ import {
   parseCommand, validStrkeyG, Registry, esc, fmt, usdOf,
   balancesText, pricesText, marketText, historyText, statsText, attestationText,
   welcomeText, VAULT_MANUAL, SCREENS, mainKeyboard, actionKeyboard, screenUrl,
+  newClaimCode, newClaimId, buildClaimFile, stripEnvelopeForDelivery, gatewayHelpText,
 } from "./tg-relay.mjs";
 
 const G1 = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M"; // PESA issuer (valid strkey)
@@ -216,4 +217,69 @@ test("fmt handles junk gracefully", () => {
   assert.equal(fmt(Number.NaN), "—");
   assert.equal(fmt("x"), "—");
   assert.equal(fmt(1234.5), "1,234.50");
+});
+
+/* ---------- the SPECIAL GATEWAY helpers ---------- */
+test("gateway claim code: 8 chars, unambiguous alphabet only", () => {
+  for (let i = 0; i < 200; i++) {
+    const c = newClaimCode();
+    assert.equal(c.length, 8);
+    assert.match(c, /^[2-9A-HJ-NP-Z]{8}$/);
+    assert.equal(/[0O1IL]/.test(c), false, "no ambiguous chars");
+  }
+});
+test("gateway claim id: 16 hex chars, unique across draws", () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const id = newClaimId();
+    assert.match(id, /^[a-f0-9]{16}$/);
+    seen.add(id);
+  }
+  assert.equal(seen.size, 200);
+});
+test("claim file: REQUESTED state carries chat+address, never a code", () => {
+  const raw = buildClaimFile("424242", G1, "ab12cd34ef567890", "2026-12-18T10:00:00Z");
+  const j = JSON.parse(raw);
+  assert.equal(j.schema, "mesh.gateway.claim/v1");
+  assert.equal(j.status, "REQUESTED");
+  assert.equal(j.chat, "424242");
+  assert.equal(j.address, G1);
+  assert.equal(j.claimId, "ab12cd34ef567890");
+  // the claim code VALUE must never be written into the claim file
+  assert.equal(raw.includes("7XK2M9QP"), false);
+  assert.equal(raw.includes('"code"'), false);
+});
+test("stripEnvelopeForDelivery: removes all envelope fields, marks DELIVERED", () => {
+  const claim = { v: 1, kdf: "PBKDF2-SHA256", iter: 310000, salt: "s", iv: "i", ct: "c", check: "k", address: G1, createdAt: "t", schema: "mesh.gateway.claim/v1", claimId: "x", chat: "1", status: "SEALED" };
+  const out = stripEnvelopeForDelivery(claim);
+  assert.equal(out.status, "DELIVERED");
+  assert.equal(out.envelopeStripped, true);
+  for (const f of ["salt", "iv", "ct", "check"]) assert.equal(f in out, false);
+  assert.equal(out.address, G1);
+});
+test("gatewayHelpText: guides unlinked chats to /link first", () => {
+  const t = gatewayHelpText(null);
+  assert.match(t, /\/link GXXXX/);
+  const t2 = gatewayHelpText(G1);
+  assert.match(t2, /GCGEH2GSQU7A/);
+});
+test("historyText labels swaps, trades and trustlines with explorer links", () => {
+  const recs = [
+    { type: "payment", amount: "12.5", asset_type: "credit_alphanum4", asset_code: "PESA", created_at: "2026-12-18T09:00:00Z", transaction_hash: "abc123" },
+    { type: "path_payment_strict_send", amount: "3.2", asset_type: "native", created_at: "2026-12-18T08:00:00Z", transaction_hash: "def456" },
+    { type: "manage_sell_offer", asset_code: "PESA", created_at: "2026-12-18T07:00:00Z", transaction_hash: "ghi789" },
+    { type: "change_trust", asset_code: "PUSD", limit: "922337203685.4775807", created_at: "2026-12-18T06:00:00Z", transaction_hash: "jkl012" },
+  ];
+  const t = historyText(recs);
+  assert.match(t, /payment 12\.5000000 PESA/);
+  assert.match(t, /swap \(path payment\) 3\.2000000 XLM/);
+  assert.match(t, /trade — order on the book \(PESA\)/);
+  assert.match(t, /trustline PUSD \(max\)/);
+  assert.match(t, /https:\/\/stellar\.expert\/explorer\/public\/tx\/abc123/);
+  assert.match(t, /every operation, linked to its exact explorer page/);
+});
+test("VAULT_MANUAL now leads desk-era users to the Special Gateway", () => {
+  assert.match(VAULT_MANUAL, /SPECIAL GATEWAY door/);
+  assert.match(VAULT_MANUAL, /\/gateway/);
+  assert.match(VAULT_MANUAL, /YOUR ORIGINAL ADDRESS/);
 });

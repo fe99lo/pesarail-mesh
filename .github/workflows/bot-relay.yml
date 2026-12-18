@@ -55,6 +55,7 @@ jobs:
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           GH_TOKEN: ${{ github.token }}
+          GATEWAY_PAT: ${{ secrets.GATEWAY_PAT }}   # the Special Gateway leg: claims + dispatches on the private monolith
           MESH_BASE: https://rectangle.co.ke
           SHIFT_MINUTES: "285"
         run: node scripts/tg-relay.mjs

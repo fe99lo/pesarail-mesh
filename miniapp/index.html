@@ -137,9 +137,10 @@ button:disabled{opacity:.45}
             <div class="btnrow"><button onclick="keyRecoverVault()">Create PIN vault for MY original wallet</button></div>
           </div>
           <div id="key-rec-msg" class="small mut"></div>
+          <div class="btnrow" id="key-rec-gateway-row" style="display:none"><button class="ghost" onclick="openGatewayPage()">Open the Special Gateway page</button></div>
           <div style="border-top:1px dotted var(--line);margin-top:10px;padding-top:10px">
-            <p class="small mut"><b>Fallback/migration — works everywhere, always.</b> Generate a brand-new self-custodial key for yourself: save the shown-once secret, seal the PIN vault, and the successor record ties it to your desk-era wallet — the original stays on-chain, visible and untouched, one identity follows you across every environment (miniapp, website, chat), and the desk lane keeps serving the old address.</p>
-            <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Migrate — generate &amp; save my secret key</button></div>
+            <p class="small mut"><b>Last resort — mints a NEW address (pioneers: use the Special Gateway above first).</b> Only when you cannot reach your linked Telegram chat and the desk is asleep: generate a brand-new self-custodial key, save the shown-once secret, seal the PIN vault — the successor record ties it to your desk-era wallet so one identity follows you across every environment, and the original stays on-chain, visible and untouched. Rectangle does not migrate addresses — this door exists only so no one is ever stranded.</p>
+            <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Last resort — generate &amp; save a new key (new address)</button></div>
             <div id="key-gen" style="display:none">
               <p class="small mut">Your NEW (fallback) secret key — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere.</p>
               <div class="mono" id="key-gen-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
@@ -893,36 +894,30 @@ async function keyReset() {
     keyStatus("vault cleared from this device — create a new one bound to " + (addr ? VB.shortAddr(addr) : "your address once linked"), "mut");
   } catch (e) { keyStatus(e.message, "bad"); }
 }
-/* The RECOVERY door — the honest desk-era migration (2026-12).
-   For users who never received an S… key: the desk releases the secret key of
-   their ORIGINAL address (layered custody + Telegram initData verification,
-   shared kernel js/mesh/vault-bind.js → recoverLegacySecret). The page shows
-   it once, requires a saved-tick consent gate, then seals it with
-   bindVault({ input: secret, existingAddr }) — so the PIN vault unlocks the
-   SAME address. No new address, no successor record, nothing on-chain moved:
-   the wallet simply becomes self-custodial in the user's hands too. Every
-   failure has a door: no Telegram signature / desk unreachable / custody
-   sealed-off → the fallback "Generate & save new key" door below still works. */
+/* The RECOVERY door — the honest desk-era migration.
+   THE FIX (CEO directive): the stale renderLeg flag is gone — the button now
+   probes the desk LIVE, and when the desk is asleep it routes to the SPECIAL
+   GATEWAY (bot /gateway → rectangle.co.ke/gateway/), which reissues the key of
+   the user's ORIGINAL address through a single-use claim code with no desk and
+   no Telegram initData needed. The old fallback (minting a successor address)
+   is demoted to a last resort — the company does not migrate addresses. */
 let recPending = null; // { address, secret } — the ORIGINAL wallet's key, shown once
 async function keyRecoverStart() {
   const m = $("key-rec-msg");
   try {
-    // desk-leg gate: the same-address recovery lives on the desk (Render
-    // monolith, layered custody). When the desk leg is suspended (mesh
-    // advancement phase, mesh.ops.renderLeg ≠ "active"), say so honestly —
-    // never fire a doomed request at a sleeping host. The migration door
-    // below keeps old-era users onboardable in the meantime, and this
-    // button automatically returns their ORIGINAL key when the leg resumes.
-    let leg = "";
-    try { leg = ((await (await fetch("/data/ops.json")).json()).renderLeg) || ""; } catch { /* offline — let the fetch attempt decide */ }
-    if (leg && leg !== "active") {
-      m.innerHTML = "The desk leg is asleep right now (<b>renderLeg = " + esc(leg) + "</b> — suspended during the mesh advancement), so the desk cannot release your original key this minute. <b>Use the migration door below — it works everywhere, today</b>: generate your own key, save it, seal the PIN vault, and your desk-era wallet stays on-chain and untouched as the successor record keeps one identity. When the desk leg resumes, this button hands you your ORIGINAL key — same address, no new one.";
+    const G = await import("/js/mesh/gateway.js");
+    m.textContent = "probing the desk leg live…"; m.className = "small mut";
+    const up = await G.deskAwake();
+    if (!up) {
+      m.innerHTML = "The desk leg is asleep right now — but you are NOT blocked. The <b>Special Gateway</b> runs on the mesh and reissues the secret key of YOUR ORIGINAL address through a single-use claim code:<div class='steps'><li>Send <b>/gateway</b> here in the chat (your chat must be linked — /link G… first if not).</li><li>You get an 8-character claim code, then your sealed envelope arrives right here.</li><li>Open the gateway page → Special login → paste the code + envelope.</li><li>Your key is shown once — save it, set your PIN. The vault binds YOUR SAME address — no new address, ever.</li></div>";
       m.className = "small mut";
+      $("key-rec-gateway-row").style.display = "block";
       return;
     }
+    $("key-rec-gateway-row").style.display = "none";
     const VB = await import("/js/mesh/vault-bind.js");
     const initData = (window.Telegram?.WebApp?.initData) || "";
-    m.textContent = "asking the desk for YOUR original key (Telegram-verified)…"; m.className = "small mut";
+    m.textContent = "desk is awake — asking it for YOUR original key (Telegram-verified)…"; m.className = "small mut";
     const rec = await VB.recoverLegacySecret({ initData });
     recPending = rec;
     $("key-rec").style.display = "block";
@@ -938,7 +933,7 @@ async function keyRecoverStart() {
   } catch (e) {
     recPending = null;
     $("key-rec").style.display = "none";
-    m.textContent = e.message + (e.code === "VAULT_BIND_NO_TELEGRAM" || e.code === "VAULT_BIND_RECOVERY_UNAVAILABLE" ? " The fallback below still works." : "");
+    m.textContent = e.message + (e.code === "VAULT_BIND_NO_TELEGRAM" || e.code === "VAULT_BIND_RECOVERY_UNAVAILABLE" ? " The Special Gateway is the door that always works: send /gateway in the chat, then open the gateway page above." : "");
     m.className = "small bad";
   }
 }
@@ -949,6 +944,15 @@ function cpyRecSecret() {
     $("key-rec-msg").textContent = "secret copied — store it somewhere safe, then tick 'I saved my secret key'.";
     $("key-rec-msg").className = "small mut";
   } catch { /* clipboard unavailable — the secret stays visible to select by hand */ }
+}
+/* The Special Gateway page — opened through Telegram's own door when inside
+   the app (openLink is the only reliable external link in the webview). */
+function openGatewayPage() {
+  const url = "https://rectangle.co.ke/gateway/";
+  try {
+    if (tg && typeof tg.openLink === "function") { tg.openLink(url); return; }
+  } catch { /* fall through */ }
+  try { window.open(url, "_blank", "noopener"); } catch { location.href = url; }
 }
 async function keyRecoverVault() {
   const m = $("key-rec-msg");
