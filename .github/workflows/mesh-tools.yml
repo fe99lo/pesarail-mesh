@@ -48,7 +48,7 @@ jobs:
       - name: Mesh kit tests (node — CSPRNG, strkey, BIP-39, vault, XDR vs official SDK)
         run: |
           npm i -g bun --silent
-          npm i --no-save @stellar/stellar-sdk --silent
+          npm i --no-save @stellar/stellar-sdk@17.5.0 --silent
           bash scripts/build-kit.sh >/dev/null
           node --test ts/tests/kit.test.mjs
           node --test ts/tests/vault-bind.test.mjs
