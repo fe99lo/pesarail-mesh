@@ -126,23 +126,36 @@ button:disabled{opacity:.45}
         </div>
         <div class="btnrow" style="margin-top:8px"><button onclick="keySetup()">Create PIN vault here</button><span id="key-setup-msg" class="small mut">then unlock with the PIN above — Buy, Sell, Send, Swap, Stake, Withdraw all run in-app, stamped on-chain.</span></div>
         <div style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px">
-          <p class="small mut"><b>No secret key at all?</b> The first active addresses were created by the desk in the bot era — an S… key was never shown to you, so there is nothing to paste. Onboard here instead: generate your own key, save it, and the PIN vault binds to it. Your original desk-era wallet stays untouched and visible, and the desk lane still serves it.</p>
-          <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Generate &amp; save new key</button></div>
-          <div id="key-gen" style="display:none">
-            <p class="small mut">Your new secret key — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere.</p>
-            <div class="mono" id="key-gen-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
-            <div class="btnrow" style="margin-top:6px"><button class="ghost" onclick="cpyGenSecret()">Copy secret</button></div>
-            <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" id="key-gen-saved"> I saved my secret key — I understand it cannot be recovered</label>
-            <p class="hint" id="key-gen-target"></p>
-            <div class="btnrow"><button onclick="keyGenVault()">Create PIN vault for the new key</button></div>
+          <p class="small mut"><b>Never had a secret key (desk-era wallet)? Recover YOUR original key — same address.</b> The first active addresses were created by the desk in the bot era — an S… key was never shown to you, so there is nothing to paste. The desk holds your original key in layered custody and releases it — <b>the secret key of YOUR ORIGINAL address, shown once</b> — after Telegram proves you are the account owner. Save it, seal it in your PIN vault, and the vault unlocks YOUR wallet. <b>No new address is created, ever.</b></p>
+          <div class="btnrow"><button class="ghost" onclick="keyRecoverStart()">Recover my secret key — same address</button></div>
+          <div id="key-rec" style="display:none">
+            <p class="small mut">The secret key of your original wallet — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere else.</p>
+            <div class="mono" id="key-rec-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
+            <div class="btnrow" style="margin-top:6px"><button class="ghost" onclick="cpyRecSecret()">Copy secret</button></div>
+            <div class="hint" id="key-rec-target"></div>
+            <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" id="key-rec-saved"> I saved my secret key — I understand it cannot be shown again</label>
+            <div class="btnrow"><button onclick="keyRecoverVault()">Create PIN vault for MY original wallet</button></div>
           </div>
-          <div id="key-gen-msg" class="small mut"></div>
+          <div id="key-rec-msg" class="small mut"></div>
+          <div style="border-top:1px dotted var(--line);margin-top:10px;padding-top:10px">
+            <p class="small mut"><b>Fallback — when recovery is unavailable</b> (plain browser without Telegram's signature, or custody cannot re-open): generate a brand-new self-custodial key instead. It is recorded as the successor of your desk-era wallet — the original stays on-chain, visible and untouched, and one identity follows you across every environment.</p>
+            <div class="btnrow"><button class="ghost" onclick="keyGenStart()">Fallback: Generate &amp; save new key</button></div>
+            <div id="key-gen" style="display:none">
+              <p class="small mut">Your NEW (fallback) secret key — <b>shown ONCE</b>. Copy it somewhere safe (paper, notes app, password manager). It is never stored or sent anywhere.</p>
+              <div class="mono" id="key-gen-secret" style="word-break:break-all;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:8px">—</div>
+              <div class="btnrow" style="margin-top:6px"><button class="ghost" onclick="cpyGenSecret()">Copy secret</button></div>
+              <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" id="key-gen-saved"> I saved my secret key — I understand it cannot be recovered</label>
+              <p class="hint" id="key-gen-target"></p>
+              <div class="btnrow"><button onclick="keyGenVault()">Create PIN vault for the new key</button></div>
+            </div>
+            <div id="key-gen-msg" class="small mut"></div>
+          </div>
         </div>
       </div>
       <details style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
         <summary class="small" style="cursor:pointer;color:var(--amber)">🗝 Unlock vault guide — what it is, how to enable it, backups (optional feature)</summary>
         <p class="small mut">The vault is <b>optional</b>. Your wallet exists on-chain already — as long as your address is linked, the app and the bot recognize you with no PIN and no access code. Unlocking the vault simply lets Buy, Sell, Send, Swap, Stake and Withdraw sign right here, stamped on-chain.</p>
-        <p class="small mut"><b>Enable (2 minutes, once per device):</b> 1) choose a PIN (4+ characters); 2) paste YOUR S… secret or your 24 words — the app binds the vault to your linked address and refuses anything else, so the PIN always unlocks your ORIGINAL wallet, never a new one. A blank key is only accepted when no wallet is linked yet (brand-new users). 3) Tap "Create PIN vault here".</p>
+        <p class="small mut"><b>Enable (2 minutes, once per device):</b> 1) choose a PIN (4+ characters); 2) give the vault the key of YOUR address — paste your S… secret or your 24 words, or tap <b>Recover my secret key — same address</b> if you never had one (desk-era wallets; Telegram proves ownership, no new address); the app binds the vault to your linked address and refuses anything else, so the PIN always unlocks your ORIGINAL wallet, never a new one. A blank key is only accepted when no wallet is linked yet (brand-new users). 3) Tap "Create PIN vault here".</p>
         <p class="small mut"><b>Unlock:</b> PIN box → "Unlock vault". <b>No vault yet?</b> Paste your S… key once — memory only, never stored, never sent. <b>Lock:</b> "Lock key" scrubs the key from memory.</p>
         <p class="small mut"><b>Backups (do this the day you enable it):</b> wallet page → "Download backup file", then email it to yourself (Gmail) or drop it in Google Drive — the encrypted file is useless without your PIN. New device? Restore there the same way.</p>
         <p class="small mut"><b>Wrong address in the vault, or forgot the PIN?</b> "Reset vault" clears only this device's encrypted envelope — your wallet on-chain is untouched — then you re-create the vault with your S… secret or 24 words. Every failure has a door.</p>
@@ -306,7 +319,7 @@ button:disabled{opacity:.45}
   <div class="view" id="v-history">
     <div class="card">
       <h2>🕘 History (live ledger)</h2>
-      <p class="small mut">Every transaction this address touched, newest first — tap <b>explorer</b> to open it on Stellar Expert.</p>
+      <p class="small mut">Every activity this address made on the PesaRail network — payments, swaps, trades, trustlines, staking moves — newest first, each linked to its exact transaction on the Stellar explorer.</p>
       <div id="hist" class="small mut">resolving identity…</div>
     </div>
   </div>
@@ -539,25 +552,72 @@ async function refreshEscrow() {
   } catch { $("stake-esc").textContent = "—"; }
 }
 
-/* ============ HISTORY: every tx + explorer link ============ */
+/* ============ HISTORY: EVERY activity + accurate explorer link ============
+   The old view listed only /payments — buys, sells, trustlines, account
+   funding and settings never appeared, so "history" looked wrong/incomplete.
+   This view reads /operations (every operation the address made, newest
+   first), labels each humanly, joins transaction memos (STK-/UNSTK- stake
+   memos visible), and links each row to its EXACT transaction on Stellar
+   Expert — plus a stellarchain.io mirror link, so every activity lands on
+   accurate explorer information. */
 const explorer = h => `https://stellar.expert/explorer/public/tx/${h}`;
+const explorerChain = h => `https://stellarchain.io/tx/${h}`;
+function opLabel(op) {
+  const t = String(op.type || "");
+  if (t === "payment") return "payment";
+  if (t.indexOf("path_payment") === 0) return "swap (path payment)";
+  if (t === "create_account") return "account funded on-chain";
+  if (t === "change_trust") return op.asset_code ? "trustline " + op.asset_code : "trustline";
+  if (t === "allow_trust") return "trustline flag";
+  if (t.indexOf("offer") >= 0) return "trade — order on the book";
+  if (t === "set_options") return "account settings";
+  if (t === "account_merge") return "account merged";
+  if (t.indexOf("claimable") >= 0) return "claimable balance";
+  if (t === "inflation") return "inflation claim";
+  if (t.indexOf("sponsoring") >= 0 || t.indexOf("sponsor") >= 0) return "reserve sponsorship";
+  return t.replace(/_/g, " ");
+}
+function opAmount(op) {
+  if (op.amount != null) return { amt: op.amount, code: op.asset_type === "native" ? "XLM" : (op.asset_code || op.asset_type || "") };
+  if (op.type === "create_account" && op.starting_balance != null) return { amt: op.starting_balance, code: "XLM" };
+  if (op.type === "change_trust" && op.limit != null) return { amt: op.limit === "922337203685.4775807" ? "max" : op.limit, code: op.asset_code || "" };
+  return null;
+}
 async function refreshHistory() {
   if (!addr) return;
   try {
-    const pays = await (await fetch(`${HZ}/accounts/${addr}/payments?limit=25&order=desc`)).json();
-    const recs = pays._embedded?.records || [];
-    let h = '<table><tr><th>when</th><th>amount</th><th>dir</th><th></th></tr>';
-    for (const p of recs) {
-      const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
-      const dir = p.source_account === addr ? "out" : "in";
-      const u = usdOf(code, p.amount);
-      const from = p.source_account === addr ? "" : (p.source_account || "");
-      h += `<tr><td>${esc((p.created_at || "").slice(0, 16).replace("T", " "))}</td>` +
-           `<td class="mono">${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="hint">' + usdTxt(u) + "</span>" : ""}</td>` +
-           `<td>${dir === "in" ? "⬅ in" : "out ➡"}${from ? '<br><span class="hint">' + esc(from.slice(0, 8)) + "…" + esc(from.slice(-4)) + "</span>" : ""}</td>` +
-           `<td><a class="expl" target="_blank" rel="noopener" href="${explorer(p.transaction_hash)}">explorer ↗</a></td></tr>`;
+    const [opsRes, txRes] = await Promise.all([
+      fetch(`${HZ}/accounts/${addr}/operations?limit=40&order=desc`),
+      fetch(`${HZ}/accounts/${addr}/transactions?limit=60&order=desc`).catch(() => null),
+    ]);
+    const ops = ((await opsRes.json())?._embedded?.records) || [];
+    const memoByHash = {};
+    if (txRes) {
+      try {
+        const txs = ((await txRes.json())?._embedded?.records) || [];
+        for (const t of txs) if (t.hash && t.memo) memoByHash[t.hash] = t.memo;
+      } catch { /* memos are a bonus, never a failure */ }
     }
-    $("hist").innerHTML = recs.length ? h + "</table>" : "no payments yet — fund the address and they land here live";
+    let h = '<table><tr><th>when</th><th>activity</th><th>amount</th><th>dir</th><th></th></tr>';
+    for (const o of ops) {
+      const label = opLabel(o);
+      const a = opAmount(o);
+      const code = a ? a.code : "";
+      const numeric = a && Number.isFinite(Number(a.amt));
+      const amtTxt = a ? fmt(a.amt) + (code ? " " + code : "") : "";
+      const u = numeric ? usdOf(code, a.amt) : 0;
+      const dir = o.source_account === addr ? "out ➡" : "⬅ in";
+      const memo = o.transaction_hash ? memoByHash[o.transaction_hash] : "";
+      const link = o.transaction_hash ? explorer(o.transaction_hash) : `https://stellar.expert/explorer/public/account/${addr}`;
+      h += `<tr><td>${esc((o.created_at || "").slice(0, 16).replace("T", " "))}</td>` +
+           `<td>${esc(label)}${memo ? '<br><span class="hint">memo ' + esc(memo) + "</span>" : ""}</td>` +
+           `<td class="mono">${amtTxt ? esc(amtTxt) : "—"}${u > 0 ? '<br><span class="hint">' + usdTxt(u) + "</span>" : ""}</td>` +
+           `<td>${dir}</td>` +
+           `<td><a class="expl" target="_blank" rel="noopener" href="${link}" title="${esc(o.transaction_hash || "")}">explorer ↗</a>${o.transaction_hash ? '<br><a class="expl" target="_blank" rel="noopener" href="' + explorerChain(o.transaction_hash) + '">mirror ↗</a>' : ""}</td></tr>`;
+    }
+    $("hist").innerHTML = ops.length
+      ? h + "</table><p class='hint' style='margin-top:8px'>Payments, swaps, trades, trustlines, staking moves — every operation lands here the moment it settles, each linked to its exact transaction on the explorer.</p>"
+      : "no activity yet — fund the address and it lands here live";
   } catch { $("hist").textContent = "ledger read failed — try again"; }
 }
 
@@ -789,7 +849,7 @@ async function keySetup() {
   } catch (e) {
     m.textContent = e.message; m.className = "small bad";
     if (e && e.code === "VAULT_BIND_NEEDS_SECRET" && addr) {
-      m.innerHTML = "Your wallet <span class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</span> is already linked here. Paste its <b>S… secret</b> (wallet page → Restore from backup, if you saved one) or its <b>24 words</b> above — the vault then unlocks YOUR original address. A blank key would mint a different address, so it is refused. Never had a secret (desk-era wallet)? Use <b>Generate &amp; save new key</b> below.";
+      m.innerHTML = "Your wallet <span class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</span> is already linked here. Paste its <b>S… secret</b> (wallet page → Restore from backup, if you saved one) or its <b>24 words</b> above — the vault then unlocks YOUR original address. A blank key would mint a different address, so it is refused. Never had a secret (desk-era wallet)? Use <b>Recover my secret key — same address</b> below (Telegram-verified, no new address); the fallback <b>Generate &amp; save new key</b> stays for plain browsers.";
     }
   }
 }
@@ -815,7 +875,7 @@ async function paintSetupIdentity() {
   const el = $("key-setup-id");
   if (!el) return;
   el.innerHTML = addr
-    ? "binding target: <b class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</b> — your original wallet. Paste its S… secret or 24 words below. Never held a secret for it (desk-era wallet)? Use <b>Generate &amp; save new key</b>."
+    ? "binding target: <b class='mono'>" + addr.slice(0, 10) + "…" + addr.slice(-6) + "</b> — your original wallet. Paste its S… secret or 24 words below — or, if you never had a secret (desk-era wallet), tap <b>Recover my secret key — same address</b> (no new address)."
     : "no wallet linked in this environment yet — a blank key creates a fresh wallet; paste an S… secret to wrap an existing one instead.";
 }
 async function keyReset() {
@@ -833,8 +893,83 @@ async function keyReset() {
     keyStatus("vault cleared from this device — create a new one bound to " + (addr ? VB.shortAddr(addr) : "your address once linked"), "mut");
   } catch (e) { keyStatus(e.message, "bad"); }
 }
-/* The desk-era door — for users who never received an S… key because their
-   first wallet was created by the desk in the bot era. Explicit and
+/* The RECOVERY door — the honest desk-era migration (2026-12).
+   For users who never received an S… key: the desk releases the secret key of
+   their ORIGINAL address (layered custody + Telegram initData verification,
+   shared kernel js/mesh/vault-bind.js → recoverLegacySecret). The page shows
+   it once, requires a saved-tick consent gate, then seals it with
+   bindVault({ input: secret, existingAddr }) — so the PIN vault unlocks the
+   SAME address. No new address, no successor record, nothing on-chain moved:
+   the wallet simply becomes self-custodial in the user's hands too. Every
+   failure has a door: no Telegram signature / desk unreachable / custody
+   sealed-off → the fallback "Generate & save new key" door below still works. */
+let recPending = null; // { address, secret } — the ORIGINAL wallet's key, shown once
+async function keyRecoverStart() {
+  const m = $("key-rec-msg");
+  try {
+    const VB = await import("/js/mesh/vault-bind.js");
+    const initData = (window.Telegram?.WebApp?.initData) || "";
+    m.textContent = "asking the desk for YOUR original key (Telegram-verified)…"; m.className = "small mut";
+    const rec = await VB.recoverLegacySecret({ initData });
+    recPending = rec;
+    $("key-rec").style.display = "block";
+    $("key-rec-secret").textContent = rec.secret;
+    $("key-rec-saved").checked = false;
+    const same = !addr || addr === rec.address;
+    $("key-rec-target").innerHTML = "this key opens <b class='mono'>" + rec.address.slice(0, 10) + "…" + rec.address.slice(-6) + "</b> — YOUR ORIGINAL wallet" +
+      (same
+        ? (addr ? " — the wallet linked in this environment (one identity, now self-custodial)" : " — it becomes the linked identity here once the vault is created")
+        : " · note: this device had <span class='mono'>" + VB.shortAddr(addr) + "</span> linked — the vault below binds the desk wallet your Telegram identity owns; the other address stays on-chain and untouched.") +
+      " · no new address is created.";
+    m.textContent = ""; m.className = "small mut";
+  } catch (e) {
+    recPending = null;
+    $("key-rec").style.display = "none";
+    m.textContent = e.message + (e.code === "VAULT_BIND_NO_TELEGRAM" || e.code === "VAULT_BIND_RECOVERY_UNAVAILABLE" ? " The fallback below still works." : "");
+    m.className = "small bad";
+  }
+}
+function cpyRecSecret() {
+  if (!recPending) return;
+  try {
+    navigator.clipboard?.writeText(recPending.secret);
+    $("key-rec-msg").textContent = "secret copied — store it somewhere safe, then tick 'I saved my secret key'.";
+    $("key-rec-msg").className = "small mut";
+  } catch { /* clipboard unavailable — the secret stays visible to select by hand */ }
+}
+async function keyRecoverVault() {
+  const m = $("key-rec-msg");
+  try {
+    const K = await import("/js/mesh/wallet-kit.js");
+    const VB = await import("/js/mesh/vault-bind.js");
+    if (!recPending) throw new Error("tap 'Recover my secret key' first");
+    if (!$("key-rec-saved").checked) throw new Error("tick 'I saved my secret key' first — the key is shown once and cannot be shown again");
+    const pin = $("key-newpin").value;
+    // bindVault enforces the identity rule a second time: the key MUST derive
+    // exactly recPending.address or it refuses — the vault cannot bind a
+    // different address even if something above was tampered with.
+    const bound = await VB.bindVault({ pin, input: recPending.secret, existingAddr: recPending.address });
+    K.vaultStore(bound.env);
+    addr = bound.address;
+    localStorage.setItem("pesa-addr", addr);
+    localStorage.removeItem("pesa-legacy-addr");   // same address — no legacy split anymore
+    localStorage.removeItem("pesa-successor.v1");
+    recPending = null;
+    $("key-newpin").value = "";
+    $("key-rec").style.display = "none";
+    $("key-setup").style.display = "none";
+    paintVaultInfo(); paintLegacyNote();
+    const seed32 = await K.openEnvelope(bound.env, pin);
+    const ex = await loadExecutor();
+    ex.openSession(seed32, "vault");
+    $("key-lock").style.display = "inline-block";
+    keyStatus("PIN vault created for YOUR ORIGINAL wallet " + bound.address.slice(0, 8) + "…" + bound.address.slice(-4) + " — same address, now self-custodial. In-app execution active.", "ok");
+    bootIdentity();
+  } catch (e) { m.textContent = e.message; m.className = "small bad"; }
+}
+/* The desk-era FALLBACK door — only when recovery is unavailable. For users
+   who never received an S… key AND cannot use the recovery door (plain
+   browser without Telegram's signature, custody sealed off). Explicit and
    consented by design: the secret is shown once and creation is refused
    until the user confirms saving it (enforced in vault-bind.js), the
    original wallet stays untouched, and a mesh.successor/v1 record ties the

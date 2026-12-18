@@ -44,6 +44,18 @@
  * Nothing on-chain is touched: the legacy wallet stays intact and readable,
  * the desk lane still serves it, and /link re-points the chat to the active
  * address so one identity follows the user across every environment.
+ *
+ * THE RECOVERY DOOR (the honest migration, added 2026-12): the successor
+ * door above still mints a new address — the CEO's directive is that old-era
+ * accounts "must be migrated and interact with the system as new wallet
+ * address users", i.e. they receive THE SECRET KEY OF THEIR ORIGINAL ADDRESS.
+ * The desk-era seeds live in platform layered custody (keylayer.ts), so the
+ * server can hand the user their ORIGINAL S… key — shown once — after
+ * Telegram-signature verification (initData HMAC, the same gate as every
+ * /api/telegram-app/* route). recoverLegacySecret() fetches it; the page
+ * then seals it with bindVault({ input: secret, existingAddr }) so the PIN
+ * vault unlocks the SAME address. No new address, no successor record.
+ * Every failure code maps to a page-side fallback (successor door, desk lane).
  */
 
 import {
@@ -71,7 +83,12 @@ export const CODES = {
   BAD_PIN: "VAULT_BIND_BAD_PIN",
   BAD_INPUT: "VAULT_BIND_BAD_INPUT",
   BAD_EXISTING: "VAULT_BIND_BAD_EXISTING",
+  NO_TELEGRAM: "VAULT_BIND_NO_TELEGRAM",
+  RECOVERY_UNAVAILABLE: "VAULT_BIND_RECOVERY_UNAVAILABLE",
 };
+
+/** The desk (Render monolith) that holds the layered-custody desk-era seeds. */
+export const DESK_API_BASE = "https://pesarail-web-n1rj.onrender.com";
 
 /** Short human form of an address: Gabc123…xyz789 */
 export function shortAddr(a) {
@@ -301,4 +318,74 @@ export async function inputIsMnemonic(input) {
   const kind = classifyInput(input);
   if (kind !== "words") return false;
   return validateMnemonic(String(input || "").trim().split(/\s+/).join(" "));
+}
+
+/* ---------------- the recovery door: the ORIGINAL key, shown once ----------------
+   Fetches the desk-era wallet's ORIGINAL S… secret from the desk (Render
+   monolith) under Telegram-signature proof. The page then seals it with
+   bindVault({ pin, input: secret, existingAddr: <address> }) so the PIN
+   vault unlocks the user's ORIGINAL address — never a new one.
+
+   @param {object} args
+   @param {string} [args.initData] raw window.Telegram.WebApp.initData — the
+          server verifies Telegram's HMAC; when blank the request cannot be
+          proven, so it is refused BEFORE any network round-trip.
+   @param {string} [args.apiBase] desk base URL (defaults to DESK_API_BASE)
+   @param {number} [args.timeoutMs] fetch timeout (default 20000 — Render
+          cold starts can be slow; a stuck request must never hang the page)
+   @returns {Promise<{address:string, secret:string, label?:string}>}
+   Throws VaultBindError with:
+     - NO_TELEGRAM           → no initData proof available (open inside Telegram)
+     - RECOVERY_UNAVAILABLE  → server said this wallet's original seed cannot
+       be re-shown (no_member / no_wallet / no_seed / unlock_failed /
+       derivation / rate_limited / auth / server) — the message carries the
+       server's user-facing text and `serverReason` carries the machine code. */
+export async function recoverLegacySecret({ initData, apiBase = DESK_API_BASE, timeoutMs = 20000 } = {}) {
+  const data = String(initData || "").trim();
+  if (!data) {
+    throw new VaultBindError(
+      CODES.NO_TELEGRAM,
+      "Key recovery needs Telegram's signature — open this page from the PesaRail app inside Telegram once (the key of your original wallet is released only to the verified account owner). From a plain browser, use 'Generate & save new key' instead, or ask the desk."
+    );
+  }
+  let res;
+  try {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      res = await fetch(String(apiBase).replace(/\/+$/, "") + "/api/telegram-app/legacy-secret", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": data },
+        body: JSON.stringify({ at: new Date().toISOString() }),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch (e) {
+    throw new VaultBindError(
+      CODES.RECOVERY_UNAVAILABLE,
+      "Could not reach the desk to recover your original key" +
+        (e && e.name === "AbortError" ? " (timed out — the desk may be waking up; try again in a minute)" : " (network error)") +
+        ". Your wallet on-chain is safe either way. Try again, or use 'Generate & save new key'."
+    );
+  }
+  let body = null;
+  try { body = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !body || !body.ok) {
+    const reason = (body && body.reason) || "server";
+    const text = (body && body.error) ||
+      (res.status === 401
+        ? "Telegram's signature was rejected — reopen this page from inside the Telegram app and try again."
+        : "The desk refused the recovery request (" + res.status + ").");
+    const err = new VaultBindError(CODES.RECOVERY_UNAVAILABLE, text);
+    err.serverReason = reason;
+    throw err;
+  }
+  const address = String(body.address || "").trim().toUpperCase();
+  const secret = String(body.secret || "").trim().toUpperCase();
+  if (!isGAddress(address) || !isSSeed(secret)) {
+    throw new VaultBindError(CODES.RECOVERY_UNAVAILABLE, "The desk returned malformed key material — the recovery was aborted. Nothing was bound. Try again, or use 'Generate & save new key'.");
+  }
+  return { address, secret, label: body.label || undefined };
 }

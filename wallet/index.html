@@ -141,6 +141,32 @@ a{color:#7dd3fc}
     <div id="create-msg" class="msg"></div>
   </div>
 
+  <!-- DESK-ERA RECOVERY: the ORIGINAL key, shown once -->
+  <div class="card" id="recover-card">
+    <h2>Never had a secret key (desk-era wallet)? Recover YOUR original key — same address</h2>
+    <p class="small mut">The first active addresses were created by the desk in the bot era — an S… key was never shown to you, so there is nothing to paste. The desk holds your original key in layered custody and releases <b>the secret key of YOUR ORIGINAL address, shown once</b>, after Telegram proves you are the account owner. Save it, seal it in a PIN vault, and the vault unlocks YOUR wallet. <b>No new address is created, ever.</b></p>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button id="btn-rec-start" class="amber">Recover my secret key — same address</button>
+    </div>
+    <div id="rec-out" style="display:none;margin-top:12px">
+      <div class="kv"><span class="k">your ORIGINAL address (no new one)</span><span class="v mono" id="rec-addr">—</span></div>
+      <div class="kv"><span class="k">secret key of that address (shown ONCE — keep offline)</span><span class="v mono" id="rec-secret">—</span></div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input id="rec-pin" type="password" placeholder="choose a PIN (4+ chars) — encrypts the key on this device" style="flex:1;min-width:240px" autocomplete="new-password">
+        <button id="btn-rec-vault">Save PIN vault for MY original wallet</button>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-rec-dl" class="ghost">Download encrypted backup</button>
+        <button id="btn-rec-gmail" class="ghost">Email it to me (Gmail)</button>
+      </div>
+      <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="rec-gmail-to" type="email" placeholder="your gmail address" style="max-width:280px">
+      </div>
+    </div>
+    <div id="rec-msg" class="msg"></div>
+    <p class="small mut" style="margin-top:8px">Recovery needs Telegram's signature, so open this page once from the PesaRail app inside Telegram (or use the mini app's <b>Recover my secret key</b> button). From a plain browser, create a vault with "Generate &amp; save new key" in the mini app instead — or ask the desk for a dual-control reveal.</p>
+  </div>
+
   <!-- RESTORE -->
   <div class="card">
     <h2>Restore on a new device</h2>
@@ -222,6 +248,7 @@ a{color:#7dd3fc}
 
 <script type="module">
 import * as K from "/js/mesh/wallet-kit.js";
+import * as VB from "/js/mesh/vault-bind.js";
 const HZ = "https://horizon.stellar.org";
 const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
 const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
@@ -384,8 +411,10 @@ function bindBackupButtons() {
       const env = requireEnv();
       const to = $("gmail-to").value.trim();
       if (!to) throw new Error("enter your gmail address first");
-      K.backupGmail(env, to);
-      msg("create-msg", "Gmail opened with the encrypted backup — press send. The file is useless without your PIN.", "ok");
+      const opened = K.backupGmail(env, to);
+      msg("create-msg", opened
+        ? "Gmail opened with the encrypted backup — press send. The file is useless without your PIN. No new tab? Tap 'Copy encrypted payload' and paste it into a new email."
+        : "Popup blocked — tap 'Copy encrypted payload' and paste it into a new email to yourself.", opened ? "ok" : "bad");
     } catch (e) { msg("create-msg", e.message, "bad"); }
   };
   $("btn-gdrive").onclick = async () => {
@@ -398,6 +427,61 @@ function bindBackupButtons() {
     } catch (e) { msg("create-msg", e.message, "bad"); }
   };
 }
+
+/* desk-era recovery — the ORIGINAL key, shown once (shared kernel vault-bind.js).
+   Works inside Telegram (the page carries Telegram's initData signature when
+   opened as a Telegram web app); refused with guidance from a plain browser. */
+let recPending = null; // { address, secret } of the ORIGINAL wallet — memory only
+$("btn-rec-start").onclick = async () => {
+  const m = $("rec-msg");
+  try {
+    msg("rec-msg", "asking the desk for YOUR original key (Telegram-verified)…");
+    const initData = (window.Telegram?.WebApp?.initData) || "";
+    const rec = await VB.recoverLegacySecret({ initData });
+    recPending = rec;
+    $("rec-addr").textContent = rec.address;
+    $("rec-secret").textContent = rec.secret;
+    $("rec-out").style.display = "block";
+    msg("rec-msg", "This is the secret key of YOUR ORIGINAL wallet — shown once. Save it offline, then set a PIN and seal the vault below. No new address was created.", "ok");
+  } catch (e) {
+    recPending = null;
+    $("rec-out").style.display = "none";
+    msg("rec-msg", e.message, "bad");
+  }
+};
+$("btn-rec-vault").onclick = async () => {
+  try {
+    if (!recPending) throw new Error("tap 'Recover my secret key' first");
+    const pin = $("rec-pin").value;
+    // bindVault re-verifies that this key derives exactly recPending.address —
+    // the vault can never bind a different address over the recovered identity.
+    const bound = await VB.bindVault({ pin, input: recPending.secret, existingAddr: recPending.address });
+    K.vaultStore(bound.env);
+    envelope = bound.env;
+    msg("rec-msg", "PIN vault saved for YOUR ORIGINAL wallet " + bound.address.slice(0, 10) + "…" + bound.address.slice(-6) + " — same address, now self-custodial. Take the backup below too.", "ok");
+    $("rec-secret").textContent = "••• saved in this device's encrypted vault";
+    // unlock straight into the live dashboard of the SAME address
+    const seed32 = await K.openEnvelope(bound.env, pin);
+    await unlock(seed32, "original wallet (recovered)");
+  } catch (e) { msg("rec-msg", e.message, "bad"); }
+};
+$("btn-rec-dl").onclick = () => {
+  try {
+    if (!envelope) throw new Error("save the PIN vault first");
+    K.backupDownload(envelope);
+  } catch (e) { msg("rec-msg", e.message, "bad"); }
+};
+$("btn-rec-gmail").onclick = () => {
+  try {
+    if (!envelope) throw new Error("save the PIN vault first");
+    const to = $("rec-gmail-to").value.trim();
+    if (!to) throw new Error("enter your gmail address first");
+    const opened = K.backupGmail(envelope, to);
+    msg("rec-msg", opened
+      ? "Gmail opened with the encrypted backup — press send. The file is useless without your PIN. No new tab? Tap 'Copy encrypted payload' in the create card and paste it into a new email."
+      : "Popup blocked — tap 'Copy encrypted payload' in the create card and paste it into a new email to yourself.", opened ? "ok" : "bad");
+  } catch (e) { msg("rec-msg", e.message, "bad"); }
+};
 
 /* restore */
 $("rt-pin").onclick = () => { $("rpane-pin").style.display = "block"; $("rpane-words").style.display = "none"; $("rt-pin").classList.add("on"); $("rt-words").classList.remove("on"); };
@@ -485,17 +569,42 @@ async function openDashboard(addr) {
     if (acc.balances?.length) rows = `<div class="kv" style="border-top:none"><span class="k"><b>portfolio value</b></span><span class="v"><b>${usdTxt(total)}</b></span></div>` + rows;
     else rows = `<p class="small mut">account not yet funded — fund it to activate</p>`;
     $("dash-bal").innerHTML = rows;
-    const pays = await (await fetch(`${HZ}/accounts/${a}/payments?limit=12&order=desc`)).json();
-    const recs = pays._embedded?.records || [];
-    let h = '<table><tr><th>when (UTC)</th><th>type</th><th>amount</th><th>direction</th><th></th></tr>';
-    for (const p of recs) {
-      const code = p.asset_type === "native" ? "XLM" : (p.asset_code || "?");
-      const dir = p.source_account === a ? "out ↗" : "in ↙";
-      const u = usdOf(code, p.amount);
-      h += `<tr onclick="window.open('https://stellar.expert/explorer/public/tx/${p.transaction_hash}','_blank')" style="cursor:pointer"><td>${esc((p.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(p.type)}</td><td>${fmt(p.amount)} ${esc(code)}${u > 0 ? '<br><span class="expl">' + usdTxt(u) + "</span>" : ""}</td><td>${dir}</td><td><a class="expl" target="_blank" rel="noopener" href="https://stellar.expert/explorer/public/tx/${p.transaction_hash}" onclick="event.stopPropagation()">explorer ↗</a></td></tr>`;
+    /* history: EVERY operation (payments, swaps, trades, trustlines,
+       account ops) with its exact explorer link — not just /payments,
+       which hid buys, sells and trustlines from the record. */
+    const opLabel = op => {
+      const t = String(op.type || "");
+      if (t === "payment") return "payment";
+      if (t.indexOf("path_payment") === 0) return "swap (path payment)";
+      if (t === "create_account") return "account funded on-chain";
+      if (t === "change_trust") return op.asset_code ? "trustline " + op.asset_code : "trustline";
+      if (t === "allow_trust") return "trustline flag";
+      if (t.indexOf("offer") >= 0) return "trade — order on the book";
+      if (t === "set_options") return "account settings";
+      if (t === "account_merge") return "account merged";
+      if (t.indexOf("claimable") >= 0) return "claimable balance";
+      if (t === "inflation") return "inflation claim";
+      return t.replace(/_/g, " ");
+    };
+    const opAmount = op => {
+      if (op.amount != null) return { amt: op.amount, code: op.asset_type === "native" ? "XLM" : (op.asset_code || op.asset_type || "") };
+      if (op.type === "create_account" && op.starting_balance != null) return { amt: op.starting_balance, code: "XLM" };
+      if (op.type === "change_trust" && op.limit != null) return { amt: op.limit === "922337203685.4775807" ? "max" : op.limit, code: op.asset_code || "" };
+      return null;
+    };
+    const ops = ((await (await fetch(`${HZ}/accounts/${a}/operations?limit=25&order=desc`)).json())?._embedded?.records) || [];
+    let h = '<table><tr><th>when (UTC)</th><th>activity</th><th>amount</th><th>direction</th><th></th></tr>';
+    for (const o of ops) {
+      const oa = opAmount(o);
+      const code = oa ? oa.code : "";
+      const numeric = oa && Number.isFinite(Number(oa.amt));
+      const u = numeric ? usdOf(code, oa.amt) : 0;
+      const dir = o.source_account === a ? "out ↗" : "in ↙";
+      const link = o.transaction_hash ? `https://stellar.expert/explorer/public/tx/${o.transaction_hash}` : `https://stellar.expert/explorer/public/account/${a}`;
+      h += `<tr onclick="window.open('${link}','_blank')" style="cursor:pointer"><td>${esc((o.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${esc(opLabel(o))}</td><td>${oa ? esc(fmt(oa.amt)) + (code ? " " + esc(code) : "") : "—"}${u > 0 ? '<br><span class="expl">' + usdTxt(u) + "</span>" : ""}</td><td>${dir}</td><td><a class="expl" target="_blank" rel="noopener" href="${link}" onclick="event.stopPropagation()">explorer ↗</a></td></tr>`;
     }
     h += "</table>";
-    $("dash-hist").innerHTML = recs.length ? h : '<p class="small mut">no payments yet</p>';
+    $("dash-hist").innerHTML = ops.length ? h : '<p class="small mut">no activity yet</p>';
     $("dash").style.display = "block";
     msg("unlock-msg", "Live from the ledger.", "ok");
   } catch (e) {
@@ -590,8 +699,12 @@ window.kitWithdraw = async memo => {
   } catch (e) { msg("act-msg", e.message, "bad"); }
 };
 
-/* boot: load device vault presence */
+/* boot: load device vault presence — and bind the backup buttons so "email
+   it to me / download / Drive" work at any time a wallet exists on this
+   device (freshly created, pending, or restored from the device vault),
+   not only right after the create flow. */
 if (K.vaultLoad()) envelope = K.vaultLoad();
+bindBackupButtons();
 </script>
 </body>
 </html>
