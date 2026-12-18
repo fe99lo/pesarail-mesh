@@ -337,13 +337,15 @@ $("btn-mnemonic").onclick = async () => {
 /* import pane → present immediately on click of the main create button when pane active */
 $("import-secret").addEventListener("change", async () => {
   try {
-    const v = $("import-secret").value.trim();
+    const v = $("import-secret").value.trim().toUpperCase();
     if (!v) return;
     await ensureNacl();
     const km = K.createKeyFromSecret(v);
     $("import-secret").value = "";
     await presentKey(km, false);
-    msg("create-msg", "Key imported — it never left this device. Save the PIN vault and take a backup.", "ok");
+    const prev = K.vaultLoad();
+    msg("create-msg", "Key imported — it never left this device. Save the PIN vault and take a backup." +
+      (prev && prev.address !== km.address ? " NOTE: this device already holds a vault for " + prev.address.slice(0, 10) + "…" + prev.address.slice(-6) + " — saving the new one replaces it (on-chain wallets are unaffected)." : ""), "ok");
   } catch (e) { msg("create-msg", "import failed: " + e.message, "bad"); }
 });
 
@@ -353,6 +355,13 @@ function bindBackupButtons() {
     try {
       const pin = $("pin").value;
       if (!pendingKey) throw new Error("create a wallet first");
+      // identity guard: replacing an existing vault for a DIFFERENT address
+      // is always explicit — never a silent swap of which address unlocks
+      const prev = K.vaultLoad();
+      if (prev && prev.address !== pendingKey.address) {
+        const ok = confirm("This device already holds a PIN vault for " + prev.address.slice(0, 10) + "…" + prev.address.slice(-6) + ".\n\nSaving now replaces it with a vault for " + pendingKey.address.slice(0, 10) + "…" + pendingKey.address.slice(-6) + ".\n\nYour wallets on-chain are unaffected either way. Continue?");
+        if (!ok) return;
+      }
       envelope = await K.sealEnvelope(pendingKey.seed32, pendingKey.address, pin);
       K.vaultStore(envelope);
       msg("create-msg", "Vault saved on this device. Unlock it any time with the PIN — and take an off-device backup too.", "ok");
