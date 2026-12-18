@@ -334,12 +334,15 @@ export const VAULT_MANUAL =
   `1 • Open the PESA App (button below — or the Menu button).\n` +
   `2 • On Home, find the card "Your key — act in-app, no bot needed".\n` +
   `3 • Under "First time here? No PIN yet?" choose a PIN (4+ characters).\n` +
-  `4 • Paste your existing S… secret to wrap it — or leave it blank to generate a fresh wallet. Existing users: paste YOUR S… key so the vault unlocks your ORIGINAL wallet, never a new address.\n` +
-  `5 • Tap "Create PIN vault here". Done — every action now signs in-app.\n\n` +
+  `4 • Paste YOUR S… secret or your 24 words, then tap "Create PIN vault here". The rule is now ENFORCED in code (js/mesh/vault-bind.js): with your linked address present, the vault wraps only the key that opens exactly that address — a blank key is refused, because it would mint a different address. Only brand-new users with no linked wallet may start blank.\n` +
+  `5 • Done — every action now signs in-app, and the PIN always unlocks your ORIGINAL wallet.\n\n` +
   `Unlock / lock\n` +
   `• Unlock: type your PIN in the PIN box → "Unlock vault".\n` +
   `• Paste-lane: no vault? Paste your S… key once — it stays in memory only, never stored, never sent.\n` +
   `• Lock: "Lock key" scrubs the key from memory.\n\n` +
+  `Wrong address in the vault, or forgot the PIN? (the repair door)\n` +
+  `• Unlock now cross-checks the vault against your linked address and warns loudly instead of silently moving a different wallet.\n` +
+  `• "Reset vault" (in the app's key card) clears only that device's encrypted envelope — your wallet on-chain is untouched. Re-create the vault with your S… secret or 24 words.\n\n` +
   `Backups (do this the day you enable it)\n` +
   `• Wallet page (button below) → "Download backup file" — the encrypted file is useless without your PIN.\n` +
   `• Email it to yourself via Gmail or drop it in your Google Drive from the same page.\n` +
@@ -347,6 +350,7 @@ export const VAULT_MANUAL =
   `Rules that keep you safe\n` +
   `• The PIN never leaves your device. Nobody — not even PesaRail — can recover it.\n` +
   `• The vault is per-device: enable it again on any new device (same PIN or a new one).\n` +
+  `• A vault can never replace your linked address — enforced in code, in every environment (miniapp, website, this leg).\n` +
   `• Money lives on-chain; the vault only holds the key. Lose a device WITHOUT a backup and /link G… keeps your dashboard readable — your funds are spendable the moment you recover the key.\n\n` +
   `Skip it? Totally fine — the desk lane still settles for you; the vault just makes everything instant and self-custodial.`;
 
