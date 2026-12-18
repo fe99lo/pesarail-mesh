@@ -9,6 +9,7 @@ import {
   balancesText, pricesText, marketText, historyText, statsText, attestationText,
   welcomeText, VAULT_MANUAL, SCREENS, mainKeyboard, actionKeyboard, screenUrl,
   newClaimCode, newClaimId, buildClaimFile, stripEnvelopeForDelivery, gatewayHelpText,
+  buildReplySync, buildReplyLive, routeCommand,
 } from "./tg-relay.mjs";
 
 const G1 = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M"; // PESA issuer (valid strkey)
@@ -282,4 +283,72 @@ test("VAULT_MANUAL now leads desk-era users to the Special Gateway", () => {
   assert.match(VAULT_MANUAL, /SPECIAL GATEWAY door/);
   assert.match(VAULT_MANUAL, /\/gateway/);
   assert.match(VAULT_MANUAL, /YOUR ORIGINAL ADDRESS/);
+});
+
+/* ---------- the ROUTER: static → live → honest unknown ------------------- */
+/* Regression for the reported bug: "/gateway → That command is not one of
+ * mine yet". The old dispatch was `buildReplySync(ctx) || buildReplyLive(ctx)`
+ * with a static default — the live lane (/balance /history /stats
+ * /attestation /bridge /gateway) was unreachable dead code forever. */
+
+const bareCtx = (cmd, arg = "") => ({
+  cmd, arg, chat: "424242",
+  username: "tester", displayName: "Tester",
+  registry: new Registry(),
+  prices: { map: new Map(), kesPerUsd: 0, updatedAt: "" },
+});
+
+const LIVE_COMMANDS = ["balance", "history", "stats", "attestation", "bridge", "gateway"];
+
+test("router: the static lane hands every live command through (returns null)", () => {
+  for (const c of LIVE_COMMANDS) {
+    assert.equal(buildReplySync(bareCtx(c)), null, `/${c} must fall through to the live lane`);
+  }
+});
+
+test("router: /gateway reaches its real handler — the Special Gateway lane answers", async () => {
+  const reply = await routeCommand(bareCtx("gateway"));
+  // With GATEWAY_PAT set the lane arms the claim; without it the handler
+  // answers honestly ("not armed"). Either way the point is proven: /gateway
+  // is NO LONGER swallowed by the "not one of mine yet" dead end.
+  assert.match(reply.text, /gateway/i);
+  assert.doesNotMatch(reply.text, /not one of mine yet/);
+});
+
+test("router: static commands still answer (menu is the full list)", async () => {
+  const reply = await routeCommand(bareCtx("menu"));
+  assert.match(reply.text, /Welcome/);
+  assert.match(reply.text, /\/gateway/); // the list advertises the Special Login
+  assert.match(reply.text, /\/vault/);
+  const buy = await routeCommand(bareCtx("buy"));
+  assert.match(buy.text, /Buy PESA/);
+});
+
+test("router: unknown commands still get the honest /menu answer", async () => {
+  const reply = await routeCommand(bareCtx("nosuchcmd"));
+  assert.match(reply.text, /not one of mine yet/);
+  assert.match(reply.text, /\/menu/);
+  assert.ok(reply.keyboard, "unknown-command answer carries the main keyboard");
+});
+
+test("router: EVERY registered COMMAND has a handler (static, live, or alias)", async () => {
+  // Mirrors the COMMANDS registry in tg-relay.mjs — the CEO-facing /menu list.
+  const registered = [
+    "start", "menu", "help", "app", "mywallet", "buy", "sell", "trade", "send",
+    "swap", "stake", "withdraw", "balance", "history", "prices", "market",
+    "stats", "attestation", "bridge", "vault", "gateway", "link", "unlink",
+    "whoami", "id",
+  ];
+  const staticOwned = ["start", "star", "help", "menu", "app", "miniapp", "buy",
+    "sell", "trade", "send", "swap", "stake", "withdraw", "unstake", "mywallet",
+    "prices", "market", "vault", "link", "unlink", "whoami", "id"];
+  for (const c of registered) {
+    if (LIVE_COMMANDS.includes(c)) {
+      assert.equal(buildReplySync(bareCtx(c)), null, `/${c} is a live command`);
+      assert.equal(typeof buildReplyLive, "function");
+    } else {
+      assert.notEqual(buildReplySync(bareCtx(c)), null, `/${c} must have a static handler`);
+    }
+    assert.ok(staticOwned.includes(c) || LIVE_COMMANDS.includes(c), `/${c} unhandled`);
+  }
 });

@@ -64,6 +64,8 @@ const GATEWAY_URL = `${MESH}/gateway/`;
 
 const COMMANDS = [
   { command: "start", description: "Welcome — the whole PesaRail app in one bot" },
+  { command: "menu", description: "Everything I answer — the full list" },
+  { command: "help", description: "Everything I answer — the full list" },
   { command: "app", description: "Open the PESA App (full UI)" },
   { command: "mywallet", description: "Your wallet — the original one, linked once" },
   { command: "buy", description: "Buy PESA — live wall, signed in the app" },
@@ -471,8 +473,27 @@ export function buildReplySync(ctx) {
     case "id":
       return { text: `🪪 Your mesh identity on this relay node: chat ${ctx.chat}\n${addr ? `Linked address: ${addr}` : "No address linked yet — /link G…"}\nThe same address is your wallet on rectangle.co.ke, in the mini app and here.`, keyboard: mainKeyboard() };
     default:
-      return { text: `That command is not one of mine yet — /menu lists everything I answer. Free text works too: type a question and the desk reads this chat.`, keyboard: mainKeyboard() };
+      // NOT a static command. Everything the live lane owns (/balance, /history,
+      // /stats, /attestation, /bridge, /gateway) and unknown commands fall
+      // through to routeCommand() below. Returning null here is what keeps the
+      // live commands reachable — a static default would swallow them forever.
+      return null;
   }
+}
+
+/* The ONE dispatch point. Static reply first, live lane second, honest
+ * unknown-command answer last. A live lane that throws (Horizon hiccup, mesh
+ * fetch failure) propagates to the loop's catch — the member still gets the
+ * "snag" reply, never silence. */
+export async function routeCommand(ctx) {
+  const sync = buildReplySync(ctx);
+  if (sync) return sync;
+  const live = await buildReplyLive(ctx);
+  if (live) return live;
+  return {
+    text: `That command is not one of mine yet — /menu lists everything I answer. Free text works too: type a question and the desk reads this chat.`,
+    keyboard: mainKeyboard(),
+  };
 }
 
 /* Live-data commands (Horizon / mesh fetches) — async. */
@@ -494,8 +515,14 @@ export async function buildReplyLive(ctx) {
   if (cmd === "history") {
     const target = validStrkeyG(arg) ? arg.trim() : addr;
     if (!target) return { text: `No address linked. /link GXXXX… first (or /history GXXXX…).`, ...mainKb };
-    const ops = await horizon(`/accounts/${target}/operations?limit=10&order=desc`);
-    return { text: historyText(ops._embedded?.records || []), ...mainKb };
+    try {
+      const ops = await horizon(`/accounts/${target}/operations?limit=10&order=desc`);
+      return { text: historyText(ops._embedded?.records || []), ...mainKb };
+    } catch (e) {
+      // Unfunded address: Horizon 404s — an honest read beats a generic snag.
+      if (String(e.message).includes("404")) return { text: `That account is not on mainnet yet — nothing to show. Fund it to activate; the address itself is fine and nothing is lost.`, ...mainKb };
+      throw e;
+    }
   }
   if (cmd === "stats" || cmd === "attestation") {
     const att = await fetch(`${MESH}/data/attestation.json?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) }).then(r => r.json()).catch(() => ({}));
@@ -804,12 +831,18 @@ export async function tgCall(token, method, body = {}, timeoutMs = 15_000) {
 }
 
 async function tgSend(token, chatId, reply) {
-  await tgCall(token, "sendMessage", {
+  const sent = await tgCall(token, "sendMessage", {
     chat_id: chatId,
     text: reply.text,
     disable_web_page_preview: true,
     reply_markup: reply.keyboard,
   });
+  if (!sent && reply.keyboard) {
+    // Markup was rejected (e.g. web_app buttons are private-chat-only, so a
+    // group chat refuses them) or Telegram hiccuped — the TEXT must still
+    // land. Retry bare so an answer never dies on its buttons.
+    await tgCall(token, "sendMessage", { chat_id: chatId, text: reply.text, disable_web_page_preview: true });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -912,7 +945,7 @@ async function main() {
           };
           if (parsed.cmd === "link") { const r = registry.link(chat, parsed.arg); registryDirty = registryDirty || r.changed; ctx.linkResult = { text: r.message, keyboard: mainKeyboard() }; }
           if (parsed.cmd === "unlink") { const r = registry.unlink(chat); registryDirty = registryDirty || r.changed; ctx.linkResult = { text: r.message, keyboard: mainKeyboard() }; }
-          reply = buildReplySync(ctx) || (await buildReplyLive(ctx));
+          reply = await routeCommand(ctx);
         }
         await tgSend(TOKEN, chat, reply);
         answered++;
