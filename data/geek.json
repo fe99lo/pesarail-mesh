@@ -1,8 +1,8 @@
 {
   "engine": "geek",
-  "version": 1,
+  "version": 2,
   "claimVersion": "GEEK1",
-  "treasury": "",
+  "treasury": "GAPA2CVKZFFOVFKTU7MVHWLW6PNW6AKIL4ZBOBPI3DHJYKO7NL7J723Q",
   "asset": { "code": "PESA", "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" },
   "rules": {
     "perScorePesa": 0.002,
@@ -11,5 +11,6 @@
     "dailyCapPesaTreasury": 2000
   },
   "gdrive": { "clientId": "" },
-  "note": "CEO: set 'treasury' to the geek rewards treasury G-address and seal GEEK_TREASURY_SECRET in repo secrets. Until both are set the engine runs DRY-RUN: it records payout plans in data/geek/paid.jsonl with status=pending and signs nothing. Google Drive backups: set gdrive.clientId to the site's Google OAuth client id (origin https://rectangle.co.ke)."
+  "settlementNode": "fe99lo/PesaRail geek-settle.yml (the private monolith signs with the sealed custody seed — the public mesh never holds a key)",
+  "note": "Treasury = the PESA distribution custody (GAPA2CVK…723Q). Players sign a GEEK1|game|pesa|nonce claim memo as a 0.0000001 XLM payment to this address; the settlement node on the private monolith (geek-settle.yml, PESARAIL_DISTRIBUTION_SEED, custody-gated: the seed must derive exactly this address) pays PESA to the player's address. Caps: 50 PESA/player/day, 2000 PESA/day total. Google Drive backups: set gdrive.clientId to the site's Google OAuth client id (origin https://rectangle.co.ke)."
 }

@@ -144,6 +144,10 @@ async function main() {
         return s;
       };
       const treasAddr = enc(pub32);
+      // CUSTODY GATE — the sealed seed must derive EXACTLY the configured
+      // treasury before any signature happens (the treasury-ops pattern).
+      // A stale/mismatched seed can never move funds by accident.
+      if (treasAddr !== cfg.treasury) throw new Error("GEEK_TREASURY_SECRET derives " + treasAddr.slice(0, 12) + "… but data/geek.json treasury is " + cfg.treasury.slice(0, 12) + "… — refusing to sign (gated)");
       const seq = await txMod.accountSequence(treasAddr);
       if (seq === null) throw new Error("treasury account not funded");
       function decodeG(g) {
