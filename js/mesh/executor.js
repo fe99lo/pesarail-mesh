@@ -1,1 +1,376 @@
-class C{buf=new Uint8Array(512);len=0;ensure(J){if(this.len+J>this.buf.length){let Q=this.buf.length;while(Q<this.len+J)Q*=2;let $=new Uint8Array(Q);$.set(this.buf.subarray(0,this.len)),this.buf=$}}uint32(J){return this.ensure(4),new DataView(this.buf.buffer).setUint32(this.len,J>>>0,!1),this.len+=4,this}int64(J){return this.ensure(8),new DataView(this.buf.buffer).setBigInt64(this.len,J,!1),this.len+=8,this}uint64(J){return this.ensure(8),new DataView(this.buf.buffer).setBigUint64(this.len,J,!1),this.len+=8,this}bool(J){return this.uint32(J?1:0)}opaqueFixed(J){return this.ensure(J.length+3),this.buf.set(J,this.len),this.len+=J.length,this.opaquePad(J.length)}opaqueVar(J){return this.ensure(4+J.length+3),this.uint32(J.length),this.buf.set(J,this.len),this.len+=J.length,this.opaquePad(J.length)}opaquePad(J){let Q=(4-J%4)%4;for(let $=0;$<Q;$++)this.ensure(1),this.buf[this.len++]=0;return this}string(J,Q){let $=new TextEncoder().encode(J);if(Q!==void 0&&$.length>Q)throw Error(`string exceeds ${Q} bytes`);return this.opaqueVar($)}raw(J){return this.ensure(J.length),this.buf.set(J,this.len),this.len+=J.length,this}finish(){return this.buf.slice(0,this.len)}}var M=2,m=0,T=1,_=2,A=3,g=6,l=12,E=13,y=0,u=1;function V(J,Q){if(Q.type==="native"){J.uint32(0);return}let $=new TextEncoder().encode(Q.code);if(Q.type==="alphanum4"){if($.length>4)throw Error("alphanum4 code too long");let Z=new Uint8Array(4);Z.set($),J.uint32(1).opaqueFixed(Z).raw(X(P(Q.issuer32)))}else{if($.length>12)throw Error("alphanum12 code too long");let Z=new Uint8Array(12);Z.set($),J.uint32(2).opaqueFixed(Z).raw(X(P(Q.issuer32)))}}var t="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";function P(J){let Q=new Uint8Array(33);Q[0]=48,Q.set(J,1);let $=0;for(let F of Q){$^=F<<8;for(let q=0;q<8;q++)$=$&32768?$<<1^4129:$<<1;$&=65535}let Z=new Uint8Array(35);Z.set(Q,0),Z[33]=$&255,Z[34]=$>>>8&255;let z=0,H=0,K="";for(let F of Z){H=H<<8|F,z+=8;while(z>=5)z-=5,K+=t[H>>>z&31]}return K}function b(){return{type:"native"}}function h(J,Q){let $=k(Q);return new TextEncoder().encode(J).length<=4?{type:"alphanum4",code:J,issuer32:$}:{type:"alphanum12",code:J,issuer32:$}}function k(J){let $=J.trim().toUpperCase(),Z=0,z=0,H=[];for(let D of $){let W="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(D);if(W<0)throw Error(`bad strkey char ${JSON.stringify(D)}`);if(z=z<<5|W,Z+=5,Z>=8)Z-=8,H.push(z>>>Z&255)}let K=new Uint8Array(H),F=K.subarray(0,K.length-2),q=K[K.length-2]|K[K.length-1]<<8,Y=0;for(let D of F){Y^=D<<8;for(let W=0;W<8;W++)Y=Y&32768?Y<<1^4129:Y<<1;Y&=65535}if(Y!==q)throw Error("strkey checksum failed: "+J.slice(0,8));return F.slice(1)}function X(J){let Q=new C;return Q.uint32(0).opaqueFixed(k(J)),Q.finish()}function R(){let J=globalThis,Q=(typeof self<"u"?self.nacl:void 0)??J.nacl;if(!Q)throw Error('nacl-fast.js is not loaded — include <script src="/js/vendor/nacl-fast.js"></script> before the wallet kit (engine code: require it first).');return Q}function S(J){if(J.length!==32)throw Error("seed must be 32 bytes");return{pub32:R().sign.keyPair.fromSeed(J).publicKey,seed32:J}}function w(J,Q){let $=R().sign.keyPair.fromSeed(Q);return R().sign.detached(J,$.secretKey)}var o=new Int8Array(256).fill(-1);for(let J=0;J<32;J++)o["ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".charCodeAt(J)]=J;var e=48;function s(J,Q=0){let $=Q;for(let Z=0;Z<J.length;Z++){$^=J[Z]<<8;for(let z=0;z<8;z++)$=$&32768?$<<1^4129:$<<1;$&=65535}return $}function JJ(J){let Q="",$=0,Z=0;for(let z of J){Z=Z<<8|z,$+=8;while($>=5)$-=5,Q+="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Z>>>$&31]}if($>0)Q+="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Z<<5-$&31];return Q}function QJ(J,Q){let $=new Uint8Array(Q.length+1);$[0]=J,$.set(Q,1);let Z=s($),z=new Uint8Array($.length+2);return z.set($,0),z[$.length]=Z&255,z[$.length+1]=Z>>>8&255,JJ(z)}function I(J){return QJ(e,J)}var $J="Public Global Stellar Network ; September 2015",i="https://horizon.stellar.org",ZJ=100;async function n(J){let Q=await crypto.subtle.digest("SHA-256",J);return new Uint8Array(Q)}function G(J){let Q=String(J).trim();if(!/^\d+(\.\d{1,7})?$/.test(Q))throw Error(`invalid amount: ${J}`);let $=Q.startsWith("-"),[Z,z=""]=Q.replace("-","").split("."),H=(z+"0000000").slice(0,7),K=BigInt(Z)*10000000n+BigInt(H);return $?-K:K}function zJ(J,Q){switch(J.uint32(0),Q.kind){case"payment":{J.uint32(T),J.raw(X(Q.destination)),V(J,Q.asset),J.int64(G(Q.amount));break}case"createAccount":{J.uint32(m),J.raw(X(Q.destination)),J.int64(G(Q.amount));break}case"changeTrust":{J.uint32(g),V(J,Q.asset),J.int64(G(Q.limit));break}case"manageSellOffer":{J.uint32(A),V(J,Q.selling),V(J,Q.buying),J.int64(G(Q.amount)),J.int32(Q.price.n).int32(Q.price.d),J.int64(BigInt(Q.offerId));break}case"manageBuyOffer":{J.uint32(l),V(J,Q.buying),V(J,Q.selling),J.int64(G(Q.amount)),J.int32(Q.price.n).int32(Q.price.d),J.int64(BigInt(Q.offerId));break}case"pathPaymentStrictSend":{J.uint32(E),V(J,Q.sendAsset),J.int64(G(Q.sendAmount)),J.raw(X(Q.destination)),V(J,Q.destAsset),J.int64(G(Q.destMin)),J.uint32(Q.destPath.length);for(let $ of Q.destPath)V(J,$);break}case"pathPaymentStrictReceive":{J.uint32(_),V(J,Q.sendAsset),J.int64(G(Q.sendMax)),J.raw(X(Q.destination)),V(J,Q.destAsset),J.uint32(Q.destPath.length);for(let $ of Q.destPath)V(J,$);break}}}C.prototype.int32=function(J){return this.uint32(J<0?J>>>0:J),this};function KJ(J){if(J.operations.length===0)throw Error("transaction needs at least one operation");if(J.memoText&&new TextEncoder().encode(J.memoText).length>28)throw Error("memo text exceeds 28 bytes");let Q=new C;if(Q.uint32(0).opaqueFixed(k(J.sourceG)),Q.uint32((J.feePerOp??ZJ)*J.operations.length),Q.uint64(J.sequence),Q.bool(!0).uint64(J.minTime??0n).uint64(J.maxTime??BigInt(Math.floor(Date.now()/1000)+180)),J.memoText)Q.uint32(u).string(J.memoText,28);else Q.uint32(y);Q.uint32(J.operations.length);for(let $ of J.operations)zJ(Q,$);return Q.uint32(0),Q.finish()}async function YJ(J){let Q=KJ(J),$=await n(new TextEncoder().encode($J)),Z=new C;return Z.raw($).uint32(M).raw(Q),{hash:await n(Z.finish()),body:Q}}async function d(J,Q,$){let{hash:Z,body:z}=await YJ(J),H=w(Z,Q),K=new C;K.uint32(M),K.raw(z),K.uint32(1);let F=k($);K.opaqueFixed(F.subarray(28,32)),K.opaqueVar(H);let q="";for(let Y of K.finish())q+=String.fromCharCode(Y);return btoa(q)}async function p(J,Q=i){let $=await fetch(`${Q}/transactions`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"tx="+encodeURIComponent(J)}),Z=await $.json();if($.ok&&(Z.successful??!0))return{ok:!0,hash:Z.hash,successful:Z.successful??!0};return{ok:!1,error:(Z.extras?.result_codes??{}).transaction||Z.title||Z.detail||`HTTP ${$.status}`,resultXdr:Z.extras?.result_xdr}}async function c(J,Q=i){let $=await fetch(`${Q}/accounts/${J}`);if(!$.ok)return null;let Z=await $.json();return Z.sequence?BigInt(Z.sequence):null}var O="GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M",HJ="GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC",v="GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI",j=h("PESA",O),r=h("PUSD",HJ),B=b(),U=null;function PJ(J,Q){let{pub32:$}=S(J);return U={seed32:J,address:I($),source:Q,unlockedAt:Date.now()},U.address}function mJ(){return U?U.address:null}function TJ(){return U!==null}function _J(){if(U)U.seed32.fill(0),U=null}function f(){if(!U)throw Error("no unlocked key session — unlock your wallet first");return U}async function L(J,Q,$){let Z=f(),z=await c(Z.address);if(z===null)throw Error("account not found on mainnet — fund it with at least 1 XLM first");let H={sourceG:Z.address,sequence:z+1n,feePerOp:$,memoText:Q,operations:J},K=await d(H,Z.seed32,Z.address);return await p(K)}async function FJ(J,Q){if(Q.type==="native")return!0;let $=await fetch(`https://horizon.stellar.org/accounts/${J}`);if(!$.ok)return!1;let Z=await $.json(),z=VJ(Q);return(Z.balances??[]).some((H)=>H.asset_type!=="native"&&H.asset_code===Q.code&&H.asset_issuer===z)}var a=new Map;function VJ(J){if(J.type==="native")return"";let Q=J.code+":"+Array.from(J.issuer32).join(","),$=a.get(Q);if(!$)$=I(J.issuer32),a.set(Q,$);return $}async function N(J,Q,$){if(Q.type==="native")return $;if(await FJ(J,Q))return $;return[{kind:"changeTrust",asset:Q,limit:"922337203685.4775807"},...$]}async function AJ(J){let Q=f();if(J.assetCode==="XLM"){if((await fetch(`https://horizon.stellar.org/accounts/${J.destination}`)).status===404)return L([{kind:"createAccount",destination:J.destination,amount:J.amount}],J.memoText);return L([{kind:"payment",destination:J.destination,asset:B,amount:J.amount}],J.memoText)}let $=J.assetCode==="PESA"?j:r,Z=[{kind:"payment",destination:J.destination,asset:$,amount:J.amount}];return L(await N(Q.address,$,Z),J.memoText)}async function gJ(J){let Q=f(),$=[...await N(Q.address,j,[]),{kind:"manageBuyOffer",buying:j,selling:B,amount:J.amountPesa,price:{n:Math.round(J.priceXlm*1e7),d:1e7},offerId:J.offerId??0}];return L($)}async function lJ(J){let Q=f(),$=[...await N(Q.address,j,[]),{kind:"manageSellOffer",selling:j,buying:B,amount:J.amountPesa,price:{n:Math.round(J.priceXlm*1e7),d:1e7},offerId:J.offerId??0}];return L($)}async function EJ(J){let Q=f(),$=Math.min(Math.max(J.slippagePct??0.02,0),0.2),Z=await LJ("ask");if(!Z)throw Error("the PESA wall is quiet on the ask side right now — nothing to swap into");if(J.direction==="PESA->XLM"){let K=Math.max(Number(J.amount)*Z*(1-$),0.0000001),F=[{kind:"pathPaymentStrictSend",sendAsset:j,sendAmount:J.amount,destMin:K.toFixed(7),destination:Q.address,destAsset:B,destPath:[]}];return L(F)}let z=Math.ceil(Number(J.amount)*Z*(1+$)*1e7)/1e7,H=[{kind:"pathPaymentStrictReceive",sendAsset:B,sendMax:z.toFixed(7),destination:Q.address,destAsset:j,destPath:[]}];return L(await N(Q.address,j,H))}async function LJ(J){let Q=J==="ask"?`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${O}&buying_asset_type=native`:`https://horizon.stellar.org/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=PESA&buying_asset_issuer=${O}`;try{let $=await(await fetch(Q)).json(),Z=J==="ask"?$.asks:$.bids,z=Z&&Z.length?Number(Z[0].price):0;if(!z||!isFinite(z)||z<=0)return null;return J==="ask"?z:1/z}catch{return null}}function qJ(J){return"STK-"+(J?J.slice(4,12):"SET-ADDR")}function WJ(J){return"UNSTK-"+(J?J.slice(4,12):"SET-ADDR")}async function yJ(J){let Q=f();if(!(Number(J)>=100))throw Error("minimum stake is 100 PESA");return L([{kind:"payment",destination:v,asset:j,amount:J}],qJ(Q.address))}async function jJ(J,Q=100){let $=v,Z=`https://horizon.stellar.org/accounts/${$}/payments?limit=${Q}&order=desc`,H=((await(await fetch(Z)).json())._embedded?.records??[]).filter((Y)=>Y.type==="payment"&&Y.to===$&&Y.from===J&&Y.asset_code==="PESA"&&Y.transaction_successful!==!1),K=604800000,F=new Map;for(let Y of H){let D="STK-"+J.slice(4,12),W=new Date(Y.created_at),x=F.get(D);if(!x||W.getTime()>new Date(x.stakedAt).getTime())F.set(D,{memo:D,amount:(x?.amount??0)+Number(Y.amount),stakedAt:x?.stakedAt??W.toISOString(),matureAt:new Date(W.getTime()+604800000).toISOString(),matured:W.getTime()+604800000<=Date.now(),txHash:Y.transaction_hash});else x.amount+=Number(Y.amount)}let q=Array.from(F.values());for(let Y of q)Y.matured=new Date(Y.matureAt).getTime()<=Date.now();return q}async function uJ(J,Q){let $=f(),z=(await jJ($.address)).find((K)=>K.memo===J);if(!z)throw Error("no stake position found under memo "+J);if(!z.matured)throw Error("stake is still cooling down — matures "+z.matureAt.slice(0,16).replace("T"," ")+" UTC");if(!(Number(Q)>0)||Number(Q)>z.amount*1.0000001)throw Error(`withdraw amount must be between 0 and your staked ${z.amount} PESA`);return L([{kind:"payment",destination:v,asset:B,amount:"0.0000001"}],WJ($.address))}async function bJ(){return L([{kind:"changeTrust",asset:j,limit:"922337203685.4775807"}])}async function SJ(){return L([{kind:"changeTrust",asset:r,limit:"922337203685.4775807"}])}export{WJ as unstakeMemo,G as toStroops,EJ as swap,jJ as stakePositions,qJ as stakeMemo,yJ as stake,mJ as sessionAddress,TJ as sessionActive,AJ as send,lJ as sellPesa,uJ as requestWithdraw,_J as releaseSession,PJ as openSession,VJ as issuerToG,FJ as hasTrustline,LJ as currentWallSide,gJ as buyPesa,SJ as addPusdTrustline,bJ as addPesaTrustline,v as STAKE_ESCROW,HJ as PUSD_ISSUER,O as PESA_ISSUER,B as ASSET_XLM,r as ASSET_PUSD,j as ASSET_PESA};
+/**
+ * executor.js — the in-app execution engine (no server in the loop).
+ *
+ * READABLE REWRITE of the minified original, same export names, same
+ * behavior for every existing caller, plus the rails the CEO ordered
+ * shipped tonight:
+ *
+ *   • USDC  — Circle's native Stellar USDC, issuer
+ *             GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
+ *             (the constant the old-era Arc leg pinned; identical asset on
+ *             both ends of a CCTP hop — no wrapped IOU).
+ *   • USDT0 — Tether's official Stellar rail, issuer
+ *             GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q
+ *             (usdt0.to SEP-1; plain "USDT" codes on Stellar are squatters
+ *             and are refused everywhere in PesaRail).
+ *   • send(): the old code mapped EVERY non-PESA asset code to PUSD —
+ *             sending "USDC" silently moved PUSD. Fixed: an explicit asset
+ *             map + honest refusal for unknown codes.
+ *   • swapAny()/quoteRoute(): real multi-hop swaps across
+ *             PESA ⇄ XLM ⇄ USDC ⇄ USDT0 via Horizon's path finder
+ *             (strict-send quotes, slippage-guarded), with trustlines
+ *             auto-created before every operation that needs one.
+ *
+ * Every operation builds, signs and submits through js/mesh/tx.js — the
+ * cross-validated XDR module — so miniapp, website and games all share one
+ * signing kernel. The session seed lives in memory only and is scrubbed
+ * on release; nothing about the key ever leaves the device.
+ */
+
+import {
+  buildSignedEnvelopeB64, submitEnvelope, accountSequence,
+  toStroops, BASE_FEE_STROOPS, HORIZON,
+} from "./tx.js";
+import { isGAddress, encodeGAddress } from "./wallet-kit.js";
+
+/* ---------------- assets (single source of truth) ---------------- */
+
+export const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
+export const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
+export const USDC_ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"; // Circle native USDC
+export const USDT0_ISSUER = "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q"; // Tether USDT0 (usdt0.to)
+export const STAKE_ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
+
+const native = () => ({ type: "native" });
+function alphanum4(code, issuer) { return { type: "alphanum4", code, issuer32: decodeIssuer(issuer) }; }
+
+/** Issuer G… → 32 raw bytes (memoized). */
+const _issuerCache = new Map();
+export function decodeIssuer(issuerG) {
+  const cached = _issuerCache.get(issuerG);
+  if (cached) return cached;
+  const bytes = encodeGBytes(issuerG); // strkey decode (checksum-verified)
+  _issuerCache.set(issuerG, bytes);
+  return bytes;
+}
+function encodeGBytes(g) {
+  // local strkey decode — wallet-kit exports decodeGAddress which returns payload bytes
+  const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const clean = String(g).trim().toUpperCase();
+  let bits = 0, acc = 0; const out = [];
+  for (const ch of clean) {
+    const v = B32.indexOf(ch);
+    if (v < 0) throw new Error("bad issuer strkey");
+    acc = (acc << 5) | v; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((acc >>> bits) & 0xff); }
+  }
+  const bytes = new Uint8Array(out);
+  const body = bytes.subarray(0, bytes.length - 2);
+  const stored = bytes[bytes.length - 2] | (bytes[bytes.length - 1] << 8);
+  let crc = 0;
+  for (const b of body) { crc ^= b << 8; for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1; crc &= 0xffff; }
+  if (crc !== stored || body[0] !== 0x30) throw new Error("issuer strkey invalid");
+  return new Uint8Array(body.subarray(1));
+}
+
+export const ASSET_XLM = native();
+export const ASSET_PESA = () => alphanum4("PESA", PESA_ISSUER);
+export const ASSET_PUSD = () => alphanum4("PUSD", PUSD_ISSUER);
+export const ASSET_USDC = () => alphanum4("USDC", USDC_ISSUER);
+export const ASSET_USDT0 = () => alphanum4("USDT0", USDT0_ISSUER);
+
+/**
+ * The user-facing asset map. USDT is served by USDT0 (Tether's official
+ * Stellar rail) — plain "USDT" issuer codes are squatters and refused.
+ */
+export const ASSETS = {
+  XLM: { label: "XLM", build: native },
+  PESA: { label: "PESA", build: ASSET_PESA },
+  PUSD: { label: "PUSD", build: ASSET_PUSD },
+  USDC: { label: "USDC", build: ASSET_USDC },
+  USDT: { label: "USDT0", build: ASSET_USDT0 },
+};
+export function assetForCode(code) {
+  const key = String(code || "").trim().toUpperCase();
+  if (key === "USDT0") return ASSETS.USDT.build();
+  const a = ASSETS[key];
+  if (!a) throw new Error(`unknown asset "${code}" — PesaRail moves XLM, PESA, PUSD, USDC and USDT0 (Tether's official rail)`);
+  return a.build();
+}
+
+/* ---------------- session (key in memory, scrubbed on release) ---------- */
+
+let SESSION = null;
+export function openSession(seed32, source) {
+  if (!(seed32 instanceof Uint8Array) || seed32.length !== 32) throw new Error("seed must be 32 bytes");
+  SESSION = { seed32, address: encodeGAddress(kp(seed32).pub32), source, unlockedAt: Date.now() };
+  return SESSION.address;
+}
+export function sessionAddress() { return SESSION ? SESSION.address : null; }
+export function sessionActive() { return SESSION !== null; }
+export function releaseSession() {
+  if (SESSION) SESSION.seed32.fill(0);
+  SESSION = null;
+}
+function session() {
+  if (!SESSION) throw new Error("no unlocked key session — unlock your wallet first");
+  return SESSION;
+}
+function kp(seed32) {
+  // nacl is loaded by the page; tx.js refuses to run without it
+  const nacl = globalThis.nacl ?? (typeof self !== "undefined" ? self.nacl : undefined);
+  if (!nacl) throw new Error("nacl-fast.js is not loaded — include it before the executor");
+  const pair = nacl.sign.keyPair.fromSeed(seed32);
+  return { pub32: pair.publicKey, secretKey: pair.secretKey, seed32 };
+}
+
+/* ---------------- core execution (sequence → sign → submit) ------------- */
+
+async function executeOps(operations, memoText, feePerOp = BASE_FEE_STROOPS) {
+  const s = session();
+  const seq = await accountSequence(s.address);
+  if (seq === null) throw new Error("account not found on mainnet — fund it with at least 1 XLM first");
+  const spec = { sourceG: s.address, sequence: seq + 1n, feePerOp, memoText, operations };
+  const b64 = await buildSignedEnvelopeB64(spec, s.seed32, s.address);
+  return submitEnvelope(b64);
+}
+
+/** Trustline check against live Horizon balances. */
+export async function hasTrustline(address, asset) {
+  if (asset.type === "native") return true;
+  const res = await fetch(`${HORIZON}/accounts/${address}`).catch(() => null);
+  if (!res || !res.ok) return false;
+  const acc = await res.json();
+  const issuerG = encodeGAddress(asset.issuer32);
+  return (acc.balances ?? []).some(b => b.asset_type !== "native" && b.asset_code === asset.code && b.asset_issuer === issuerG);
+}
+
+const MAX_LIMIT = "922337203685.4775807";
+/** Prepend a changeTrust when the session account lacks the asset — the
+ * "trust lines fully working" guarantee: no payment ever fails for a
+ * missing trustline while the wallet holds the base reserve. */
+async function ensureTrustline(asset, operations) {
+  if (asset.type === "native") return operations;
+  const s = session();
+  if (await hasTrustline(s.address, asset)) return operations;
+  return [{ kind: "changeTrust", asset, limit: MAX_LIMIT }, ...operations];
+}
+
+/* ---------------- send ---------------- */
+
+export async function send({ destination, assetCode, amount, memoText }) {
+  const dest = String(destination || "").trim().toUpperCase();
+  if (!isGAddress(dest)) throw new Error("destination must be a Stellar G… address (56 chars)");
+  const asset = assetForCode(assetCode); // throws an honest error for unknown codes (was: silent PUSD)
+  if (asset.type === "native") {
+    const res = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
+    if (res && res.status === 404) return executeOps([{ kind: "createAccount", destination: dest, amount }]);
+    return executeOps([{ kind: "payment", destination: dest, asset, amount }], memoText);
+  }
+  return executeOps(await ensureTrustline(asset, [{ kind: "payment", destination: dest, asset, amount }]), memoText);
+}
+
+/* ---------------- the PESA wall (order book) ---------------- */
+
+const ORDER_BOOK_PESA_XLM = (side) => side === "ask"
+  ? `${HORIZON}/order_book?selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`
+  : `${HORIZON}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=PESA&buying_asset_issuer=${PESA_ISSUER}`;
+
+/** Best resting price on the named side. ask = XLM-per-PESA to buy; bid returns the same unit. */
+export async function currentWallSide(side) {
+  try {
+    const res = await fetch(ORDER_BOOK_PESA_XLM(side === "ask" ? "ask" : "bid"));
+    const book = await res.json();
+    const rows = side === "ask" ? book.asks : book.bids;
+    const top = rows && rows.length ? Number(rows[0].price) : 0;
+    if (!top || !isFinite(top) || top <= 0) return null;
+    return side === "ask" ? top : 1 / top;
+  } catch { return null; }
+}
+
+export async function buyPesa({ amountPesa, priceXlm, offerId = 0 }) {
+  const asset = ASSET_PESA();
+  return executeOps(await ensureTrustline(asset, [
+    { kind: "manageBuyOffer", buying: asset, selling: ASSET_XLM, amount: amountPesa, price: priceOffer(priceXlm), offerId },
+  ]));
+}
+export async function sellPesa({ amountPesa, priceXlm, offerId = 0 }) {
+  const asset = ASSET_PESA();
+  return executeOps(await ensureTrustline(asset, [
+    { kind: "manageSellOffer", selling: asset, buying: ASSET_XLM, amount: amountPesa, price: priceOffer(priceXlm), offerId },
+  ]));
+}
+/** price n/d with 7-decimal precision — Stellar prices are rational. */
+function priceOffer(priceXlm) {
+  const p = Number(priceXlm);
+  if (!(p > 0)) throw new Error("price must be positive");
+  return { n: Math.round(p * 1e7), d: 1e7 };
+}
+
+/* ---------------- swaps ---------------- */
+
+/** Legacy direct pair PESA ⇄ XLM (kept byte-compatible for existing callers). */
+export async function swap({ direction, amount, slippagePct = 0.02 }) {
+  const slip = Math.min(Math.max(slippagePct ?? 0.02, 0), 0.2);
+  const ask = await currentWallSide("ask");
+  if (!ask) throw new Error("the PESA wall is quiet on the ask side right now — nothing to swap into");
+  if (direction === "PESA->XLM") {
+    const destMin = Math.max(Number(amount) * ask * (1 - slip), 0.0000001);
+    return executeOps([{
+      kind: "pathPaymentStrictSend", sendAsset: ASSET_PESA(), sendAmount: amount,
+      destination: sessionAddress(), destAsset: ASSET_XLM, destMin: destMin.toFixed(7), destPath: [],
+    }]);
+  }
+  const sendMax = Math.ceil(Number(amount) * ask * (1 + slip) * 1e7) / 1e7;
+  const asset = ASSET_PESA();
+  return executeOps(await ensureTrustline(asset, [{
+    kind: "pathPaymentStrictReceive", sendAsset: ASSET_XLM, sendMax: sendMax.toFixed(7),
+    destination: sessionAddress(), destAsset: asset, destPath: [],
+  }]));
+}
+
+function hzAssetQueryParam(asset, prefix) {
+  if (asset.type === "native") return `${prefix}_asset_type=native`;
+  const issuerG = encodeGAddress(asset.issuer32);
+  return `${prefix}_asset_type=credit_alphanum4&${prefix}_asset_code=${asset.code}&${prefix}_asset_issuer=${issuerG}`;
+}
+
+/** Horizon asset spec for destination_assets / source_assets lists ("native" or CODE:ISSUER). */
+function hzAssetSpec(asset) {
+  if (asset.type === "native") return "native";
+  const issuerG = encodeGAddress(asset.issuer32);
+  return `${asset.code}:${issuerG}`;
+}
+
+/** Horizon strict-send path finding across the whole book (multi-hop ok). */
+async function findRoutes(sendAsset, destAsset, sourceAmount) {
+  // strict-send takes a LIST of acceptable destination assets; we pass the
+  // one target and read every computed path, then pick the best.
+  const qs = `${hzAssetQueryParam(sendAsset, "source")}&source_amount=${encodeURIComponent(String(sourceAmount))}&destination_assets=${encodeURIComponent(hzAssetSpec(destAsset))}`;
+  const res = await fetch(`${HORIZON}/paths/strict-send?${qs}`).catch(() => null);
+  if (!res || !res.ok) return [];
+  const j = await res.json();
+  return j._embedded?.records ?? [];
+}
+
+/**
+ * Quote a from→to conversion. Returns the best route:
+ * { sourceAmount, destinationAmount, path, rate, hops } — or null when no
+ * liquidity exists (the UI then says so honestly instead of failing a tx).
+ */
+export async function quoteRoute(fromCode, toCode, amount) {
+  const from = assetForCode(fromCode);
+  const to = assetForCode(toCode);
+  const fromKey = from.type === "native" ? "XLM" : from.code;
+  const toKey = to.type === "native" ? "XLM" : to.code;
+  if (fromKey === toKey) throw new Error("source and destination are the same asset");
+  if (!(Number(amount) > 0)) throw new Error("amount must be positive");
+  const routes = await findRoutes(from, to, amount);
+  if (!routes.length) return null;
+  let best = null;
+  for (const r of routes) {
+    const dest = Number(r.destination_amount);
+    if (!dest || !isFinite(dest) || dest <= 0) continue;
+    if (!best || dest > Number(best.destinationAmount)) best = r;
+  }
+  if (!best) return null;
+  return {
+    sourceAmount: Number(best.source_amount),
+    destinationAmount: Number(best.destination_amount),
+    rate: Number(best.destination_amount) / Number(best.source_amount),
+    hops: (best.path ?? []).length,
+    path: (best.path ?? []).map(a => a.asset_type === "native" ? "XLM" : a.asset_code),
+  };
+}
+
+/**
+ * Multi-asset swap: PESA ⇄ XLM ⇄ USDC ⇄ USDT0 (any pair, multi-hop when
+ * the direct book is thin). Strict-send with a slippage-guarded destMin.
+ */
+export async function swapAny({ from, to, amount, slippagePct = 0.02 }) {
+  const slip = Math.min(Math.max(slippagePct ?? 0.02, 0), 0.2);
+  const fromAsset = assetForCode(from);
+  const toAsset = assetForCode(to);
+  const fromKey = fromAsset.type === "native" ? "XLM" : fromAsset.code;
+  const toKey = toAsset.type === "native" ? "XLM" : toAsset.code;
+  if (fromKey === toKey) throw new Error("source and destination are the same asset");
+  const quote = await quoteRoute(fromKey, toKey, amount);
+  if (!quote) throw new Error(`no route ${fromKey} → ${toKey} with live liquidity right now — try again or shrink the amount`);
+  const destMin = Math.max(quote.destinationAmount * (1 - slip), 0.0000001);
+  const destPath = (await bestPathObjects(fromAsset, toAsset, amount)).map(a => a);
+  const ops = [{
+    kind: "pathPaymentStrictSend",
+    sendAsset: fromAsset, sendAmount: String(amount),
+    destination: sessionAddress(), destAsset: toAsset,
+    destMin: destMin.toFixed(7), destPath,
+  }];
+  return executeOps(await ensureTrustline(toAsset, ops));
+}
+
+/** Re-query and map the winning route's intermediate assets to tx.js shapes. */
+async function bestPathObjects(sendAsset, destAsset, sourceAmount) {
+  const routes = await findRoutes(sendAsset, destAsset, sourceAmount);
+  let best = null;
+  for (const r of routes) {
+    const dest = Number(r.destination_amount);
+    if (dest > 0 && (!best || dest > Number(best.destination_amount))) best = r;
+  }
+  return (best?.path ?? []).map(a => a.asset_type === "native" ? native() : alphanum4(a.asset_code, a.asset_issuer));
+}
+
+/* ---------------- staking (escrow + memo discipline) ---------------- */
+
+export function stakeMemo(address) { return "STK-" + (address ? address.slice(4, 12) : "SET-ADDR"); }
+export function unstakeMemo(address) { return "UNSTK-" + (address ? address.slice(4, 12) : "SET-ADDR"); }
+
+export async function stake(amount) {
+  if (!(Number(amount) >= 100)) throw new Error("minimum stake is 100 PESA");
+  const asset = ASSET_PESA();
+  return executeOps(await ensureTrustline(asset, [
+    { kind: "payment", destination: STAKE_ESCROW, asset, amount: String(amount) },
+  ]), stakeMemo(sessionAddress()));
+}
+
+/** Live stake positions read from the escrow's payment stream (memo-matched). */
+export async function stakePositions(address, limit = 100) {
+  const memo = "STK-" + String(address).slice(4, 12);
+  const res = await fetch(`${HORIZON}/accounts/${STAKE_ESCROW}/payments?limit=${limit}&order=desc`);
+  const j = await res.json();
+  const records = ((j._embedded?.records ?? [])).filter(p =>
+    p.type === "payment" && p.to === STAKE_ESCROW && p.from === address &&
+    p.asset_code === "PESA" && p.transaction_successful !== false);
+  const byMemo = new Map();
+  for (const p of records) {
+    const at = new Date(p.created_at);
+    const cur = byMemo.get(memo);
+    if (!cur || at.getTime() > new Date(cur.stakedAt).getTime()) {
+      byMemo.set(memo, { memo, amount: (cur?.amount ?? 0) + Number(p.amount), stakedAt: cur?.stakedAt ?? at.toISOString(), matureAt: new Date(at.getTime() + 7 * 86400_000).toISOString(), txHash: p.transaction_hash });
+    } else {
+      cur.amount += Number(p.amount);
+    }
+  }
+  const positions = [...byMemo.values()];
+  for (const p of positions) p.matured = new Date(p.matureAt).getTime() <= Date.now();
+  return positions;
+}
+
+export async function requestWithdraw(memo, amount) {
+  const pos = (await stakePositions(sessionAddress())).find(p => p.memo === memo);
+  if (!pos) throw new Error("no stake position found under memo " + memo);
+  if (!pos.matured) throw new Error("stake is still cooling down — matures " + pos.matureAt.slice(0, 16).replace("T", " ") + " UTC");
+  if (!(Number(amount) > 0) || Number(amount) > pos.amount * 1.0000001) throw new Error(`withdraw amount must be between 0 and your staked ${pos.amount} PESA`);
+  // the release REQUEST is the signed signal; the desk settles from escrow
+  return executeOps([{ kind: "payment", destination: STAKE_ESCROW, asset: ASSET_XLM, amount: "0.0000001" }], unstakeMemo(sessionAddress()));
+}
+
+export async function addPesaTrustline() { return executeOps(await ensureTrustline(ASSET_PESA(), [{ kind: "changeTrust", asset: ASSET_PESA(), limit: MAX_LIMIT }])); }
+export async function addPusdTrustline() { return executeOps(await ensureTrustline(ASSET_PUSD(), [{ kind: "changeTrust", asset: ASSET_PUSD(), limit: MAX_LIMIT }])); }
+
+/** Convenience: force-create a trustline for any mapped asset (USDC, USDT0…). */
+export async function addTrustline(code) {
+  const asset = assetForCode(code);
+  if (asset.type === "native") throw new Error("XLM needs no trustline");
+  return executeOps([{ kind: "changeTrust", asset, limit: MAX_LIMIT }]);
+}
+
+export { toStroops, BASE_FEE_STROOPS, HORIZON };

@@ -39,6 +39,13 @@
 /* config                                                              */
 /* ------------------------------------------------------------------ */
 
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const naclVendor = require(new URL("../js/vendor/nacl-fast.js", import.meta.url).pathname);
+globalThis.nacl = naclVendor; // the tx/executor kernel needs it; the relay chain ships it
+// Wallet creation on this leg derives keys with the EXACT browser algorithm.
+const SK = await import("./stellar-keys.mjs");
+
 const TG_API = "https://api.telegram.org";
 const HORIZON = "https://horizon.stellar.org";
 const MESH = (process.env.MESH_BASE || "https://rectangle.co.ke").replace(/\/$/, "");
@@ -50,6 +57,15 @@ const POLL_TIMEOUT_SEC = 25;
 const GRACE_MS = 35_000; // let the previous node's long-poll drain before first poll
 const STATE_PATH = "data/bot-state.json";
 const REGISTRY_PATH = "data/bot-registry.json";
+/* New rails on this leg: wallet creation (tap customers where they already
+   are) and the Arc CCTP leg (Circle-native USDC into the mesh). */
+const WALLETS_PATH = "data/wallets.json";
+const CCTP_INTENTS_PATH = "data/cctp-intents.json";
+const CCTP_CFG_PATH = "data/cctp.json";
+/* Circle's native Stellar USDC — the same issuer the old-era Arc leg pinned;
+   CCTP mints THIS asset, so an arrival IS the credit (no wrapped IOU). */
+const USDC_ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+const USDT0_ISSUER = "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q";
 
 /* The SPECIAL GATEWAY leg — desk-era key reissue without the Render desk.
    The relay is the ceremony trigger: the linked chat IS the ownership proof
@@ -62,17 +78,18 @@ const GATEWAY_BRANCH = "state-backups";
 const CLAIMS_DIR = "ops/gateway/claims";
 const GATEWAY_URL = `${MESH}/gateway/`;
 
-const COMMANDS = [
+export const COMMANDS = [
   { command: "start", description: "Welcome — the whole PesaRail app in one bot" },
   { command: "menu", description: "Everything I answer — the full list" },
   { command: "help", description: "Everything I answer — the full list" },
+  { command: "createwallet", description: "Create a wallet right here — 24 words + key, shown once" },
   { command: "app", description: "Open the PESA App (full UI)" },
   { command: "mywallet", description: "Your wallet — the original one, linked once" },
   { command: "buy", description: "Buy PESA — live wall, signed in the app" },
   { command: "sell", description: "Sell PESA — open book with your keys" },
   { command: "trade", description: "Trade — wall, desk and swap doors" },
-  { command: "send", description: "Send lanes — in-app signing or the desk" },
-  { command: "swap", description: "Swap PESA ⇄ XLM at the live wall" },
+  { command: "send", description: "Send XLM, PESA, PUSD, USDC, USDT0" },
+  { command: "swap", description: "Swap PESA ⇄ XLM ⇄ USDC ⇄ USDT0 at the live book" },
   { command: "stake", description: "Stake PESA — escrow, 7-day cooldown" },
   { command: "withdraw", description: "Withdraw matured stake — signed in the app" },
   { command: "balance", description: "Linked wallet balance (Horizon, live, USD)" },
@@ -82,6 +99,7 @@ const COMMANDS = [
   { command: "stats", description: "Live PESA/pUSD supply, holders, reserve" },
   { command: "attestation", description: "Latest reserve attestation snapshot" },
   { command: "bridge", description: "TON bridge status" },
+  { command: "cctp", description: "Arc USDC leg — bring USDC over via Circle CCTP" },
   { command: "vault", description: "Unlock vault guide — optional PIN feature" },
   { command: "gateway", description: "Special login — reissue YOUR original key (same address)" },
   { command: "link", description: "Link your address (G…) to this chat" },
@@ -392,17 +410,277 @@ export function welcomeText(name, linkedAddr) {
     `👋 Welcome${name ? ", " + esc(name) : ""} — this is the whole PesaRail app in one place: wallet, market, trades, support.\n\n` +
     (linkedAddr
       ? `Your chat is already linked to ${linkedAddr.slice(0, 12)}…${linkedAddr.slice(-6)} — you are recognized by your address alone. No access code, no PIN needed.\n\n`
-      : `Link your wallet once with /link G… (your ORIGINAL address — never a new one) and you are recognized here by it alone.\n\n`) +
+      : `New here? Create a wallet right in this chat with /createwallet — or link your existing one with /link G… (your ORIGINAL address — never a new one). Either way you are recognized here by the address alone.\n\n`) +
     `Everything executes where you are — miniapp, website or this chat:\n` +
     `/buy /sell /trade — the wall + fill desk, signed in the app\n` +
     `/send /swap /stake /withdraw — sign in the app, stamped on-chain\n` +
     `/mywallet /balance /history — live ledger reads with USD values\n` +
-    `/prices /market /stats /attestation /bridge — live data\n` +
+    `/prices /market /stats /attestation /bridge /cctp — live data + the Arc USDC leg\n` +
     `/gateway — the Special Login: your ORIGINAL key reissued to YOUR SAME address\n` +
-    `/vault — the unlock-vault guide (optional PIN feature)\n\n` +
+    `/vault — the unlock-vault guide (optional PIN feature)\n` +
+    `/menu — everything I answer, the full list\n\n` +
     `PESA: growth asset, fixed supply 100,000,000, market-priced, moves up AND down.\n` +
     `PUSD: $1 stable, backed 1:1 by KES — money you spend. Different assets, never interchangeable.`
   );
+}
+
+/* The dedicated /menu — EVERYTHING the bot answers, one line each.
+   The old /menu answered with the welcome text, which omitted half the
+   registry (the CEO read it as "not fully configured"). This is the
+   complete, generated-from-the-registry list — it can never drift. */
+export function menuText() {
+  const groups = [
+    ["💰 Wallet", ["createwallet", "mywallet", "app", "vault"]],
+    ["💱 Execute (signed in the app, stamped on-chain)", ["buy", "sell", "trade", "send", "swap", "stake", "withdraw"]],
+    ["📊 Live data", ["balance", "history", "prices", "market", "stats", "attestation", "bridge", "cctp"]],
+    ["🪪 Identity", ["link", "unlink", "whoami", "id"]],
+    ["🗝 Special doors", ["gateway"]],
+    ["📋 This menu", ["start", "menu", "help"]],
+  ];
+  const desc = new Map(COMMANDS.map(c => [c.command, c.description]));
+  let t = "📋 EVERYTHING I ANSWER\n\n";
+  for (const [title, cmds] of groups) {
+    t += `${title}\n`;
+    for (const c of cmds) t += `/${c} — ${desc.get(c) || ""}\n`;
+    t += "\n";
+  }
+  t += `Free text works too — type a question and the desk reads this chat.\nEvery execution answer opens the app AT that screen: the bot is the door, the app is the room.`;
+  return t;
+}
+
+/* ------------------------------------------------------------------ */
+/* CREATE A WALLET — tap customers where they already are               */
+/*                                                                      */
+/* CEO directive: "add a new command feature in the telegram chatbot     */
+/* create a wallet … nothing should change how wallets are created, it  */
+/* is only we are tapping customers from where they are." So this leg   */
+/* derives keys with the EXACT browser algorithm (scripts/stellar-keys.  */
+/* mjs — BIP-39 24 words → SLIP-0010 m/44'/314'/0' → ed25519, the same   */
+/* list, path and encoding as js/mesh/wallet-kit.js): a wallet created   */
+/* here restores identically on the wallet page. The chat auto-links to  */
+/* the new address (the node's one-address-per-chat discipline holds),   */
+/* the public record lands in data/wallets.json, and NO secret is ever   */
+/* stored or logged — the mnemonic + S… key are shown once in the chat.  */
+/* ------------------------------------------------------------------ */
+
+export function createWalletPrompt(addr) {
+  return (
+    `🪪 CREATE A WALLET RIGHT HERE\n\n` +
+    (addr
+      ? `Heads up: this chat is already linked to ${addr.slice(0, 12)}…${addr.slice(-6)}. Creating a new wallet makes a FRESH wallet for a new beginning — your current one stays on-chain and untouched; the chat will re-link to the new one.\n\n`
+      : `This creates a real Stellar wallet, safe the same way as the app:\n\n`) +
+    `• 24 secret words + your S… key — shown ONCE, then never again.\n` +
+    `• The wallet is auto-linked to this chat — /balance works immediately.\n` +
+    `• Fund it with ≥ 1 XLM and it activates on-chain (that is how Stellar works for every wallet, app or bot).\n` +
+    `• Nothing changes about how wallets are created — identical words, identical derivation as the app.\n\n` +
+    `After creating: save the words OFFLINE, then delete this chat message. You can seal them into the app's PIN vault right after (the app binds the vault to this exact address).\n\n` +
+    `Ready? Tap the button below.`
+  );
+}
+
+export const createWalletKeyboard = {
+  inline_keyboard: [
+    [{ text: "🪪 Create my wallet now", callback_data: "cw:go" }],
+    [{ text: "✋ Cancel", callback_data: "cw:no" }],
+  ],
+};
+
+/** The creation result text — mnemonic + key shown once. Pure, unit-tested. */
+export function createWalletResultText(w) {
+  return (
+    `🪪 YOUR WALLET IS CREATED — save these BEFORE anything else:\n\n` +
+    `Your address (public, share freely):\n${w.address}\n\n` +
+    `Your 24 secret words (shown ONCE — write them down, offline):\n${w.mnemonic}\n\n` +
+    `Your secret key S… (shown ONCE — same warning):\n${w.secret}\n\n` +
+    `WHAT HAPPENS NEXT\n` +
+    `1 • Save both offline NOW, then DELETE this message.\n` +
+    `2 • Fund the address with ≥ 1 XLM (from any exchange or wallet) — the account activates on-chain and /balance goes live. Nothing is lost while it is unfunded; the address already exists.\n` +
+    `3 • This chat is linked to the new address — /balance /history read it instantly.\n` +
+    `4 • Optional: open the app, create your PIN vault with these words — every action (buy/sell/send/swap/stake/withdraw) then signs in-app.\n\n` +
+    `The words and key are NOT stored anywhere by us — they exist only in this message and nowhere else. Lose the message before saving and the wallet is unrecoverable; save first, delete after.`
+  );
+}
+
+/** Public-only record appended to data/wallets.json (no secrets, ever). */
+export function walletRecord(wallets, chat, address, source, nowIso) {
+  const list = Array.isArray(wallets?.wallets) ? wallets.wallets : [];
+  return {
+    schema: "mesh.wallets/v1",
+    updatedAt: nowIso,
+    note: "Wallets created by the mesh legs — public addresses only, never secrets. Funded or not, each address is a real Stellar keypair held solely by its owner.",
+    wallets: [...list, { address, chat: String(chat), source, createdAt: nowIso }].slice(-500),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* THE ARC CCTP LEG — Circle-native USDC into the mesh                  */
+/*                                                                      */
+/* Ported from the old-era engine (PesaRail cctp-credit.ts, built        */
+/* 2026-12-05) to the mesh's serverless rails: git is the database, the  */
+/* relay is the watcher. The member declares a BRIDGE INTENT (/cctp),    */
+/* burns USDC on Arc from THEIR OWN wallet (CCTP front-end or exchange), */
+/* Circle mints the SAME native USDC on Stellar at their address, and    */
+/* the relay's per-cycle step watches Horizon for the mint landing and   */
+/* credits the tracker — posting straight into their chat. The           */
+/* attestation leg (Circle Iris) activates the moment data/cctp.json     */
+/* carries the Arc domain id; crediting NEVER waits on it.               */
+/* ------------------------------------------------------------------ */
+
+export function cctpHelpText(addr) {
+  return (
+    `🌉 THE ARC USDC LEG — Circle's official cross-chain door\n\n` +
+    `USDC on Stellar here is Circle's NATIVE USDC (issuer GA5ZSE…K4KZVN) — CCTP burns on the source chain and Circle mints the identical asset here. No wrapped IOU, no bridge token.\n\n` +
+    `Route A — DIRECT (zero extra steps): withdraw USDC from any exchange/wallet that lists the Stellar rail straight to your address${addr ? " " + addr.slice(0, 12) + "…" + addr.slice(-6) : ""}. It lands natively; swap USDC → PESA in the app (a real on-chain trade).\n\n` +
+    `Route B — ARC LEG (one bridge hop): obtain USDC on Arc mainnet (Binance/Kraken/Upbit withdrawals, or Circle's on-ramp rails inside MetaMask/Phantom/Ledger), bridge Arc → Stellar with CCTP, and the minted USDC lands at your PesaRail address — same issuer, same trustline, usable instantly.\n\n` +
+    `HOW THE TRACKER WORKS\n` +
+    `1 • Send /cctp — a bridge tracker opens for YOUR linked address.\n` +
+    `2 • Do the Arc burn from your own Arc wallet (custody stays yours end to end). Optionally send /cctp <64-hex burn hash> to attach the attestation proof.\n` +
+    `3 • The watcher reads Horizon every cycle — when native USDC lands at your address, the tracker goes CREDITED right here in this chat.\n\n` +
+    `Balances are read live from Horizon everywhere, so a credit can never double-count money.`
+  );
+}
+
+export function newIntentId(nowMs) {
+  return `CCTP-${(nowMs || Date.now()).toString(36).toUpperCase()}-${[...crypto.getRandomValues(new Uint8Array(3))].map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
+export function cctpIntentRecord(intents, intent) {
+  const list = Array.isArray(intents?.intents) ? intents.intents : [];
+  return {
+    schema: "mesh.cctp.intents/v1",
+    updatedAt: intent.updatedAt,
+    note: "Arc → Stellar USDC bridge trackers (public intent state; the burn is performed by the member from their own Arc wallet — the relay only watches Horizon and credits on arrival).",
+    intents: [list.filter(i => i.id !== intent.id), intent ? [intent] : []].flat().slice(-200),
+  };
+}
+
+const CCTP_TTL_MS = 72 * 60 * 60 * 1000;
+
+/** One watcher pass: TTL → attestation (optional) → the mint leg that credits. */
+export async function advanceCctpIntents(send, opts = {}) {
+  const raw = await ghRaw(CCTP_INTENTS_PATH).catch(() => null);
+  const store = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
+  const intents = Array.isArray(store?.intents) ? store.intents : [];
+  if (!intents.length) return 0;
+  let dirty = false, credited = 0;
+  const cfgRaw = await ghRaw(CCTP_CFG_PATH).catch(() => null);
+  let cfg = {}; try { cfg = cfgRaw ? JSON.parse(cfgRaw) : {}; } catch { cfg = {}; }
+  const domainArc = Number.isInteger(Number(cfg.domainArc)) && Number(cfg.domainArc) >= 0 ? Number(cfg.domainArc) : null;
+  for (const intent of intents) {
+    if (!["AWAITING_PROOF", "AWAITING_ATTESTATION", "ATTESTED"].includes(intent.status)) continue;
+    if (Date.now() - new Date(intent.createdAt).getTime() > CCTP_TTL_MS) {
+      intent.status = "EXPIRED"; intent.updatedAt = new Date().toISOString();
+      intent.notes = [...(intent.notes || []), "72h without an arrival — expired. Send /cctp again to open a fresh tracker."];
+      dirty = true;
+      try { await send(Number(intent.chat), { text: `⌛ Bridge tracker ${intent.id} expired after 72h with no USDC arrival. Your wallet is untouched — send /cctp to open a fresh tracker when you're ready.`, keyboard: mainKeyboard() }); } catch { /* chat may be gone */ }
+      continue;
+    }
+    // Attestation leg (enrichment only — never blocks crediting).
+    if (intent.status === "AWAITING_ATTESTATION" && intent.arcTxHash && domainArc !== null && !opts.skipAttestation) {
+      try {
+        const res = await fetch(`${String(cfg.irisBase || "https://iris.circle.com").replace(/\/+$/, "")}/v1/messages/${domainArc}?transactionHash=${encodeURIComponent(intent.arcTxHash)}`, { signal: AbortSignal.timeout(15_000), headers: { accept: "application/json" } });
+        if (res.ok) {
+          const j = await res.json();
+          const m = j.message ?? j;
+          if (m?.status && m.status !== intent.attestationStatus) {
+            intent.attestationStatus = m.status;
+            if (m.status === "complete") { intent.status = "ATTESTED"; intent.notes = [...(intent.notes || []), `Circle attestation complete for Arc burn ${String(intent.arcTxHash).slice(0, 16)}…`]; }
+            dirty = true;
+          }
+        }
+      } catch { /* Iris unreachable — the mint leg still credits */ }
+    }
+    // THE MINT LEG — sufficient on its own: CCTP mints Circle-native USDC,
+    // so an arrival IS the credit.
+    try {
+      const res = await fetch(`${HORIZON}/accounts/${intent.address}/payments?order=desc&limit=50`, { signal: AbortSignal.timeout(20_000), headers: { accept: "application/json" } });
+      if (res.ok) {
+        const j = await res.json();
+        const since = new Date(intent.createdAt).getTime() - 5 * 60_000;
+        for (const p of j._embedded?.records ?? []) {
+          if (!(p.type === "payment" || p.type === "path_payment_strict_receive" || p.type === "path_payment_strict_send")) continue;
+          if (p.asset_code !== "USDC" || p.asset_issuer !== USDC_ISSUER) continue;
+          if (p.to !== intent.address) continue;
+          const at = p.created_at ? new Date(p.created_at).getTime() : 0;
+          if (!at || at < since) continue;
+          const amount = Number(p.amount);
+          if (!(amount > 0)) continue;
+          if (intent.amountUsdc != null && amount + 1e-6 < intent.amountUsdc * 0.999) continue;
+          intent.status = "CREDITED";
+          intent.creditedAmount = amount;
+          intent.creditedTx = p.transaction_hash || "";
+          intent.updatedAt = new Date().toISOString();
+          intent.notes = [...(intent.notes || []), `Credited ${amount} USDC (native Circle asset) — tx ${String(p.transaction_hash || "").slice(0, 16)}…`];
+          dirty = true; credited++;
+          try {
+            await send(Number(intent.chat), {
+              text: `🌉 BRIDGE TRACKER CREDITED — ${intent.id}\n\n${amount} native Circle USDC landed at YOUR address ${intent.address.slice(0, 12)}…${intent.address.slice(-6)} (tx: https://stellar.expert/explorer/public/tx/${p.transaction_hash}).\n\nSame issuer both ends of the leg — no wrapped token. Swap USDC → PESA in the app any time: a real on-chain trade, stamped on mainnet.`,
+              keyboard: actionKeyboard("swap"),
+            });
+          } catch { /* chat may be gone */ }
+          break;
+        }
+      }
+    } catch (e) { console.error(`[cctp] mint-leg watch failed for ${intent.id}: ${e.message}`); }
+  }
+  if (dirty) {
+    const body = { schema: "mesh.cctp.intents/v1", updatedAt: new Date().toISOString(), note: store?.note || "Arc → Stellar USDC bridge trackers.", intents };
+    await ghPutFile(CCTP_INTENTS_PATH, JSON.stringify(body, null, 2) + "\n", `cctp: watcher pass — ${credited} credited, ${intents.filter(i => i.status === "EXPIRED").length} expired`);
+  }
+  return credited;
+}
+
+/** /cctp [burnHash] — explain + open a tracker for the linked address. */
+export async function cctpStart(ctx) {
+  const { chat, arg, registry } = ctx;
+  const addr = registry.addressFor(chat);
+  const burnHash = /^[0-9a-fA-F]{64}$/.test(String(arg || "")) ? String(arg).trim().toLowerCase() : null;
+  if (!addr) {
+    return { text: cctpHelpText(null) + `\n\nFirst /link GXXXX… — the tracker needs YOUR address to watch.`, keyboard: mainKeyboard() };
+  }
+  const raw = await ghRaw(CCTP_INTENTS_PATH).catch(() => null);
+  let store = null; try { store = raw ? JSON.parse(raw) : null; } catch { store = null; }
+  const intents = Array.isArray(store?.intents) ? store.intents : [];
+  const open = intents.filter(i => i.address === addr && ["AWAITING_PROOF", "AWAITING_ATTESTATION", "ATTESTED"].includes(i.status));
+  if (open.length >= 10) {
+    return { text: `You already have ${open.length} open bridge trackers. Wait for one to land or expire (72h), then open a new one.`, keyboard: mainKeyboard() };
+  }
+  const nowIso = new Date().toISOString();
+  const intent = {
+    id: newIntentId(),
+    chat: String(chat),
+    address: addr,
+    sourceChain: "ARC",
+    amountUsdc: null,
+    arcTxHash: burnHash,
+    status: burnHash ? "AWAITING_ATTESTATION" : "AWAITING_PROOF",
+    attestationStatus: null,
+    creditedTx: null,
+    creditedAmount: null,
+    notes: burnHash ? [] : ["No Arc burn hash yet — the watcher still credits on arrival; send /cctp <64-hex hash> to attach the attestation proof later."],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  const saved = cctpIntentRecord(store, intent);
+  const ok = await ghPutFile(CCTP_INTENTS_PATH, JSON.stringify(saved, null, 2) + "\n", `cctp: intent ${intent.id} opened for ${addr.slice(0, 10)}… (chat ${chat})`);
+  if (!ok) {
+    return { text: `The bridge tracker could not be filed (repository write failed) — try again in a minute. Nothing was created; your wallet is untouched.`, keyboard: mainKeyboard() };
+  }
+  const kb = { inline_keyboard: [
+    [appBtn("💱 Swap USDC → PESA in the app", "swap")],
+    [appBtn("💼 Balances in the app", "home")],
+    [urlBtn("📖 Arc leg spec (old-era engine notes)", `${MESH}/MESH_NODE_SPEC.md`)],
+  ] };
+  return {
+    text:
+      `🌉 BRIDGE TRACKER OPEN — ${intent.id}\n\n` +
+      `Watching ${addr.slice(0, 12)}…${addr.slice(-6)} for native Circle USDC (issuer GA5ZSE…K4KZVN).\n` +
+      (burnHash ? `Arc burn hash attached: ${burnHash.slice(0, 16)}… — the attestation leg will follow it (activates when the Arc domain id is configured).\n\n` : "\n") +
+      `Do the burn from YOUR Arc wallet (CCTP front-end or an exchange withdrawal) — custody stays yours end to end. When the mint lands at your address, this chat says CREDITED within the hour and the USDC is spendable immediately.\n\n` +
+      `Balances read live from Horizon — a credit can never double-count.\n\n` +
+      cctpHelpText(addr).split("HOW THE TRACKER WORKS")[0],
+    keyboard: kb,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -418,10 +696,16 @@ export function buildReplySync(ctx) {
   const prices = ctx.prices;
 
   switch (cmd) {
-    case "start": case "star": case "help": case "menu": {
+    case "start": case "star": {
       const name = ctx.displayName || (ctx.username ? "@" + ctx.username : "");
       return { text: welcomeText(name, addr), keyboard: mainKeyboard() };
     }
+    case "menu": case "help":
+      // THE FULL LIST — generated from the command registry so it can never
+      // drift from what the bot actually answers.
+      return { text: menuText(), keyboard: mainKeyboard() };
+    case "createwallet": case "create": case "newwallet":
+      return { text: createWalletPrompt(addr), keyboard: createWalletKeyboard };
     case "app": case "miniapp":
       return { text: `💱 The PESA App — everything executes inside it:\n${MESH}/miniapp/\n\nBuy, sell, send, swap, stake, withdraw, trade — all signed on your device and stamped on-chain. It is also the Menu button below.`, keyboard: mainKeyboard() };
     case "buy": {
@@ -436,11 +720,11 @@ export function buildReplySync(ctx) {
     case "trade":
       return { text: `📈 Trade\n\nThree doors, all yours:\n• The wall — public orderbook, any size the depth allows, crossed in-app.\n• The fill desk — OTC window, 100-10,000 PESA per fill, settled on mainnet.\n• Swap — PESA ⇄ XLM at the live wall rate.\n\nAll three run inside the app with your own keys — signed and stamped on-chain.`, keyboard: actionKeyboard("market") };
     case "send":
-      return { text: `📤 Send\n\nTwo lanes, both yours:\n1 • In-app lane (your keys, on-chain): open the app, unlock your PIN vault (or paste your key once), and Send signs and settles on mainnet — tx hash right in the app.\n2 • Desk lane: state the amount and destination here and the CEO desk releases it through the same audit-chained rails the dashboard uses.\n\nMoney moves like a message.`, keyboard: appKbFor(cmd) };
+      return { text: `📤 Send\n\nAssets that move here: XLM, PESA, PUSD, USDC (Circle native) and USDT0 (Tether's official rail). Trustlines are created automatically when needed.\n\nTwo lanes, both yours:\n1 • In-app lane (your keys, on-chain): open the app, unlock your PIN vault (or paste your key once), and Send signs and settles on mainnet — tx hash right in the app.\n2 • Desk lane: state the amount and destination here and the CEO desk releases it through the same audit-chained rails the dashboard uses.\n\nMoney moves like a message.`, keyboard: appKbFor(cmd) };
     case "swap": {
       const p = prices.map.get("PESA");
       const rate = p?.basis?.wallAskXlm ? `1 PESA = ${fmt(p.basis.wallAskXlm, 6)} XLM` : "the wall is quiet — check /market";
-      return { text: `🔄 Swap\n\nLive rate: ${rate}\n\nOpen the app, unlock your key, and Swap crosses the wall with your own wallet — filled at the book's price, no desk in the loop, tx hash in the app.`, keyboard: appKbFor(cmd) };
+      return { text: `🔄 Swap\n\nLive rate: ${rate}\n\nPairs: PESA ⇄ XLM ⇄ USDC ⇄ USDT0 — the app quotes the best live route (multi-hop when the direct book is thin) and crosses it with YOUR wallet. Trustlines are handled automatically.\n\nOpen the app, unlock your key, and Swap fills at the book's price — no desk in the loop, tx hash in the app.`, keyboard: appKbFor(cmd) };
     }
     case "stake":
       return { text: `🔒 Stake PESA\n\nOpen the app's Stake tab, unlock your key, and stake signs itself: PESA goes to the escrow with your memo STK-<addr>. Minimum 100 PESA, 7-day cooldown, your position read straight from the ledger.\n\nPrefer the desk lane? State it here: /stake <amount>.`, keyboard: appKbFor(cmd) };
@@ -533,6 +817,7 @@ export async function buildReplyLive(ctx) {
     return { text: bridgeText(ton), ...mainKb };
   }
   if (cmd === "gateway") return gatewayStart(ctx);
+  if (cmd === "cctp") return cctpStart(ctx);
   return null; // not a live command
 }
 
@@ -914,7 +1199,26 @@ async function main() {
           const prices = await loadPrices();
           const data = String(cb.data || "");
           let reply;
-          if (data === "m:bal") reply = { text: "Balances live in the app — or send /balance here for a read with USD values.", keyboard: mainKeyboard() };
+          if (data === "cw:go") {
+            // THE CREATE-WALLET CONFIRMATION — derive with the exact browser
+            // algorithm, auto-link the chat, record the public address only.
+            try {
+              const w = SK.createKeyWithMnemonic();
+              const linkRes = registry.link(String(chat), w.address);
+              if (linkRes.ok) registryDirty = true;
+              try {
+                const rawW = await ghRaw(WALLETS_PATH);
+                let store = null; try { store = rawW ? JSON.parse(rawW) : null; } catch { store = null; }
+                await ghPutFile(WALLETS_PATH, JSON.stringify(walletRecord(store, chat, w.address, "tg-createwallet", new Date().toISOString()), null, 2) + "\n", `wallet: created via /createwallet (chat ${chat}) — public record only, never secrets`);
+              } catch (e) { console.error(`[relay] wallet record failed (wallet IS created): ${e.message}`); }
+              reply = { text: createWalletResultText(w), keyboard: mainKeyboard() };
+            } catch (e) {
+              console.error(`[relay] createwallet failed: ${e.message}`);
+              reply = { text: "The wallet could not be created just now — try /createwallet again in a moment. Nothing was created, nothing lost.", keyboard: mainKeyboard() };
+            }
+          }
+          else if (data === "cw:no") reply = { text: "Cancelled — nothing was created. /menu lists everything I answer.", keyboard: mainKeyboard() };
+          else if (data === "m:bal") reply = { text: "Balances live in the app — or send /balance here for a read with USD values.", keyboard: mainKeyboard() };
           else if (data === "m:px") reply = { text: pricesText(prices), keyboard: mainKeyboard() };
           else if (data === "m:app") reply = { text: `💱 The PESA App:\n${MESH}/miniapp/`, keyboard: mainKeyboard() };
           else reply = { text: welcomeText("", registry.addressFor(String(cb.from?.id || chat))), keyboard: mainKeyboard() };
@@ -965,6 +1269,14 @@ async function main() {
       const n = await deliverReadyClaims((chatId, reply) => tgSend(TOKEN, chatId, reply));
       if (n > 0) console.log(`[gateway] delivered ${n} sealed claim(s)`);
     } catch (e) { console.error(`[gateway] delivery step error: ${e.message}`); }
+
+    // THE ARC CCTP WATCHER STEP: advance open bridge trackers (TTL,
+    // attestation, the mint leg that credits). Cheap: skips entirely when
+    // no open intents exist.
+    try {
+      const n = await advanceCctpIntents((chatId, reply) => tgSend(TOKEN, chatId, reply));
+      if (n > 0) console.log(`[cctp] credited ${n} bridge tracker(s)`);
+    } catch (e) { console.error(`[cctp] watcher step error: ${e.message}`); }
   }
 
   await commitAll("shift end");

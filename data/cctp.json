@@ -1,0 +1,10 @@
+{
+  "schema": "mesh.cctp/v1",
+  "updatedAt": "2026-12-20T00:00:00Z",
+  "irisBase": "https://iris.circle.com",
+  "domainArc": null,
+  "usdcIssuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+  "usdt0Issuer": "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
+  "note": "The Arc CCTP attestation leg activates the moment ops reads Circle's CCTP domain registry and sets domainArc (a wrong id would silently match nothing, so it is deliberately NOT guessed). Crediting NEVER waits on it: the relay's mint leg (Horizon watch for native Circle USDC landing at the member's address) is sufficient on its own, exactly as the old-era engine (PesaRail cctp-credit.ts, built 2026-12-05) specified.",
+  "howToActivateAttestation": "ops: find Arc's CCTP source domain id in Circle's developer docs (domain registry table), then set domainArc to that integer and re-commit this file. Iris is a public read - no API key needed for the attestation poll."
+}

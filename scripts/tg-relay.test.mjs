@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 import {
   parseCommand, validStrkeyG, Registry, esc, fmt, usdOf,
   balancesText, pricesText, marketText, historyText, statsText, attestationText,
-  welcomeText, VAULT_MANUAL, SCREENS, mainKeyboard, actionKeyboard, screenUrl,
+  welcomeText, menuText, VAULT_MANUAL, SCREENS, mainKeyboard, actionKeyboard, screenUrl,
   newClaimCode, newClaimId, buildClaimFile, stripEnvelopeForDelivery, gatewayHelpText,
+  createWalletPrompt, createWalletResultText, createWalletKeyboard, walletRecord,
+  cctpHelpText, newIntentId, cctpIntentRecord, COMMANDS,
   buildReplySync, buildReplyLive, routeCommand,
 } from "./tg-relay.mjs";
 
@@ -298,7 +300,7 @@ const bareCtx = (cmd, arg = "") => ({
   prices: { map: new Map(), kesPerUsd: 0, updatedAt: "" },
 });
 
-const LIVE_COMMANDS = ["balance", "history", "stats", "attestation", "bridge", "gateway"];
+const LIVE_COMMANDS = ["balance", "history", "stats", "attestation", "bridge", "gateway", "cctp"];
 
 test("router: the static lane hands every live command through (returns null)", () => {
   for (const c of LIVE_COMMANDS) {
@@ -331,15 +333,95 @@ test("router: unknown commands still get the honest /menu answer", async () => {
   assert.ok(reply.keyboard, "unknown-command answer carries the main keyboard");
 });
 
+test("router: /menu is THE FULL LIST — every registered command appears", async () => {
+  const reply = await routeCommand(bareCtx("menu"));
+  for (const c of COMMANDS) {
+    assert.match(reply.text, new RegExp(`/${c.command}`), `/menu must advertise /${c.command}`);
+  }
+  // the old bug: /menu was the welcome text, which omitted half the registry
+  assert.match(reply.text, /EVERYTHING I ANSWER/);
+  const help = await routeCommand(bareCtx("help"));
+  assert.equal(help.text, reply.text, "/help carries the same full list");
+});
+
+/* ---------- CREATE A WALLET (tap customers where they already are) -------- */
+test("createwallet: prompt + confirm keyboard, warns when chat already linked", async () => {
+  const reply = buildReplySync(bareCtx("createwallet"));
+  assert.match(reply.text, /CREATE A WALLET/);
+  const data = reply.keyboard.inline_keyboard.map(r => r[0].callback_data);
+  assert.deepEqual(data, ["cw:go", "cw:no"], "creation is a two-step confirm");
+  const linked = new Registry([{ chat: "424242", address: G1 }]);
+  const ctx2 = { ...bareCtx("createwallet"), registry: linked };
+  const reply2 = buildReplySync(ctx2);
+  assert.match(reply2.text, /already linked/, "warns before overwriting an identity");
+});
+
+test("createwallet result: shows address, 24 words, S key — and the registry never sees the secret", () => {
+  // a synthetic kit-shaped wallet (the real derivation is tested in stellar-keys)
+  const words = Array.from({ length: 24 }, (_, i) => ["abandon","ability","able","about","above","absent","absorb","abstract","absurd","abuse","access","accident","account","accuse","achieve","acid","acoustic","acquire","across","act","action","actor","actress"][i % 23]);
+  const w = { address: G1, secret: "S" + G1.slice(1), mnemonic: words.join(" ") };
+  const t = createWalletResultText(w);
+  assert.match(t, new RegExp(G1));
+  assert.match(t, /shown ONCE/);
+  assert.match(t, /DELETE this message/, "the show-once discipline is explicit");
+  // the public record must never carry the secret or the words
+  const rec = walletRecord(null, "424242", G1, "tg-createwallet", "2026-12-20T00:00:00Z");
+  const raw = JSON.stringify(rec);
+  assert.equal(raw.includes(w.secret), false);
+  assert.equal(raw.includes("mnemonic"), false);
+  assert.equal(raw.includes(w.mnemonic), false);
+  assert.match(raw, /"source":"tg-createwallet"/);
+  // append-only shape
+  const rec2 = walletRecord(rec, "777", G2, "tg-createwallet", "2026-12-20T01:00:00Z");
+  assert.equal(rec2.wallets.length, 2);
+  assert.equal(rec2.wallets[0].address, G1);
+});
+
+test("createwallet: /create and /newwallet aliases share the same prompt", () => {
+  const a = buildReplySync(bareCtx("create")).text;
+  const b = buildReplySync(bareCtx("newwallet")).text;
+  const c = buildReplySync(bareCtx("createwallet")).text;
+  assert.equal(a, c); assert.equal(b, c);
+});
+
+/* ---------- THE ARC CCTP LEG ---------------------------------------------- */
+test("cctp help: names Circle's native issuer, both routes, no key needed", () => {
+  const t = cctpHelpText(G1);
+  assert.match(t, /GA5ZSE/);
+  assert.match(t, /Route A/);
+  assert.match(t, /Route B/);
+  assert.match(t, /custody stays yours/);
+  assert.match(t, new RegExp(G1.slice(0, 12)));
+});
+
+test("cctp intent ids are unique and tracker files never carry a claim code", () => {
+  const ids = new Set();
+  for (let i = 0; i < 100; i++) ids.add(newIntentId());
+  assert.equal(ids.size, 100);
+  const nowIso = new Date().toISOString();
+  const intent = { id: newIntentId(), chat: "1", address: G1, sourceChain: "ARC", amountUsdc: null, arcTxHash: null, status: "AWAITING_PROOF", attestationStatus: null, creditedTx: null, creditedAmount: null, notes: [], createdAt: nowIso, updatedAt: nowIso };
+  const raw = JSON.stringify(cctpIntentRecord({ intents: [] }, intent));
+  assert.equal(raw.includes("code"), false);
+  assert.match(raw, /mesh\.cctp\.intents\/v1/);
+  // a second intent with the same id replaces the first (no duplicates)
+  const out = cctpIntentRecord({ intents: [intent] }, { ...intent, status: "CREDITED" });
+  assert.equal(out.intents.length, 1);
+  assert.equal(out.intents[0].status, "CREDITED");
+});
+
+test("router: /cctp reaches its live handler (never the dead-end fallback)", async () => {
+  const reply = await routeCommand(bareCtx("cctp"));
+  // unlinked chat → guidance, not "not one of mine yet"
+  assert.match(reply.text, /link GXXXX|\/link/);
+  assert.doesNotMatch(reply.text, /not one of mine yet/);
+});
+
 test("router: EVERY registered COMMAND has a handler (static, live, or alias)", async () => {
-  // Mirrors the COMMANDS registry in tg-relay.mjs — the CEO-facing /menu list.
-  const registered = [
-    "start", "menu", "help", "app", "mywallet", "buy", "sell", "trade", "send",
-    "swap", "stake", "withdraw", "balance", "history", "prices", "market",
-    "stats", "attestation", "bridge", "vault", "gateway", "link", "unlink",
-    "whoami", "id",
-  ];
-  const staticOwned = ["start", "star", "help", "menu", "app", "miniapp", "buy",
+  // Derived straight from the COMMANDS registry — the test can never drift
+  // from what setMyCommands advertises (the CEO-facing /menu list).
+  const registered = COMMANDS.map(c => c.command);
+  const staticOwned = ["start", "star", "help", "menu", "app", "miniapp", "createwallet",
+    "create", "newwallet", "buy",
     "sell", "trade", "send", "swap", "stake", "withdraw", "unstake", "mywallet",
     "prices", "market", "vault", "link", "unlink", "whoami", "id"];
   for (const c of registered) {
