@@ -1,6 +1,6 @@
 {
   "schema": "mesh.botregistry/v1",
-  "updatedAt": "2026-12-19T07:28:08Z",
+  "updatedAt": "2026-12-19T12:42:36Z",
   "note": "Telegram chat -> public Stellar address links created by /link. Public addresses only - the relay never touches secrets. One address belongs to one chat within this node (uniqueness by node).",
   "links": [
     {
@@ -10,6 +10,10 @@
     {
       "chat": "7334601945",
       "address": "GD5H5DQ3XONOBVERJAZMNH6WK24HRORKPE5HXDXCWDQ4D2RRNJM7TTUE"
+    },
+    {
+      "chat": "8444820416",
+      "address": "GD7FAPI2ZUBZ6QV5I7OZA6KODKUIXVSZNX4RMMTY64AD5LBUMFBMCWPE"
     }
   ]
 }
