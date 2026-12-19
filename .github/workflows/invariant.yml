@@ -1,0 +1,47 @@
+name: invariant
+# CEO rule 3 — automate invariant & reconciliation checks.
+# Supply vs. backing vs. custodial balances, attestation freshness and the
+# bridge circuit state, every 30 minutes, verdict committed to
+# data/invariants.json. The UI gates every badge on this file: a green
+# "RECONCILED" badge exists only while the gates pass.
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: invariant
+  cancel-in-progress: true
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the invariant & reconciliation checks
+        run: python scripts/invariant.py
+      - name: Commit the verdict
+        run: |
+          git config user.name "pesarail-invariant"
+          git config user.email "invariant@users.noreply.github.com"
+          git add data/invariants.json
+          if git diff --cached --quiet; then
+            echo "No verdict change."
+          else
+            git commit -m "invariant: ${{ github.event_name }} verdict $(date -u +%FT%TZ)"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"
+              sleep 10
+            done
+            exit 1
+          fi

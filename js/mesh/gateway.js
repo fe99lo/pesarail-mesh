@@ -112,11 +112,18 @@ export function confirmSameAddress(seed32, expectedAddr) {
   return derived === String(expectedAddr || "").trim().toUpperCase() ? derived : null;
 }
 
-/** Check whether the desk (Render) leg is actually awake RIGHT NOW — never a stale flag. */
+/** Check whether the desk (Render) leg is actually awake RIGHT NOW — never a stale flag.
+ *  AbortController + manual timeout instead of AbortSignal.timeout: older
+ *  Telegram webviews (pre-iOS16 Safari) lack AbortSignal, and the probe must
+ *  answer on every device, not fail open to "desk asleep". */
 export async function deskAwake(base = "https://pesarail-web-n1rj.onrender.com", timeoutMs = 8000) {
   try {
-    const res = await fetch(String(base).replace(/\/+$/, "") + "/api/health", { signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const t = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(String(base).replace(/\/+$/, "") + "/api/health", { signal: ctrl ? ctrl.signal : undefined });
+      return res.ok;
+    } finally { if (t) clearTimeout(t); }
   } catch { return false; }
 }
 

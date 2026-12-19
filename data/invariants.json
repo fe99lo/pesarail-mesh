@@ -1,0 +1,51 @@
+{
+  "schema": "mesh.invariants/v1",
+  "status": "STALE",
+  "reason": "attestation is 116h old (> 36h) \u2014 refresh pending",
+  "checkedAt": "2026-12-19T20:16:48Z",
+  "thresholds": {
+    "coverageChainMinPct": 100.0,
+    "coverageAllSourcesMinPct": 99.0,
+    "attestationMaxAgeHours": 36,
+    "bridgeStuckHours": 6
+  },
+  "checks": [
+    {
+      "check": "coverage_chain",
+      "value": 102.5,
+      "gate": 100.0,
+      "ok": true
+    },
+    {
+      "check": "coverage_all_sources",
+      "value": 99.66,
+      "gate": 99.0,
+      "ok": true
+    },
+    {
+      "check": "attestation_age_hours",
+      "value": 116.3,
+      "gate": 36,
+      "ok": false
+    },
+    {
+      "check": "custodial_pusd_inventory",
+      "value": 7669238.474,
+      "ok": true
+    },
+    {
+      "check": "custodial_coverage_pct",
+      "value": 102.56,
+      "gate": 99.0,
+      "ok": true
+    },
+    {
+      "check": "bridge_intents_stuck",
+      "value": 0,
+      "of": 1,
+      "gate": 0,
+      "ok": true
+    }
+  ],
+  "note": "Computed by Actions on public sources. The UI gates every badge on this verdict \u2014 degraded modes are surfaced, never served silently."
+}

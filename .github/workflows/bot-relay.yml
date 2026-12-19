@@ -28,7 +28,7 @@ name: bot-relay
 
 on:
   schedule:
-    - cron: "*/20 * * * *"   # watchdog: queued behind a live shift; revives the chain
+    - cron: "7,27,47 * * * *"   # watchdog: queued behind a live shift; revives the chain
   workflow_dispatch: {}
 
 permissions:

@@ -225,7 +225,7 @@ export async function swap({ direction, amount, slippagePct = 0.02 }) {
   const asset = ASSET_PESA();
   return executeOps(await ensureTrustline(asset, [{
     kind: "pathPaymentStrictReceive", sendAsset: ASSET_XLM, sendMax: sendMax.toFixed(7),
-    destination: sessionAddress(), destAsset: asset, destPath: [],
+    destination: sessionAddress(), destAsset: asset, destAmount: String(Number(amount).toFixed(7)), destPath: [],
   }]));
 }
 

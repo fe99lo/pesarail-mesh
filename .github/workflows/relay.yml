@@ -7,7 +7,7 @@ name: relay
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "9,39 * * * *"
   workflow_dispatch: {}
 
 permissions:

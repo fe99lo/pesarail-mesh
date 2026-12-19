@@ -372,11 +372,23 @@ button:disabled{opacity:.45}
 <script type="module">
 const HZ = "https://horizon.stellar.org";
 const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
+const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
 const ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
+/* LIVE CORE — the streaming read plane (SSE): prices from executed trades,
+   the PESA wall, and THIS address's payments, all delivered as ledgers close.
+   Identity never waits behind market data; market never hangs on a socket. */
+let LIVE = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (n, d = 4) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
 const validG = a => /^G[A-Z2-7]{55}$/.test(String(a || "").trim().toUpperCase());
+/* fetch with a hard timeout — a finance app never hangs forever on a socket */
+async function hzf(url, ms = 8000) {
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const t = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try { return await fetch(url, { signal: ctrl ? ctrl.signal : undefined }); }
+  finally { if (t) clearTimeout(t); }
+}
 
 /* identity: Telegram session → saved web link → roster → registry → URL param */
 const tg = window.Telegram?.WebApp;
@@ -412,10 +424,10 @@ autofit();
 
 async function resolveAddress() {
   if (validG(addr)) return addr;
-  try { const j = await (await fetch("/data/member-wallets.json")).json();
+  try { const j = await (await hzf("/data/member-wallets.json")).json();
     const m = (j.members || []).find(x => x.tgId === myTgId && x.address);
     if (m) return m.address; } catch {}
-  try { const r = await (await fetch("https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/data/bot-registry.json")).json();
+  try { const r = await (await hzf("https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/data/bot-registry.json")).json();
     const l = (r.links || []).find(x => String(x.tgId) === myTgId && x.address);
     if (l) return l.address; } catch {}
   return "";
@@ -468,8 +480,8 @@ async function wallSides() {
   const askQ = `selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`;
   const bidQ = `selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=PESA&buying_asset_issuer=${PESA_ISSUER}`;
   const [oa, ob] = await Promise.all([
-    fetch(`${HZ}/order_book?${askQ}`).then(r => r.json()).catch(() => null),
-    fetch(`${HZ}/order_book?${bidQ}`).then(r => r.json()).catch(() => null),
+    hzf(`${HZ}/order_book?${askQ}`).then(r => r.json()).catch(() => null),
+    hzf(`${HZ}/order_book?${bidQ}`).then(r => r.json()).catch(() => null),
   ]);
   // Horizon's order-book price is buying-per-selling: the ask side
   // (selling=PESA) is already XLM-per-PESA; the bid side (buying=PESA)
@@ -482,7 +494,7 @@ async function wallSides() {
 
 async function lastPrice() {
   try {
-    const t = await (await fetch(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=50&order=desc`)).json();
+    const t = await (await hzf(`${HZ}/trades?base_asset_type=credit_alphanum4&base_asset_code=PESA&base_asset_issuer=${PESA_ISSUER}&counter_asset_type=native&limit=50&order=desc`)).json();
     const nowSec = Date.now() / 1000;
     let pass1 = [];
     for (const r of t._embedded?.records || []) {
@@ -508,19 +520,78 @@ let botUser = "";
 async function boot() {
   autofit();
   $("keyscard").style.display = "block";
-  try { botUser = ((await (await fetch("/data/bot.json")).json()).botUsername || "").replace(/^@/, ""); } catch {}
-  try { const p = await (await fetch("/data/prices.json")).json();
+  /* IDENTITY FIRST — resolve the wallet before any market leg so the
+     dashboard is never "resolving…" behind a slow Horizon call. */
+  bootIdentity();
+  try { botUser = ((await (await hzf("/data/bot.json")).json()).botUsername || "").replace(/^@/, ""); } catch {}
+  try { const p = await (await hzf("/data/prices.json")).json();
     usdtKes = p.kesPerUsd || (p.prices || []).find(x => x.symbol === "USDT")?.kes || 0;
     xlmUsd = (p.prices || []).find(x => x.symbol === "XLM")?.usd || xlmUsd; } catch {}
   if (xlmUsd > 0) localStorage.setItem("pesa-xlmUsd", String(xlmUsd));
   else { const c = Number(localStorage.getItem("pesa-xlmUsd") || 0); if (c > 0) xlmUsd = c; }
+  paintMarket(); refreshEscrow(); refreshBalances(); refreshHistory(); renderPositions();
+  paintGeekMini(); paintCctpTrackers(); paintInvariants();
+  /* MARKET PLANE — capped in time, never allowed to stall the app */
+  await Promise.race([lastPrice(), new Promise(r => setTimeout(r, 8000))]);
   try { const sides = await wallSides(); applySides(sides); } catch {}
-  await lastPrice();
-  paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory(); renderPositions();
-  paintGeekMini(); paintCctpTrackers();
+  paintMarket();
+  /* LIVE CORE — streaming prices/book/payments. The REST interval below is
+     the DEGRADED plane that keeps running honestly if a stream is down. */
+  try {
+    LIVE = await import("/js/mesh/live.js");
+    LIVE.subscribe(kind => {
+      if (kind === "payment") { refreshBalances(); refreshHistory(); }
+      if (kind === "trade" || kind === "price" || kind === "book" || kind === "tick") paintMarket();
+      if (kind === "invariants") paintInvariants();
+    });
+    if (addr) LIVE.watchAddress(addr);
+    paintMarket();
+  } catch { /* live core optional — the polling plane still serves */ }
   setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} await lastPrice().catch(() => {}); paintMarket(); refreshBalances(); paintGeekMini(); }, 15000);
-  setInterval(() => { paintCctpTrackers(); }, 60000);
+  setInterval(() => { paintCctpTrackers(); paintInvariants(); }, 60000);
   try { const K = await import("/js/mesh/wallet-kit.js"); paintVaultInfo(); if (!K.vaultLoad()) { $("key-setup").style.display = "block"; paintSetupIdentity(); } } catch {}
+}
+
+/* Freshness chip — the honest label rule: a widget never says "live" unless
+   the stream says so. LIVE (lag in s) · DEGRADED (polling, as-of) · cached. */
+function liveChip() {
+  try {
+    const st = LIVE ? LIVE.status() : null;
+    if (!st) return '<span class="hint">connecting…</span>';
+    if (st.mode === "LIVE") {
+      const lag = Math.max(0, ...Object.values(st.streams).filter(s => s.lagMs != null).map(s => s.lagMs / 1000 | 0));
+      return `<span class="live">● live</span><span class="hint" style="margin-left:4px">stream · ${lag}s</span>`;
+    }
+    if (st.mode === "DEGRADED") return '<span style="color:var(--amber)">◐ polling</span><span class="hint" style="margin-left:4px">stream down · honest fetch</span>';
+    return '<span class="hint">○ cached feed</span>';
+  } catch { return '<span class="hint">connecting…</span>'; }
+}
+
+/* INVARIANT GATE — backing/coverage badge flips to an explicit degraded
+   banner instead of silently serving numbers behind a green badge. */
+async function paintInvariants() {
+  const holder = $("mini-banners");
+  if (!holder) return;
+  let snap = null;
+  try {
+    if (!LIVE) LIVE = await import("/js/mesh/live.js");
+    snap = LIVE ? LIVE.status().invariants : null;
+    if (!snap || !snap.checkedAt) snap = await LIVE.refreshInvariants();
+  } catch { /* invariant plane optional */ }
+  let html = "";
+  if (snap && (snap.status === "DEGRADED" || snap.status === "STALE")) {
+    html = `<div class="banner"><b>DEGRADED — read-only numbers.</b> ${esc(snap.reason || "reconciliation gate below threshold")} Prices and balances stay readable; nothing is presented as fresh when it is not.</div>`;
+  } else if (snap && snap.status === "OK") {
+    const a = snap.attestation || {};
+    if (a.fiatBackingUsd > 0 && a.supplyPusd > 0) {
+      const cov = (a.fiatBackingUsd / a.supplyPusd * 100);
+      html = `<div class="banner" style="border-color:rgba(18,209,142,.35)"><b style="color:var(--green)">RECONCILED.</b> pUSD backing coverage ${fmt(cov, 1)}% · attestation as of ${esc(String(a.recordedAt || "").slice(0, 16).replace("T", " "))} UTC. The badge is gated on the automated drift check — not painted on.</div>`;
+    }
+  }
+  /* own element only — this paint can never clobber a sibling banner */
+  let el = document.getElementById("inv-banner");
+  if (!el) { el = document.createElement("div"); el.id = "inv-banner"; holder.appendChild(el); }
+  el.innerHTML = html;
 }
 
 async function bootIdentity() {
@@ -529,6 +600,9 @@ async function bootIdentity() {
     $("linkcard").style.display = "none";
     $("home-addr").textContent = "your wallet: " + addr.slice(0, 12) + "…" + addr.slice(-6);
     $("send-addr").textContent = addr;
+    /* arm the real-time payment stream — balances/history refresh the moment
+       a ledger closes with this address in it (the real-time guarantee) */
+    try { if (LIVE) LIVE.watchAddress(addr); } catch {}
     paintGeekMini(); paintCctpTrackers();
     refreshBalances(); refreshHistory();
   } else {
@@ -548,7 +622,7 @@ function paintMarket() {
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("mk-fdv").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd * 1e8, 0) : "—";
   $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
-  $("mini-strip").innerHTML = `<span>wall <b>${wp}</b></span>` + (ep && xlmUsd ? `<span>≈ <b>$${fmt(ep.px * xlmUsd, 4)}</b></span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + `<span class="live">● live</span>`;
+  $("mini-strip").innerHTML = `<span>wall <b>${wp}</b></span>` + (ep && xlmUsd ? `<span>≈ <b>$${fmt(ep.px * xlmUsd, 4)}</b></span>` : `<span class="hint">/buy for quote</span>`) + `<span>PUSD <b>$1.00</b></span>` + (usdtKes ? `<span>KES <b>${fmt(usdtKes, 2)}</b></span>` : "") + liveChip();
   $("buy-wall").textContent = wp;
   $("sell-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("swap-ask").textContent = wp; $("swap-ask2").textContent = effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "…";
@@ -556,8 +630,21 @@ function paintMarket() {
 
 async function refreshBalances() {
   if (!addr) return;
+  let acc = null, res = null;
   try {
-    const acc = await (await fetch(`${HZ}/accounts/${addr}`)).json();
+    res = await hzf(`${HZ}/accounts/${addr}`);
+    acc = res.ok ? await res.json() : null;
+  } catch { /* fall through to the honest error below */ }
+  if (!acc) {
+    // honest degradation: a 404 IS "not on mainnet"; anything else is the
+    // ledger leg misbehaving — never tell a funded user to "fund it".
+    const notOnMainnet = res && res.status === 404;
+    $("mini-bals").innerHTML = notOnMainnet
+      ? '<p class="small mut">account not on mainnet yet — fund it to activate.</p>'
+      : '<p class="small mut">ledger busy right now — balances return the moment the read lands.</p>';
+    return;
+  }
+  try {
     const bal = c => { const b = (acc.balances || []).find(x => (x.asset_type === "native" && c === "XLM") || x.asset_code === c); return b ? Number(b.balance) : 0; };
     const pesa = bal("PESA");
     $("home-pesa").textContent = fmt(pesa) + " PESA";
@@ -571,12 +658,12 @@ async function refreshBalances() {
     const xlmBal = bal("XLM");
     $("mini-bals").innerHTML = `<div class="kv" style="border-top:none"><span class="k">portfolio value</span><span class="v ok-num">${usdTxt(total)}</span></div><table><tr><th>asset</th><th>balance</th><th>USD</th></tr>${rows}</table><p class="hint">XLM native balance ${fmt(xlmBal)} (shown above); base reserve rows appear only on-chain.</p>`;
   } catch {
-    $("mini-bals").innerHTML = '<p class="small mut">account not on mainnet yet — fund it to activate.</p>';
+    $("mini-bals").innerHTML = '<p class="small mut">ledger busy right now — balances return the moment the read lands.</p>';
   }
 }
 
 async function refreshEscrow() {
-  try { const acc = await (await fetch(`${HZ}/accounts/${ESCROW}`)).json();
+  try { const acc = await (await hzf(`${HZ}/accounts/${ESCROW}`)).json();
     const b = (acc.balances || []).find(x => x.asset_code === "PESA");
     $("stake-esc").textContent = b ? fmt(b.balance) + " PESA" : "—";
   } catch { $("stake-esc").textContent = "—"; }
@@ -617,8 +704,8 @@ async function refreshHistory() {
   if (!addr) return;
   try {
     const [opsRes, txRes] = await Promise.all([
-      fetch(`${HZ}/accounts/${addr}/operations?limit=40&order=desc`),
-      fetch(`${HZ}/accounts/${addr}/transactions?limit=60&order=desc`).catch(() => null),
+      hzf(`${HZ}/accounts/${addr}/operations?limit=40&order=desc`),
+      hzf(`${HZ}/accounts/${addr}/transactions?limit=60&order=desc`).catch(() => null),
     ]);
     const ops = ((await opsRes.json())?._embedded?.records) || [];
     const memoByHash = {};
@@ -775,7 +862,7 @@ async function routeQuote(from, to, amount) {
     // spec: "native" or CODE:ISSUER); we pass the one target.
     const destSpec = to === "XLM" ? "native" : `${to}:${ISSUERS[to]}`;
     const qs = `${hzAssetParam(from, "source")}&source_amount=${encodeURIComponent(String(amount))}&destination_assets=${encodeURIComponent(destSpec)}`;
-    const res = await fetch(`${HORIZON_BASE}/paths/strict-send?${qs}`);
+    const res = await hzf(`${HORIZON_BASE}/paths/strict-send?${qs}`);
     if (!res.ok) return null;
     const j = await res.json();
     let best = null;
