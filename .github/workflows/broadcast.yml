@@ -28,6 +28,10 @@ jobs:
           API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
           SENT=0; FAILED=0
           CHATS=$(jq -r '.links[]? | (.tgId // empty)' data/bot-registry.json 2>/dev/null | sort -u)
+          if [ -z "$CHATS" ]; then
+            echo "No linked chats in the registry yet — nothing to send (this is not a failure)."
+            exit 0
+          fi
           for chat in $CHATS; do
             if curl -s -X POST "$API/sendMessage" -H 'Content-Type: application/json' \
                  -d "$(jq -n --arg c "$chat" --arg m "$MSG" '{chat_id:$c, text:$m}')" | grep -q '"ok":true'; then
