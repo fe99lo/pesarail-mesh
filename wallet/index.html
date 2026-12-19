@@ -407,14 +407,16 @@ function bindBackupButtons() {
     return envelope;
   };
   $("btn-dl").onclick = () => { try { BH.backupDownload(requireEnv()); } catch (e) { msg("create-msg", e.message, "bad"); } };
-  $("btn-copy").onclick = async () => { try { const via = await BH.copyText(JSON.stringify(requireEnv())); msg("create-msg", "Encrypted payload copied (" + via + ").", "ok"); } catch (e) { msg("create-msg", e.message, "bad"); } };
+  $("btn-copy").onclick = async () => { try { await BH.backupCopy(requireEnv()); msg("create-msg", "Encrypted payload copied to your clipboard — paste it somewhere safe.", "ok"); } catch (e) { msg("create-msg", e.message, "bad"); } };
   $("btn-gmail").onclick = async () => {
     try {
       const env = requireEnv();
       const to = $("gmail-to").value.trim();
       if (!to) throw new Error("enter your gmail address first");
-      const r = await BH.gmailBackup(env, to);
-      msg("create-msg", r.note, r.opened || r.copied ? "ok" : "bad");
+      const opened = await BH.backupGmail(env, to);
+      msg("create-msg", opened
+        ? "Gmail compose opened with the encrypted backup in the body — send it. If no tab appeared (some webviews block pop-ups), use Download instead."
+        : "Could not open Gmail compose here (the webview blocked it) — use the Download button instead; the encrypted file restores the same way.", opened ? "ok" : "bad");
     } catch (e) { msg("create-msg", e.message, "bad"); }
   };
   $("btn-gdrive").onclick = async () => {
@@ -491,8 +493,10 @@ $("btn-rec-gmail").onclick = async () => {
     if (!envelope) throw new Error("save the PIN vault first");
     const to = $("rec-gmail-to").value.trim();
     if (!to) throw new Error("enter your gmail address first");
-    const r = await BH.gmailBackup(envelope, to);
-    msg("rec-msg", r.note, r.opened || r.copied ? "ok" : "bad");
+    const opened = await BH.backupGmail(envelope, to);
+    msg("rec-msg", opened
+      ? "Gmail compose opened with the encrypted backup in the body — send it. If no tab appeared, use Download instead."
+      : "Could not open Gmail compose here — use Download instead; the encrypted file restores the same way.", opened ? "ok" : "bad");
   } catch (e) { msg("rec-msg", e.message, "bad"); }
 };
 

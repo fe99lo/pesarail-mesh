@@ -48,15 +48,18 @@
 <div id="geek-bar" style="max-width:1060px;margin:0 auto;padding:0 20px 26px">
   <div class="card" style="background:#0d1420;border:1px solid #1d2b47;border-radius:16px;padding:16px;margin-top:8px">
     <h2 style="margin:0 0 6px;font-size:16px">GEEK engine — your play, your PESA, your address</h2>
-    <p class="small" style="margin:4px 0;color:#8fa4c2;font-size:12.5px">Link your address once — every game on this site then plays under YOUR address, and the geek engine tracks every PESA you earn and settles it to that address. When an address is linked to a node, games never create a wallet for you — you just play.</p>
+    <p class="small" style="margin:4px 0;color:#8fa4c2;font-size:12.5px">Link your address ONCE — every game on this site then plays under YOUR address (one node, no re-linking, the market game included), and the geek engine tracks every PESA you earn per game. When you claim, the settlement memo signs from YOUR wallet on-chain and the engine pays PESA straight to your address. Nothing about your key is stored by this page.</p>
     <div id="geek-ui"></div>
+    <div id="geek-scores" style="margin-top:10px"></div>
   </div>
 </div>
 <script type="module">
   const g = () => window.PESARAIL_GEEK;
+  const br = () => window.PESARAIL_BRIDGE;
   function renderGeek() {
     const el = document.getElementById("geek-ui");
-    const G = g(); if (!G || !el) return;
+    const scores = document.getElementById("geek-scores");
+    const G = g(), B = br(); if (!G || !B || !el) return;
     const snap = G.snapshot();
     if (!snap.linked) {
       el.innerHTML = `
@@ -68,25 +71,58 @@
         <div id="geek-msg" style="font-size:12.5px;color:#8fa4c2;margin-top:6px"></div>`;
       document.getElementById("geek-link").onclick = () => {
         try {
-          G.link(document.getElementById("geek-addr").value);
+          B.linkNode(document.getElementById("geek-addr").value); // ONE link connects EVERY game
           renderGeek();
         } catch (e) { document.getElementById("geek-msg").textContent = e.message; }
       };
+      if (scores) scores.innerHTML = "";
       return;
     }
-    const claim = (() => { try { return G.claim(); } catch { return null; } })();
+    const table = B.scoreTable();
+    const unsettled = Math.round((table.games || []).reduce((s, r) => s + r.unsettled, 0) * 1e7) / 1e7;
+    const canClaim = unsettled >= table.claimMin;
     el.innerHTML = `
       <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px">
         <span>node <b style="font-family:monospace">${snap.address.slice(0,10)}…${snap.address.slice(-4)}</b></span>
         <span>earned today <b>${snap.today} PESA</b></span>
         <span>earned total <b>${snap.total} PESA</b></span>
-        <span>waiting to settle <b>${snap.unsettled} PESA</b></span>
+        <span>waiting to settle <b>${unsettled} PESA</b></span>
         <a href="/miniapp/" style="color:#7dd3fc">open dashboard ↗</a>
       </div>
-      ${claim ? `<div style="margin-top:8px"><button id="geek-settle" style="background:#f0b429;border:0;border-radius:10px;color:#231a05;font-weight:700;padding:10px 16px;cursor:pointer">Claim ${claim.pesa} PESA — memo ${claim.memo} (copy)</button>
-      <span style="font-size:12px;color:#8fa4c2;margin-left:8px">Settlement signs a tiny claim memo from your wallet to the geek treasury — the engine then pays your PESA from the treasury. Open the mini app with your key unlocked to sign it in one tap.</span></div>` : `<div style="margin-top:8px;font-size:12.5px;color:#8fa4c2">Earn ≥ ${snap.minClaim} PESA to unlock a claim (daily caps keep rewards honest).</div>`}`;
+      ${canClaim ? `<div style="margin-top:8px"><button id="geek-settle" style="background:#f0b429;border:0;border-radius:10px;color:#231a05;font-weight:700;padding:10px 16px;cursor:pointer">Claim ${unsettled} PESA to my wallet — sign on-chain now</button>
+      <span id="geek-settle-note" style="font-size:12px;color:#8fa4c2;margin-left:8px">Signs a GEEK1 claim memo from YOUR wallet to the geek treasury (0.0000001 XLM + memo) — the engine then pays your PESA to your address. If your key is not unlocked here you will get the exact next step.</span></div>` : `<div style="margin-top:8px;font-size:12.5px;color:#8fa4c2">Earn ≥ ${table.claimMin} PESA to unlock a claim (daily caps keep rewards honest).</div>`}`;
     const b = document.getElementById("geek-settle");
-    if (b) b.onclick = () => { navigator.clipboard?.writeText(claim.memo + " | " + claim.pesa + " PESA | " + claim.address); b.textContent = "Claim copied — open the mini app, unlock your key, paste into Stake? No — use the geek claim box there."; };
+    if (b) b.onclick = async () => {
+      b.disabled = true; b.textContent = "signing…";
+      try {
+        const out = await B.claimAndSettle();
+        const note = document.getElementById("geek-settle-note");
+        if (note) note.textContent = out.note || (out.ok ? "claim signed — the engine pays your address." : "");
+        b.textContent = out.ok ? "Claim signed on-chain ✓" : `Claim ${unsettled} PESA to my wallet — sign on-chain now`;
+        if (out.ok) b.style.background = "#12d18e";
+      } catch (e) {
+        const note = document.getElementById("geek-settle-note");
+        if (note) note.textContent = e.message;
+        b.disabled = false; b.textContent = `Claim ${unsettled} PESA to my wallet — sign on-chain now`;
+      }
+      renderScores();
+    };
+    renderScores();
+  }
+  function renderScores() {
+    const el = document.getElementById("geek-scores");
+    const G = g(), B = br(); if (!G || !B || !el) return;
+    if (!G.snapshot().linked) { el.innerHTML = ""; return; }
+    const t = B.scoreTable();
+    const rows = (t.games || []).map(r =>
+      `<tr><td style="padding:4px 10px;font-weight:700">${r.game}</td><td style="padding:4px 10px">${r.earnedToday} PESA today</td><td style="padding:4px 10px">${r.earnedTotal} PESA total</td><td style="padding:4px 10px;color:${r.unsettled>0?'#f0b429':'#8fa4c2'}">${r.unsettled} unsettled</td><td style="padding:4px 10px">best ${r.best||"—"}</td></tr>`
+    ).join("");
+    el.innerHTML = rows ? `
+      <h3 style="margin:6px 0 2px;font-size:14px">Your play — every game, one node</h3>
+      <table style="border-collapse:collapse;font-size:13px;color:#e7eef8;background:#0a111c;border:1px solid #1d2b47;border-radius:10px;min-width:420px">
+        <tr style="color:#8fa4c2"><th style="padding:4px 10px;text-align:left">game</th><th style="padding:4px 10px;text-align:left">today</th><th style="padding:4px 10px;text-align:left">total</th><th style="padding:4px 10px;text-align:left">unsettled</th><th style="padding:4px 10px;text-align:left">score</th></tr>
+        ${rows}
+      </table>` : "";
   }
   document.addEventListener("DOMContentLoaded", renderGeek);
   setTimeout(renderGeek, 300);
@@ -98,6 +134,16 @@
   window.PESARAIL_GEEK.installShim();
 </script>
 <script src="/games/arcade.js"></script>
+<script type="module">
+  // THE BRIDGE — installed LAST so it wraps the game's own fetch shim:
+  // one node link for every game, rewards mirrored to the geek ledger,
+  // and claims that actually sign on-chain to the settlement engine.
+  import { installFetchBridge } from "/js/mesh/arcade-bridge.js?v=1";
+  installFetchBridge();
+  if (window.PESARAIL_BRIDGE) window.PESARAIL_BRIDGE.syncFromGames();
+  window.PESARAIL_BRIDGE?.syncIntoGames?.();
+  document.dispatchEvent(new Event("pesarail-bridge-ready"));
+</script>
 <footer class="shell-foot">
   Arcade PESA is play money earned on this device. Settlement of queued rewards happens on the main rail.
   <a href="/">pesarail mesh</a> · <a href="/.well-known/stellar.toml">stellar.toml</a>

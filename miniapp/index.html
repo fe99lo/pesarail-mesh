@@ -171,6 +171,16 @@ button:disabled{opacity:.45}
       <div class="btnrow"><button onclick="linkAddr()">Open dashboard</button><button class="ghost" onclick="location.href='/wallet/'">Create a wallet</button></div>
       <div id="link-msg" class="msg"></div>
     </div>
+    <div class="card" id="geek-card">
+      <h2>🎮 GEEK — game rewards, paid to your wallet</h2>
+      <p class="small mut">The arcade plays under YOUR address when your node is linked — every game, one link. Claiming signs a <span class="mono">GEEK1</span> memo from your own wallet to the geek treasury; the settlement engine then pays PESA straight to your address.</p>
+      <div id="geek-mini" class="small mut">reading your node…</div>
+      <div class="btnrow">
+        <button onclick="geekClaim()" id="geek-claim-btn">Claim my game PESA</button>
+        <button class="ghost" onclick="location.href='/games/'">Open the arcade</button>
+      </div>
+      <div id="geek-mini-msg" class="msg"></div>
+    </div>
     <div class="tiles" style="margin-top:2px">
       <div onclick="location.href='/games/'">🎮 PESA STACK</div><div onclick="go('market')">📊 Market</div><div onclick="go('help')">❓ Help</div>
     </div>
@@ -274,9 +284,12 @@ button:disabled{opacity:.45}
       <div class="kv"><span class="k">PESA → XLM</span><span class="v">cross the wall ask · <span id="swap-ask">…</span></span></div>
       <div class="kv"><span class="k">XLM → PESA</span><span class="v">same wall · <span id="swap-ask2">…</span></span></div>
       <label for="swap-from">From</label>
-      <select id="swap-from"><option>PESA</option><option>XLM</option></select>
+      <select id="swap-from" onchange="swapCalc()"><option>PESA</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+      <label for="swap-to">To</label>
+      <select id="swap-to" onchange="swapCalc()"><option>XLM</option><option>PESA</option><option>USDC</option><option>USDT0</option></select>
       <label for="swap-amt">Amount</label>
-      <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
+      <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000" oninput="swapCalc()">
+      <p class="hint">Routes across the whole live book (multi-hop when the direct pair is thin). USDC = Circle's native USDC · USDT0 = Tether's official Stellar rail. Trustlines are created automatically.</p>
       <div class="plan" id="swap-plan" style="display:none"></div>
       <div class="btnrow"><button onclick="swapNow()">Swap now — signed here</button><button class="ghost" onclick="swapCalc()">Compute swap</button></div>
       <div id="swap-msg" class="msg"></div>
@@ -284,6 +297,19 @@ button:disabled{opacity:.45}
     <div class="card">
       <h2>Why no PESA ↔ PUSD swap?</h2>
       <div class="banner">🚫 They are different assets and never interchangeable — PUSD is the money you spend (always $1, backed 1:1 by KES); PESA is the stake you hold (price moves). Swap PESA↔XLM on the wall; get PUSD through the desk.</div>
+    </div>
+    <div class="card" id="cctp-card">
+      <h2>🌉 Get USDC — the Arc leg (Circle CCTP)</h2>
+      <p class="small mut">The USDC on your wallet is <b>Circle's native USDC</b> (issuer <span class="mono">GA5ZSE…K4KZVN</span>). Circle's CCTP burns USDC on the source chain and mints the <b>same asset</b> here — no wrapped IOU, no bridge token, one trustline.</p>
+      <div class="kv"><span class="k">Route A — direct</span><span class="v small">withdraw USDC from any exchange that lists the Stellar rail, straight to your address</span></div>
+      <div class="kv"><span class="k">Route B — the Arc leg</span><span class="v small">obtain USDC on Arc mainnet (Binance/Kraken/Upbit, or Circle's on-ramp rails inside MetaMask/Phantom/Ledger) → bridge Arc → Stellar with CCTP → it mints natively at your address</span></div>
+      <div id="cctp-trackers" style="margin-top:6px"></div>
+      <div class="btnrow">
+        <button class="ghost" onclick="openCctpBot()">Open a bridge tracker (bot /cctp)</button>
+        <button class="ghost" onclick="cpy('USDC issuer GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN — CCTP mints this exact asset on Stellar')">Copy USDC issuer</button>
+      </div>
+      <p class="hint">The tracker watches Horizon for the native USDC mint landing at YOUR address and reports CREDITED into your chat — balances read live, so a credit can never double-count. Custody stays yours end to end: the Arc burn is signed from your own Arc wallet.</p>
+      <div id="cctp-msg" class="msg"></div>
     </div>
   </div>
 
@@ -491,7 +517,9 @@ async function boot() {
   try { const sides = await wallSides(); applySides(sides); } catch {}
   await lastPrice();
   paintMarket(); refreshEscrow(); bootIdentity(); refreshBalances(); refreshHistory(); renderPositions();
-  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} await lastPrice().catch(() => {}); paintMarket(); refreshBalances(); }, 15000);
+  paintGeekMini(); paintCctpTrackers();
+  setInterval(async () => { try { const s = await wallSides(); applySides(s); } catch {} await lastPrice().catch(() => {}); paintMarket(); refreshBalances(); paintGeekMini(); }, 15000);
+  setInterval(() => { paintCctpTrackers(); }, 60000);
   try { const K = await import("/js/mesh/wallet-kit.js"); paintVaultInfo(); if (!K.vaultLoad()) { $("key-setup").style.display = "block"; paintSetupIdentity(); } } catch {}
 }
 
@@ -501,6 +529,7 @@ async function bootIdentity() {
     $("linkcard").style.display = "none";
     $("home-addr").textContent = "your wallet: " + addr.slice(0, 12) + "…" + addr.slice(-6);
     $("send-addr").textContent = addr;
+    paintGeekMini(); paintCctpTrackers();
     refreshBalances(); refreshHistory();
   } else {
     $("linkcard").style.display = "block";
@@ -708,12 +737,14 @@ function sendPlan() {
   $("send-dest").classList.remove("bad");
   if (!(a > 0)) { $("send-msg").textContent = "Enter an amount."; $("send-msg").className = "msg bad"; return; }
   $("send-msg").textContent = ""; $("send-msg").className = "msg";
-  const iss = c === "XLM" ? "native" : c === "PESA" ? PESA_ISSUER : (c === "PUSD" ? "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" : c === "USDC" ? "GA5XIGA5C7QTPTXQ3DSLF7UK4VPNDPVDQ5ZYK3B7LLL3JGUBHTXMMHHOO" : "—");
+  const iss = c === "XLM" ? "native" : (c === "PESA" ? PESA_ISSUER : c === "PUSD" ? "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" : c === "USDC" ? "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" : c === "USDT0" ? "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q" : "—");
+  const issNote = c === "USDC" ? "Circle's native USDC — the same asset a CCTP hop mints" : c === "USDT0" ? "Tether's official Stellar rail (usdt0.to) — plain \"USDT\" codes are squatters, refused here" : "";
   const u = usdOf(c, a);
   $("send-plan").style.display = "block";
   $("send-plan").innerHTML = `<p class="small"><b>Send plan — ${fmt(a)} ${c} ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
     <div class="kv"><span class="k">asset</span><span class="v">${c}${c === "XLM" ? " (native)" : ""}</span></div>
     ${c === "XLM" ? "" : `<div class="kv"><span class="k">issuer</span><span class="v mono" style="word-break:break-all">${esc(iss)}</span></div>`}
+    ${issNote ? `<p class="hint">${esc(issNote)}</p>` : ""}
     <div class="kv"><span class="k">destination</span><span class="v mono" style="word-break:break-all">${esc(d)}</span></div>
     <div class="kv"><span class="k">amount</span><span class="v">${fmt(a)} ${c}</span></div>
     ${m ? `<div class="kv"><span class="k">memo</span><span class="v mono">${esc(m)}</span></div>` : ""}
@@ -724,11 +755,46 @@ function sendBot() {
 }
 
 /* ============ SWAP ============ */
-function swapCalc() {
-  const from = $("swap-from").value, a = Number($("swap-amt").value);
-  if (!(a > 0)) { $("swap-msg").textContent = "Enter an amount."; $("swap-msg").className = "msg bad"; return; }
-  $("swap-msg").textContent = ""; $("swap-plan").style.display = "block";
-  if (from === "PESA") {
+const HORIZON_BASE = "https://horizon.stellar.org";
+const ISSUERS = {
+  PESA: PESA_ISSUER,
+  PUSD: PUSD_ISSUER,
+  USDC: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", // Circle native
+  USDT0: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", // Tether's official rail
+};
+function hzAssetParam(code, prefix) {
+  if (code === "XLM") return `${prefix}_asset_type=native`;
+  const issuer = ISSUERS[code];
+  if (!issuer) throw new Error("unknown asset " + code);
+  return `${prefix}_asset_type=credit_alphanum4&${prefix}_asset_code=${code}&${prefix}_asset_issuer=${issuer}`;
+}
+async function routeQuote(from, to, amount) {
+  if (from === to) return null;
+  try {
+    // strict-send takes a LIST of acceptable destination assets (compact
+    // spec: "native" or CODE:ISSUER); we pass the one target.
+    const destSpec = to === "XLM" ? "native" : `${to}:${ISSUERS[to]}`;
+    const qs = `${hzAssetParam(from, "source")}&source_amount=${encodeURIComponent(String(amount))}&destination_assets=${encodeURIComponent(destSpec)}`;
+    const res = await fetch(`${HORIZON_BASE}/paths/strict-send?${qs}`);
+    if (!res.ok) return null;
+    const j = await res.json();
+    let best = null;
+    for (const r of j._embedded?.records ?? []) {
+      const dest = Number(r.destination_amount);
+      if (dest > 0 && (!best || dest > Number(best.destination_amount))) best = r;
+    }
+    return best;
+  } catch { return null; }
+}
+async function swapCalc() {
+  const from = $("swap-from").value, to = $("swap-to").value, a = Number($("swap-amt").value);
+  if (from === to) { $("swap-msg").textContent = "Pick two different assets."; $("swap-msg").className = "msg bad"; return; }
+  if (!(a > 0)) { $("swap-msg").textContent = "Enter an amount."; $("swap-msg").className = "msg bad"; $("swap-plan").style.display = "none"; return; }
+  $("swap-msg").textContent = ""; $("swap-msg").className = "msg";
+  $("swap-plan").style.display = "block";
+  $("swap-plan").innerHTML = `<p class="small mut">quoting the live book…</p>`;
+  const legacy = (from === "PESA" && to === "XLM") || (from === "XLM" && to === "PESA");
+  if (legacy && from === "PESA") {
     const out = a * effAsk(), u = xlmUsd ? out * xlmUsd : 0;
     $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} PESA → ${out ? fmt(out, 6) : "—"} XLM</b></p>
       <div class="kv"><span class="k">rate</span><span class="v">${effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "wall quiet"}</span></div>
@@ -736,17 +802,45 @@ function swapCalc() {
       <div class="kv"><span class="k">≈ USD</span><span class="v">${usdTxt(u)}</span></div>
       <p class="hint">Executed by crossing the public wall ask with your own wallet — or through the OTC desk lane (100–10,000 PESA per fill).</p>
       <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} PESA -> ${out ? fmt(out, 6) : "?"} XLM @ ${effAsk() || "?"}')">Copy plan</button></div>`;
-  } else {
+    return;
+  }
+  if (legacy && from === "XLM") {
     const out = effAsk() ? a / effAsk() : 0;
     $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} XLM → ${out ? fmt(out) : "—"} PESA</b></p>
       <div class="kv"><span class="k">rate</span><span class="v">${effAsk() ? "1 PESA = " + fmt(effAsk(), 6) + " XLM" : "wall quiet"}</span></div>
       <div class="kv"><span class="k">you receive</span><span class="v">${out ? fmt(out) + " PESA" : "—"}</span></div>
-      <p class="hint">Trustline to PESA (issuer below) must exist first — any Stellar wallet does this in "add asset".</p>
+      <p class="hint">Trustline to PESA is created automatically when you sign — no extra step.</p>
       <div class="btnrow"><button class="ghost" onclick="cpy('swap ${fmt(a)} XLM -> ${out ? fmt(out) : "?"} PESA · issuer ${PESA_ISSUER}')">Copy plan</button></div>`;
+    return;
   }
+  const q = await routeQuote(from, to, a);
+  if (!q) {
+    $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} ${from} → ${to}</b></p><p class="hint">No live route ${from} → ${to} with enough liquidity right now. Try a smaller amount, or the other direction — the book is real and moves all day.</p>`;
+    return;
+  }
+  const via = (q.path ?? []).map(p => p.asset_type === "native" ? "XLM" : p.asset_code);
+  $("swap-plan").innerHTML = `<p class="small"><b>Swap ${fmt(a)} ${from} → ${fmt(Number(q.destination_amount), 7)} ${to}</b></p>
+    <div class="kv"><span class="k">best live route</span><span class="v">${from}${via.length ? " → " + via.join(" → ") + " → " : " → "}${to}</span></div>
+    <div class="kv"><span class="k">rate</span><span class="v">1 ${from} = ${fmt(Number(q.destination_amount) / a, 7)} ${to}</span></div>
+    <div class="kv"><span class="k">≈ USD</span><span class="v">${usdTxt(usdOf(to, Number(q.destination_amount)))}</span></div>
+    <div class="kv"><span class="k">protection</span><span class="v">2% slippage floor on the fill</span></div>
+    <p class="hint">Executed as a strict-send path payment with your own wallet — trustlines auto-created, filled at the book, tx hash in your hand.</p>`;
+}
+async function swapNow() {
+  if (!sessionOn()) { swapBot(); return; }
+  try {
+    $("swap-msg").textContent = "crossing the live book — signed in your browser…"; $("swap-msg").className = "msg mut";
+    const from = $("swap-from").value, to = $("swap-to").value, a = Number($("swap-amt").value);
+    if (from === to) throw new Error("pick two different assets");
+    if (!(a > 0)) throw new Error("enter an amount");
+    const ex = await loadExecutor();
+    const res = await ex.swapAny({ from, to, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("swap-msg").innerHTML = "SWAPPED — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a> — filled at the book's price, no desk in the loop."; $("swap-msg").className = "msg ok"; refreshBalances(); }
+    else { $("swap-msg").textContent = "failed: " + (res.error || "no live route on that pair right now"); $("swap-msg").className = "msg bad"; }
+  } catch (e) { $("swap-msg").textContent = e.message; $("swap-msg").className = "msg bad"; }
 }
 function swapBot() {
-  promptKey("Unlock your key above — then tap “Swap now”. The swap crosses the live wall with your own wallet.");
+  promptKey("Unlock your key above — then tap “Swap now”. The swap crosses the live book with your own wallet.");
 }
 
 /* ============ STAKE ============ */
@@ -1105,18 +1199,6 @@ async function sendNow() {
     else { $("send-msg").textContent = "failed: " + (res.error || "see the explorer"); $("send-msg").className = "msg bad"; }
   } catch (e) { $("send-msg").textContent = e.message; $("send-msg").className = "msg bad"; }
 }
-async function swapNow() {
-  if (!sessionOn()) { swapBot(); return; }
-  try {
-    $("swap-msg").textContent = "crossing the live wall — signed in your browser…"; $("swap-msg").className = "msg mut";
-    const from = $("swap-from").value, a = Number($("swap-amt").value);
-    if (!(a > 0)) throw new Error("enter an amount");
-    const dir = from === "PESA" ? "PESA->XLM" : "XLM->PESA";
-    const res = await EX.swap({ direction: dir, amount: String(a), slippagePct: 0.02 });
-    if (res.ok) { $("swap-msg").innerHTML = "SWAPPED — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a> — filled at the book's price, no desk in the loop."; $("swap-msg").className = "msg ok"; refreshBalances(); }
-    else { $("swap-msg").textContent = "failed: " + (res.error || "the wall was quiet on that side"); $("swap-msg").className = "msg bad"; }
-  } catch (e) { $("swap-msg").textContent = e.message; $("swap-msg").className = "msg bad"; }
-}
 async function buyNow() {
   if (!sessionOn()) { buyBot(); return; }
   try {
@@ -1152,6 +1234,80 @@ window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc
 window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
 window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup; window.keyReset = keyReset; window.keyGenStart = keyGenStart; window.cpyGenSecret = cpyGenSecret; window.keyGenVault = keyGenVault;
 window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
+
+/* ============ GEEK — game rewards paid to YOUR wallet ============ */
+/* Same origin, same localStorage: the arcade hub (/games/) and this app
+   share the node link (pesarail.node.v1) and the geek ledger. The claim
+   signs through the same bridge module the games use — one settlement
+   program everywhere. */
+function geekLedger() {
+  try { const v = JSON.parse(localStorage.getItem("pesarail.geek.ledger.v1") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function geekNode() {
+  try { const v = JSON.parse(localStorage.getItem("pesarail.node.v1") || "null"); return v && /^G[A-Z2-7]{55}$/.test(v.address || "") ? v : null; } catch { return null; }
+}
+function paintGeekMini() {
+  const el = $("geek-mini");
+  if (!el) return;
+  const node = geekNode();
+  if (!node) { el.innerHTML = `No node linked on this device yet — open the <a href="/games/" style="color:#7dd3fc">arcade</a> and link your address once; every game then plays under it.`; return; }
+  const day = new Date().toISOString().slice(0, 10);
+  const ledger = geekLedger();
+  const byGame = new Map();
+  let unsettled = 0;
+  for (const l of ledger) {
+    const r = byGame.get(l.game) ?? { today: 0, total: 0, unsettled: 0 };
+    r.total = Math.round((r.total + l.pesa) * 1e7) / 1e7;
+    if (String(l.at).slice(0, 10) === day) r.today = Math.round((r.today + l.pesa) * 1e7) / 1e7;
+    if (!l.settled) r.unsettled = Math.round((r.unsettled + l.pesa) * 1e7) / 1e7;
+    byGame.set(l.game, r);
+  }
+  for (const r of byGame.values()) unsettled = Math.round((unsettled + r.unsettled) * 1e7) / 1e7;
+  const rows = [...byGame.entries()].map(([g, r]) =>
+    `<div class="kv"><span class="k">${esc(g)}</span><span class="v">${r.today} today · ${r.total} total${r.unsettled > 0 ? ` · <b style="color:var(--amber)">${r.unsettled} unsettled</b>` : ""}</span></div>`).join("");
+  el.innerHTML =
+    `node <span class="mono">${node.address.slice(0, 8)}…${node.address.slice(-4)}</span>` +
+    (rows ? `<div style="margin-top:6px">${rows}</div>` : ` — no game earnings yet; play in the <a href="/games/" style="color:#7dd3fc">arcade</a>`) +
+    (unsettled > 0 ? `<div class="kv"><span class="k">waiting to settle</span><span class="v"><b>${unsettled} PESA</b></span></div>` : "");
+}
+async function geekClaim() {
+  const m = $("geek-mini-msg");
+  try {
+    if (!geekNode()) throw new Error("link your node first — open the arcade and link your address once");
+    const G = (await import("/js/mesh/geek.js?v=2")).expose ? globalThis.PESARAIL_GEEK : null;
+    if (!G) throw new Error("geek module did not load — refresh and try again");
+    const B = await import("/js/mesh/arcade-bridge.js?v=1");
+    m.textContent = "building your claim…"; m.className = "msg mut";
+    const out = await B.claimAndSettle();
+    m.textContent = out.note || (out.ok ? "claim signed — the engine pays your address." : "claim built.");
+    m.className = "msg " + (out.ok ? "ok" : "mut");
+    paintGeekMini();
+  } catch (e) { m.textContent = e.message; m.className = "msg bad"; }
+}
+window.geekClaim = geekClaim;
+
+/* ============ CCTP — the Arc USDC leg panel ============ */
+function openCctpBot() {
+  const url = "https://t.me/Pesarailbot?start=cctp"; // the bot's /cctp opens the tracker
+  try { if (tg && typeof tg.openLink === "function") { tg.openLink(url); return; } } catch { /* fall through */ }
+  try { window.open(url, "_blank", "noopener"); } catch { location.href = url; }
+}
+async function paintCctpTrackers() {
+  const el = $("cctp-trackers");
+  if (!el) return;
+  try {
+    const j = await (await fetch("/data/cctp-intents.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const mine = (j.intents || []).filter(i => addr && i.address === addr);
+    if (!mine.length) { el.innerHTML = ""; return; }
+    const rows = mine.slice(0, 5).map(i => {
+      const color = i.status === "CREDITED" ? "var(--green)" : i.status === "EXPIRED" ? "var(--amber)" : "inherit";
+      const detail = i.status === "CREDITED" ? ` — ${fmt(Number(i.creditedAmount || 0), 2)} USDC landed (tx ${String(i.creditedTx || "").slice(0, 12)}…)` : i.arcTxHash ? " — burn hash attached, watching for the mint" : " — watching Horizon for the native mint";
+      return `<div class="kv"><span class="k mono">${esc(i.id)}</span><span class="v" style="color:${color}">${esc(i.status)}${esc(detail)}</span></div>`;
+    }).join("");
+    el.innerHTML = `<p class="small mut" style="margin:4px 0 2px">your bridge trackers</p>${rows}`;
+  } catch { /* no tracker file yet — fine */ }
+}
+window.openCctpBot = openCctpBot;
 
 function unstakePlan() {
   const a = Number($("unstake-amt").value);
