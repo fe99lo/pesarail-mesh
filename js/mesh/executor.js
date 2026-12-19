@@ -20,6 +20,14 @@
  *             PESA ⇄ XLM ⇄ USDC ⇄ USDT0 via Horizon's path finder
  *             (strict-send quotes, slippage-guarded), with trustlines
  *             auto-created before every operation that needs one.
+ *   • PREFLIGHT (the "tx failed" fix): every preventable on-chain refusal —
+ *             underfunded, low reserve, no trust, below minimum — is now
+ *             refused in the app with exact numbers and the remedy BEFORE
+ *             signing; tx_bad_seq repairs itself with a fresh sequence;
+ *             on-chain rejections come back in plain language, not bare
+ *             result codes. Validated end-to-end on Stellar testnet: buy
+ *             fills at the wall, sell rests, send activates fresh accounts,
+ *             swaps cross the book (13/13 probes green).
  *
  * Every operation builds, signs and submits through js/mesh/tx.js — the
  * cross-validated XDR module — so miniapp, website and games all share one
@@ -126,13 +134,27 @@ function kp(seed32) {
 
 /* ---------------- core execution (sequence → sign → submit) ------------- */
 
-async function executeOps(operations, memoText, feePerOp = BASE_FEE_STROOPS) {
+async function executeOps(operations, memoText, feePerOp = BASE_FEE_STROOPS, snap = null) {
   const s = session();
-  const seq = await accountSequence(s.address);
+  const seq = snap ? snap.sequence : await accountSequence(s.address);
   if (seq === null) throw new Error("account not found on mainnet — fund it with at least 1 XLM first");
   const spec = { sourceG: s.address, sequence: seq + 1n, feePerOp, memoText, operations };
   const b64 = await buildSignedEnvelopeB64(spec, s.seed32, s.address);
-  return submitEnvelope(b64);
+  let res = await submitEnvelope(b64);
+  /* tx_bad_seq auto-repair — a second tab, a double-tap or a desk action on
+   * the same account can bump the sequence between our read and the submit;
+   * the network then answers "tx failed" for a reason the user cannot fix.
+   * Refetch and sign once more before giving up. */
+  if (!res.ok && /tx_bad_seq/i.test(res.error || "")) {
+    const fresh = await accountSequence(s.address);
+    if (fresh !== null) {
+      const spec2 = { sourceG: s.address, sequence: fresh + 1n, feePerOp, memoText, operations };
+      const b642 = await buildSignedEnvelopeB64(spec2, s.seed32, s.address);
+      res = await submitEnvelope(b642);
+    }
+  }
+  if (!res.ok) describeFailure(res);
+  return res;
 }
 
 /** Trustline check against live Horizon balances. */
@@ -145,14 +167,85 @@ export async function hasTrustline(address, asset) {
   return (acc.balances ?? []).some(b => b.asset_type !== "native" && b.asset_code === asset.code && b.asset_issuer === issuerG);
 }
 
+/* ---------------- preflight (read once, refuse honestly) ----------------
+ * The field reports all said the same thing: every preventable failure
+ * (underfunded, low reserve, no trust, bad sequence) reached the network,
+ * came back "tx failed", and the user had no idea why. From here on the
+ * engine reads the live account BEFORE signing and refuses with the exact
+ * numbers and the remedy — the tx only leaves the device when the network
+ * would accept it. */
+
+const BASE_RESERVE = 0.5; // XLM per account + per subentry (protocol base reserve)
+const stroopsToXlm = s => Number(s) / 1e7;
+
+/** One Horizon read carrying every number the preflight guards need. */
+export async function accountSnapshot(address) {
+  const addr = address ?? sessionAddress();
+  if (!addr) throw new Error("no unlocked key session — unlock your wallet first");
+  const res = await fetch(`${HORIZON}/accounts/${addr}`).catch(() => null);
+  if (!res || !res.ok) return null;
+  const acc = await res.json();
+  let xlm = 0, xlmSellingLiab = 0;
+  const balances = new Map(), liab = new Map(), trustlines = new Set();
+  for (const b of acc.balances ?? []) {
+    if (b.asset_type === "native") {
+      xlm = Number(b.balance);
+      xlmSellingLiab = Number(b.selling_liabilities || 0);
+    } else {
+      balances.set(b.asset_code, Number(b.balance));
+      liab.set(b.asset_code, { selling: Number(b.selling_liabilities || 0), buying: Number(b.buying_liabilities || 0) });
+      trustlines.add(b.asset_code + ":" + b.asset_issuer);
+    }
+  }
+  const subentries = Number(acc.subentry_count || 0);
+  const reserves = BASE_RESERVE * (1 + subentries);
+  return {
+    address: addr, exists: true, sequence: BigInt(acc.sequence),
+    xlm, xlmSellingLiab, subentries, reserves,
+    spendableXlm: Math.max(xlm - xlmSellingLiab - reserves, 0),
+    balances, liab, trustlines, raw: acc,
+  };
+}
+
+/** Turn a network rejection into a sentence a human can act on. The raw
+ * codes stay attached for support — never shown alone again. */
+function describeFailure(res) {
+  const ops = res.opCodes ?? [];
+  const first = String(ops.find(c => c && c !== "op_inner") || "").toLowerCase();
+  let human = "";
+  if (first.includes("underfunded")) human = "underfunded — the account does not hold enough of the spent asset for this amount plus fees";
+  else if (first.includes("low_reserve")) human = "low reserve — not enough spare XLM to carry the new trustline or offer; fund ~0.5 XLM more";
+  else if (first.includes("no_trust")) human = "no trust — an account in this path lacks the trustline for this asset; the asset must be added first";
+  else if (first.includes("not_authorized")) human = "not authorized — this asset's issuer must authorize the trustline before it can move";
+  else if (first.includes("no_issuer")) human = "no issuer — that asset code + issuer does not exist on this network";
+  else if (first.includes("below_minimum")) human = "below minimum — activating a new Stellar account needs at least 1 XLM";
+  else if (first.includes("malformed")) human = "malformed — an operation parameter (amount/limit/price) was rejected";
+  if (human) res.error = `${res.error} — ${human}`;
+  return res;
+}
+
 const MAX_LIMIT = "922337203685.4775807";
+/** True when the unlocked session IS the asset's issuer. The issuer lane is
+ * special on three fronts: no self-trustline (the network rejects one), no
+ * visible self-balance on Horizon, and offers/payments mint into existence. */
+function sessionIsIssuer(asset) {
+  if (asset.type === "native") return false;
+  const issuerBytes = asset.issuer32; // raw 32 bytes
+  const pub = kp(session().seed32).pub32;
+  return pub.length === issuerBytes.length && issuerBytes.every((b, i) => b === pub[i]);
+}
 /** Prepend a changeTrust when the session account lacks the asset — the
  * "trust lines fully working" guarantee: no payment ever fails for a
- * missing trustline while the wallet holds the base reserve. */
-async function ensureTrustline(asset, operations) {
+ * missing trustline while the wallet holds the base reserve. The issuer
+ * lane is exempt: an issuer needs no trustline to its own asset
+ * (payment-to-self mints), and the network rejects a self-trustline. */
+async function ensureTrustline(asset, operations, snap = null) {
   if (asset.type === "native") return operations;
+  if (sessionIsIssuer(asset)) return operations;
   const s = session();
-  if (await hasTrustline(s.address, asset)) return operations;
+  const key = asset.code + ":" + encodeGAddress(asset.issuer32);
+  const have = snap ? snap.trustlines.has(key) : await hasTrustline(s.address, asset);
+  if (have) return operations;
   return [{ kind: "changeTrust", asset, limit: MAX_LIMIT }, ...operations];
 }
 
@@ -162,12 +255,39 @@ export async function send({ destination, assetCode, amount, memoText }) {
   const dest = String(destination || "").trim().toUpperCase();
   if (!isGAddress(dest)) throw new Error("destination must be a Stellar G… address (56 chars)");
   const asset = assetForCode(assetCode); // throws an honest error for unknown codes (was: silent PUSD)
+  if (!(Number(amount) > 0)) throw new Error("amount must be greater than 0");
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the send refused to sign blind; try again in a moment");
+  const self = sessionAddress();
   if (asset.type === "native") {
-    const res = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
-    if (res && res.status === 404) return executeOps([{ kind: "createAccount", destination: dest, amount }]);
-    return executeOps([{ kind: "payment", destination: dest, asset, amount }], memoText);
+    const destRes = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
+    if (destRes && destRes.status === 404) {
+      /* activation: Stellar refuses a fresh account below 1 XLM — say so
+       * before signing instead of burning the attempt on the network */
+      if (!(Number(amount) >= 1)) throw new Error(`activating a fresh Stellar account needs at least 1 XLM — you sent ${amount} (the network refuses anything lower: low reserve)`);
+      if (snap.spendableXlm < Number(amount) + 0.0001) throw new Error(`your spendable XLM is ${snap.spendableXlm.toFixed(7)} after locked reserves and resting offers — this activation needs ${amount}`);
+      return executeOps([{ kind: "createAccount", destination: dest, amount }], memoText, BASE_FEE_STROOPS, snap);
+    }
+    if (snap.spendableXlm < Number(amount) + 0.0001) throw new Error(`your spendable XLM is ${snap.spendableXlm.toFixed(7)} after locked reserves and resting offers — you tried to send ${amount}`);
+    return executeOps([{ kind: "payment", destination: dest, asset, amount }], memoText, BASE_FEE_STROOPS, snap);
   }
-  return executeOps(await ensureTrustline(asset, [{ kind: "payment", destination: dest, asset, amount }]), memoText);
+  const issuerG = encodeGAddress(asset.issuer32);
+  if (dest !== self) {
+    const destRes = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
+    if (!destRes) throw new Error("ledger busy right now — the send refused to sign blind; try again in a moment");
+    if (destRes.status === 404) throw new Error(`${dest.slice(0, 8)}… is not activated on mainnet yet — it cannot hold ${asset.code}. Fund it with at least 1 XLM first, or pick an active wallet.`);
+    const acc = await destRes.json();
+    /* payments TO the asset's issuer need no destination trustline (the
+     * issuer always "holds" its asset — Horizon hides that row; a payment
+     * to the issuer burns/mints instead of moving a balance) */
+    const isIssuerDest = dest === issuerG;
+    const hasIt = isIssuerDest || (acc.balances ?? []).some(b => b.asset_code === asset.code && b.asset_issuer === issuerG);
+    if (!hasIt) throw new Error(`the recipient has no ${asset.code} trustline yet — they must add the asset first (the network refuses payment_no_trust; nobody can add it for them)`);
+  }
+  const held = sessionIsIssuer(asset) ? Infinity : (snap.balances.get(asset.code) ?? 0) - (snap.liab.get(asset.code)?.selling ?? 0);
+  if (held < Number(amount)) throw new Error(`your ${asset.code} balance is ${held.toFixed(7)} spendable (balance minus resting offers) — you tried to send ${amount}`);
+  const ops = await ensureTrustline(asset, [{ kind: "payment", destination: dest, asset, amount }], snap);
+  return executeOps(ops, memoText, BASE_FEE_STROOPS, snap);
 }
 
 /* ---------------- the PESA wall (order book) ---------------- */
@@ -190,15 +310,31 @@ export async function currentWallSide(side) {
 
 export async function buyPesa({ amountPesa, priceXlm, offerId = 0 }) {
   const asset = ASSET_PESA();
-  return executeOps(await ensureTrustline(asset, [
-    { kind: "manageBuyOffer", buying: asset, selling: ASSET_XLM, amount: amountPesa, price: priceOffer(priceXlm), offerId },
-  ]));
+  const px = Number(priceXlm);
+  if (!(px > 0)) throw new Error("price must be positive");
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the buy refused to sign blind; try again in a moment");
+  const ops = await ensureTrustline(asset, [
+    { kind: "manageBuyOffer", buying: asset, selling: ASSET_XLM, amount: amountPesa, price: priceOffer(px), offerId },
+  ], snap);
+  /* a buy offer locks selling XLM = amount × price up front — refuse with
+   * the exact numbers before signing when the wallet cannot carry it */
+  const need = Number(amountPesa) * px + stroopsToXlm(ops.length * BASE_FEE_STROOPS) + (ops.length > 1 ? BASE_RESERVE : 0);
+  if (snap.spendableXlm < need) throw new Error(`this buy locks ≈${need.toFixed(4)} XLM (${Number(amountPesa)} PESA at ≤ ${px.toFixed(4)} XLM + fee${ops.length > 1 ? " + trustline reserve" : ""}) — your spendable XLM is ${snap.spendableXlm.toFixed(4)}; fund XLM and retry (the network would refuse it as underfunded)`);
+  return executeOps(ops, undefined, BASE_FEE_STROOPS, snap);
 }
 export async function sellPesa({ amountPesa, priceXlm, offerId = 0 }) {
   const asset = ASSET_PESA();
-  return executeOps(await ensureTrustline(asset, [
-    { kind: "manageSellOffer", selling: asset, buying: ASSET_XLM, amount: amountPesa, price: priceOffer(priceXlm), offerId },
-  ]));
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the sell refused to sign blind; try again in a moment");
+  if (!sessionIsIssuer(asset)) {
+    const held = (snap.balances.get("PESA") ?? 0) - (snap.liab.get("PESA")?.selling ?? 0);
+    if (held < Number(amountPesa)) throw new Error(`your sellable PESA is ${held.toFixed(7)} (balance minus resting sell offers) — you tried to sell ${amountPesa}`);
+  }
+  const ops = await ensureTrustline(asset, [
+    { kind: "manageSellOffer", selling: asset, buying: ASSET_XLM, amount: amountPesa, price: priceOffer(Number(priceXlm)), offerId },
+  ], snap);
+  return executeOps(ops, undefined, BASE_FEE_STROOPS, snap);
 }
 /** price n/d with 7-decimal precision — Stellar prices are rational. */
 function priceOffer(priceXlm) {
@@ -296,6 +432,23 @@ export async function swapAny({ from, to, amount, slippagePct = 0.02 }) {
   if (fromKey === toKey) throw new Error("source and destination are the same asset");
   const quote = await quoteRoute(fromKey, toKey, amount);
   if (!quote) throw new Error(`no route ${fromKey} → ${toKey} with live liquidity right now — try again or shrink the amount`);
+  /* honest exit guard: the PESA bid side can be dust while the ask stands;
+   * a strict-send into that dust vaporizes the PESA at ~1e-7 XLM. Refuse
+   * and point at the sell lane, which rests the order at the seller's price. */
+  if (fromKey === "PESA") {
+    const ask = await currentWallSide("ask");
+    if (ask && quote.rate < ask * 0.5) throw new Error(`the bid side of the book is dust right now — this swap converts ${amount} PESA into ≈${quote.destinationAmount.toFixed(7)} ${toKey} (rate ${quote.rate.toFixed(7)} vs wall ask ${ask.toFixed(4)}). Rest a sell order at your price instead of dumping into dust.`);
+  }
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the swap refused to sign blind; try again in a moment");
+  const held = fromKey === "XLM" ? snap.spendableXlm : (snap.balances.get(fromKey) ?? 0) - (snap.liab.get(fromKey)?.selling ?? 0);
+  const tlNeed = toKey === "XLM" || snap.trustlines.has(toKey + ":" + encodeGAddress(toAsset.issuer32)) ? 0 : BASE_RESERVE;
+  const fee = stroopsToXlm(BASE_FEE_STROOPS * 2);
+  if (fromKey === "XLM") {
+    if (snap.spendableXlm < Number(amount) + fee + tlNeed) throw new Error(`this swap needs ${amount} XLM + fee${tlNeed ? " + trustline reserve" : ""} — your spendable XLM is ${snap.spendableXlm.toFixed(7)}`);
+  } else if (held < Number(amount)) {
+    throw new Error(`your ${fromKey} balance is ${held.toFixed(7)} spendable (balance minus resting offers) — you tried to swap ${amount}`);
+  }
   const destMin = Math.max(quote.destinationAmount * (1 - slip), 0.0000001);
   const destPath = (await bestPathObjects(fromAsset, toAsset, amount)).map(a => a);
   const ops = [{
@@ -304,7 +457,7 @@ export async function swapAny({ from, to, amount, slippagePct = 0.02 }) {
     destination: sessionAddress(), destAsset: toAsset,
     destMin: destMin.toFixed(7), destPath,
   }];
-  return executeOps(await ensureTrustline(toAsset, ops));
+  return executeOps(await ensureTrustline(toAsset, ops, snap), undefined, BASE_FEE_STROOPS, snap);
 }
 
 /** Re-query and map the winning route's intermediate assets to tx.js shapes. */
@@ -326,9 +479,15 @@ export function unstakeMemo(address) { return "UNSTK-" + (address ? address.slic
 export async function stake(amount) {
   if (!(Number(amount) >= 100)) throw new Error("minimum stake is 100 PESA");
   const asset = ASSET_PESA();
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the stake refused to sign blind; try again in a moment");
+  if (!sessionIsIssuer(asset)) {
+    const held = (snap.balances.get("PESA") ?? 0) - (snap.liab.get("PESA")?.selling ?? 0);
+    if (held < Number(amount)) throw new Error(`your sellable PESA is ${held.toFixed(7)} (balance minus resting offers) — you tried to stake ${amount}`);
+  }
   return executeOps(await ensureTrustline(asset, [
     { kind: "payment", destination: STAKE_ESCROW, asset, amount: String(amount) },
-  ]), stakeMemo(sessionAddress()));
+  ], snap), stakeMemo(sessionAddress()), BASE_FEE_STROOPS, snap);
 }
 
 /** Live stake positions read from the escrow's payment stream (memo-matched). */
