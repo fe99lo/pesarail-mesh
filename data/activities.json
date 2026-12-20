@@ -1,6 +1,6 @@
 {
   "schema": "mesh.activities/v1",
-  "updatedAt": "2026-12-20T08:43:43Z",
+  "updatedAt": "2026-12-20T12:07:02Z",
   "network": {
     "chain": "Stellar public (mainnet)",
     "horizon": "https://horizon.stellar.org",
@@ -29,7 +29,7 @@
         "label": "Treasury / reserve custody",
         "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
         "asset": "PESA",
-        "balance": 37815.1261776
+        "balance": 37825.852067
       },
       {
         "account": "treasury",
@@ -43,7 +43,7 @@
         "label": "Treasury / reserve custody",
         "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
         "asset": "USDC",
-        "balance": 1.0035751
+        "balance": 4e-07
       },
       {
         "account": "treasury",
@@ -57,7 +57,7 @@
         "label": "Treasury / reserve custody",
         "address": "GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI",
         "asset": "XLM",
-        "balance": 19.1482379
+        "balance": 11.1480979
       }
     ],
     "onChainInventoryPusd": 7669238.474,
