@@ -1,8 +1,8 @@
 {
   "schema": "mesh.invariants/v1",
   "status": "DEGRADED",
-  "reason": "attestation is 129h old (> 36h) \u2014 refresh pending; 1 bridge intent(s) stuck > 6h \u2014 circuit breaker open on the CCTP leg",
-  "checkedAt": "2026-12-20T08:44:42Z",
+  "reason": "attestation is 135h old (> 36h) \u2014 refresh pending; 1 bridge intent(s) stuck > 6h \u2014 circuit breaker open on the CCTP leg",
+  "checkedAt": "2026-12-20T15:14:41Z",
   "thresholds": {
     "coverageChainMinPct": 100.0,
     "coverageAllSourcesMinPct": 99.0,
@@ -24,7 +24,7 @@
     },
     {
       "check": "attestation_age_hours",
-      "value": 128.7,
+      "value": 135.2,
       "gate": 36,
       "ok": false
     },
