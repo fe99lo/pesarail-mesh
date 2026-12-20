@@ -1,16 +1,16 @@
 {
-  "schema": "mesh.bookaudit/v1",
-  "updatedAt": "2026-12-20T15:13:03Z",
+  "schema": "mesh.bookaudit/v2",
+  "updatedAt": "2026-12-20T19:34:06Z",
   "source": "Stellar public Horizon",
   "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M",
   "books": {
     "PESA/XLM": {
       "bestAsk": 0.76079,
-      "askDepthBase": 13600.84,
-      "bestBid": 1.3344399,
-      "bidDepthCounter": 2.5,
+      "askDepthBase": 13597.51,
+      "bestBid": null,
+      "bidDepthCounter": null,
       "askLevels": 4,
-      "bidLevels": 1
+      "bidLevels": 0
     },
     "PESA/USDC": {
       "bestAsk": 0.095,
@@ -71,13 +71,13 @@
   "ammWindows": {
     "W1_pesaxlm_ask_wall": {
       "live": true,
-      "anchorXlm": 0.808889,
+      "anchorXlm": 0.805692,
       "coherent": true,
       "note": "1M wall auto-repriced every 2h by mm-rearm (DIST)"
     },
     "W2_pesaxlm_bid": {
-      "live": true,
-      "depthXlm": 2.5,
+      "live": false,
+      "depthXlm": null,
       "note": "the missing bid side, refilled from real free inventory"
     },
     "W4_pesausdc_ask": {
@@ -95,9 +95,9 @@
     "botWalletsActivatedViaPusd": "DIST auto-seed: VAULT tops up DIST XLM when below the waterline (mm-bot DIST_XLM_SEED)"
   },
   "marketCap": {
-    "priceXlm": 0.7632638,
-    "priceUsd": 0.089642,
-    "marketCapUsd": 8964151.7,
+    "priceXlm": 0.7628021,
+    "priceUsd": 0.089943,
+    "marketCapUsd": 8994275.84,
     "basis": "clean executed trades (dust-filtered median)",
     "explorerWarning": "explorers reading raw 1e-7 dust prints as last price show a collapsed market cap - the book audit above names the poison"
   },
@@ -105,5 +105,51 @@
     "explorers that read raw last-prints collapse the market cap to dust; this audit prices from the funded book + clean executed trades only",
     "phantom offers (seller lacks the asset) never appear in the executable book but pollute explorer offer listings",
     "mm windows run from the private repo (mm-rearm every 2h); this file is their public mirror"
-  ]
+  ],
+  "policy": {
+    "minSanePx": 0.01,
+    "minLevelNotional": 0.1,
+    "minDepthCounter": 5.0,
+    "maxSpreadPct": 10.0,
+    "bandLow": 0.5,
+    "bandHigh": 2.0,
+    "artifactPx": 2100000000.0
+  },
+  "verdicts": {
+    "PESA/XLM": {
+      "health": "ONE_SIDED",
+      "note": "no tradeable bid depth \u2014 selling market into the missing side is a dust trap"
+    },
+    "PESA/USDC": {
+      "health": "ONE_SIDED",
+      "note": "no tradeable bid depth \u2014 selling market into the missing side is a dust trap"
+    },
+    "PESA/PUSD": {
+      "health": "CROSSED",
+      "note": "book is crossed (best bid >= best ask) \u2014 never quote into it"
+    },
+    "PESA/USDT0": {
+      "health": "ONE_SIDED",
+      "note": "no tradeable bid depth \u2014 selling market into the missing side is a dust trap"
+    },
+    "PUSD/XLM": {
+      "health": "ONE_SIDED",
+      "note": "no tradeable bid depth \u2014 selling market into the missing side is a dust trap"
+    },
+    "PUSD/USDC": {
+      "health": "CROSSED",
+      "note": "book is crossed (best bid >= best ask) \u2014 never quote into it"
+    },
+    "PUSD/USDT0": {
+      "health": "ONE_SIDED",
+      "note": "no tradeable bid depth \u2014 selling market into the missing side is a dust trap"
+    }
+  },
+  "tradingPolicy": {
+    "routing": "direction-aware smart routing \u2014 strict-send vs strict-receive vs the five rails pools, elected by realized value after dust filters (js/mesh/routing.js)",
+    "guardrails": "every quote passes dust/impact/spread assessment before the UI shows a figure (js/mesh/guardrails.js)",
+    "pools": "the five rails pools: XLM/PESA, PESA/PUSD, USDC/PUSD, PESA/USDC, PESA/USDT0 \u2014 constant-product depth on both sides (js/mesh/pools.js)",
+    "marketMaking": "resting bid/ask planner with min-notional dust veto, spread floor, budget caps, knife guard (ops/cpp/book-policy.cpp planQuotes)",
+    "note": "the C++ kernel ops/cpp/book-policy.cpp is the spec; mirrors (relay.py, live.js, guardrails.js) must agree \u2014 if they disagree the C++ wins"
+  }
 }

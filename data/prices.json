@@ -1,6 +1,6 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-20T15:13:02Z",
+  "updatedAt": "2026-12-20T19:34:05Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
@@ -10,26 +10,26 @@
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.117445,
-      "kes": 15.3091
+      "usd": 0.117911,
+      "kes": 15.3698
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 46180.0,
-      "kes": 6019621.9719
+      "usd": 46824.0,
+      "kes": 6103568.1942
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999649,
-      "kes": 130.3055
+      "usd": 0.999768,
+      "kes": 130.321
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.999444,
-      "kes": 130.2788
+      "usd": 0.999571,
+      "kes": 130.2954
     },
     {
       "symbol": "pUSD",
@@ -41,31 +41,31 @@
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.089642,
-      "kes": 11.6849,
-      "xlmPerPesa": 0.7632638,
+      "usd": 0.089943,
+      "kes": 11.7242,
+      "xlmPerPesa": 0.7628021,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
-        "cleanTrades": 17,
+        "cleanTrades": 18,
         "wallAskXlm": 0.76079,
-        "wallBidXlm": 1.3344398508576645,
-        "wallAskDepthPesa": 13600.8419834,
+        "wallBidXlm": null,
+        "wallAskDepthPesa": 13597.5058839,
         "method": "dex-median-trades",
-        "medianXlm": 0.7632638,
+        "medianXlm": 0.7628021,
         "ageHours": 4.3,
         "confidence": "LIVE"
       },
-      "fdvUsd": 8964151.79,
-      "marketCapUsd": 8964151.79,
+      "fdvUsd": 8994276.14,
+      "marketCapUsd": 8994276.14,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.76079,
-        "bestAskDepthPesa": 13600.842,
-        "bestBidXlm": 0.7493781,
-        "bestBidDepthXlm": 2.5,
+        "bestAskDepthPesa": 13597.5059,
+        "bestBidXlm": null,
+        "bestBidDepthXlm": null,
         "dustLevelsDropped": 3,
         "askLevels": 4,
-        "bidLevels": 1
+        "bidLevels": 0
       },
       "slippage": [
         {
@@ -86,19 +86,19 @@
         },
         {
           "sizePesa": 100000,
-          "avgPriceXlm": 0.8011175,
+          "avgPriceXlm": 0.8011191,
           "topPriceXlm": 0.76079,
-          "slippagePct": 5.3007,
+          "slippagePct": 5.301,
           "filledPesa": 100000.0,
           "fillable": true
         }
       ],
       "volume24h": {
-        "baseVolumePesa": 19.9268515,
-        "counterVolumeXlm": 15.1601494,
-        "trades": 2,
+        "baseVolumePesa": 23.262951,
+        "counterVolumeXlm": 17.6601494,
+        "trades": 3,
         "rawHighXlm": 0.76079,
-        "rawLowXlm": 0.76079
+        "rawLowXlm": 0.7493781
       }
     }
   ]
