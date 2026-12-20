@@ -165,6 +165,7 @@
       <a href="gateway/" style="color:var(--amber,#fbbf24)">Special Gateway</a>
       <a href="#rails">Rails</a>
       <a href="#reserves">Reserves</a>
+      <a href="#oversight">Official records</a>
       <a href="#activity">Activity</a>
       <a href="#developers">Developers</a>
       <a href="#two-assets">PESA</a>
@@ -184,6 +185,7 @@
       <a class="btn ghost" href="telegram-app/">Open the PESA App</a>
       <a class="btn ghost" href="games/">Play games — no install needed</a>
       <a class="btn ghost" href="#reserves">Verify the reserves</a>
+      <a class="btn ghost" href="#oversight">Officials: start here</a>
     </div>
 
     <div class="strip" id="live-strip">
@@ -196,6 +198,7 @@
       <div class="stat"><div class="v" id="st-cov-chain">…</div><div class="k">Backing coverage vs on-chain pUSD supply (attestation basis)</div><span class="src">attestation feed</span></div>
       <div class="stat"><div class="v" id="st-cov-all">…</div><div class="k">Coverage vs all recorded backing sources (ledger basis)</div><span class="src">attestation feed</span></div>
     </div>
+    <p class="meta">In plain words: <b>attestation</b> is the monthly signed snapshot of the money held in bank accounts behind pUSD; <b>on-chain</b> is what the public Stellar ledger shows at this minute. Both are open records anyone can open.</p>
     <noscript><p class="meta">JavaScript is required for live figures. The raw attestation snapshot is at <a href="data/attestation.json">data/attestation.json</a>.</p></noscript>
   </div>
 </div>
@@ -279,6 +282,91 @@
     <div class="meta" id="att-updated"></div>
 
     <div class="note"><b>Read both coverage numbers.</b> Against pUSD actually in circulation on-chain, backing is over-collateralised — every on-chain unit is covered. The all-sources figure is measured against the full recorded ledger, which still contains a small reconciliation gap (<b id="gap-note">…</b>) being worked through unlinked releases, orphan mints and ledger-mirror reviews before the stricter proven-debit standard is fully met. We publish the gap rather than hide it.</div>
+  </div>
+</section>
+
+<section id="oversight">
+  <div class="wrap">
+    <div class="eyebrow">For officials, banks and the public</div>
+    <h2>Plain answers. Public records. Nothing to take on trust.</h2>
+    <p class="lead">This section answers the questions a government official, a licensed bank or a journalist will ask about PesaRail and pUSD — in ordinary language, with a public record behind every claim. You do not need an account, a login or our permission to check anything we say here. Where something is still being worked on, we say so in the same breath. We were reviewed in December 2026 against Kenya's new virtual-asset law; the six areas that review raised are answered below, one by one.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>What is PesaRail, in one paragraph?</h3>
+        <p>PesaRail is the technology Rectangle built to move money between Kenyan bank accounts, mobile money (M-Pesa) and a public global money network called <b>Stellar</b>, where every movement is recorded permanently and visible to anyone. On top of that rail rides <b>pUSD</b> — a digital dollar for the corridor. One pUSD is meant to always be worth one US dollar, and a new pUSD is only created after real money has already arrived in a bank account. <a href="#about">See how the rail works &#8599;</a></p>
+      </div>
+      <div class="card">
+        <h3>What backs pUSD?</h3>
+        <p>Money in bank accounts. In the <b>December 2026 signed snapshot</b> (called an attestation, record number seq&nbsp;2): proven fiat backing <b>$7,865,470.52</b> against <b>$7,694,549.77</b> pUSD actually circulating on the public ledger — that is <b>102.5% coverage</b> of every unit in circulation. The full recorded ledger also carries a disclosed reconciliation gap of <b>$26,705.52</b> (99.66% on the widest basis). We publish the gap rather than hide it. <a href="data/attestation.json">Open the signed snapshot &#8599;</a> · <a href="#reserves">See the reserve table &#8599;</a></p>
+      </div>
+      <div class="card">
+        <h3>Who can create or cancel pUSD?</h3>
+        <p>Exactly one account on the public ledger, called the <b>issuer</b>. Its address is public and permanent: <span class="mono">GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC</span>. Only it can create (mint) pUSD, and pUSD is cancelled (burned) when customers hand it back for real money. Every mint and every burn is visible on the public ledger the moment it happens — no private ledger, no hidden printing. <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">Watch the issuer account &#8599;</a></p>
+      </div>
+      <div class="card">
+        <h3>How does a customer get their money back?</h3>
+        <p>At par, both directions. A customer deposits Kenyan shillings by bank or M-Pesa; once the bank confirms the money arrived, the matching pUSD is created. When the customer wants out, the pUSD is handed back to the issuer and Kenyan shillings are paid out from the bank account — the same journey in reverse, 1:1. The rail and partner statuses (banks, M-Pesa, desk) are published live on this site. <a href="data/partners.json">Open the partner board &#8599;</a></p>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th style="width:38%">How the money moves — the whole journey</th><th>What anyone can check</th></tr></thead>
+      <tbody>
+        <tr><td><b>1.</b> A customer pays Kenyan shillings into a partner bank account — by bank transfer or M-Pesa.</td><td>The partner board shows which bank rails are live. <a href="data/partners.json">check &#8599;</a></td></tr>
+        <tr><td><b>2.</b> The bank confirms the money has settled. Nothing is issued before settlement.</td><td>Deposit confirmations are recorded in the rail's audit log; the engine's circuit breakers keep deposit lanes honest. <a href="#security">check &#8599;</a></td></tr>
+        <tr><td><b>3.</b> Only then is the matching pUSD created on the public ledger, with a written purpose reference (a <b>memo</b> — a short label attached to a transaction).</td><td>Every issuance is visible on the issuer account history. <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">check &#8599;</a></td></tr>
+        <tr><td><b>4.</b> The customer sends, spends or stores pUSD. Each movement carries its purpose label in the open — labels like <span class="mono">CEO-REL-&#8230;</span> or <span class="mono">BURN-INV-&#8230;</span> exist so every movement can be traced to its business reason, not to hide it.</td><td>Live movement feed with memos, amounts and explorer links. <a href="#activity">check &#8599;</a></td></tr>
+        <tr><td><b>5.</b> To cash out, pUSD is handed back to the issuer and shillings are paid out of the bank account — the same road in reverse, 1:1.</td><td>Redemptions and burns are public on the same issuer history. <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">check &#8599;</a></td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <thead><tr><th style="width:26%">What the law asks of us</th><th>Our status, in plain words</th><th style="width:22%">Check it</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>1 · Licensing and who supervises what</b><br><span class="src">Kenya's Virtual Asset Service Providers Act, 2025 (Act No. 20 of 2025) and the Virtual Asset Service Providers Regulations, 2026 (Legal Notice No. 134 of 2026) put money-like stablecoin activity under the Central Bank of Kenya and token/trading activity under the Capital Markets Authority, with a compliance transition benchmark of 4 November 2026.</span></td>
+          <td>We operate inside the transition window the law allows, and we are preparing the licence filings the Act requires for the activities on each side of the CBK/CMA line. <b>Nothing on this site is a claim that a licence has already been granted</b> — the licence reference will be published on this page the day it is granted, and not before.</td>
+          <td><a href="https://www.kenyalaw.org" target="_blank" rel="noopener">The Acts, on Kenya Law &#8599;</a></td>
+        </tr>
+        <tr>
+          <td><b>2 · Reserves and redemption</b></td>
+          <td>A monthly signed snapshot is published openly: December 2026 shows proven fiat backing of $7,865,470.52 against $7,694,549.77 circulating on-chain (102.5% coverage on the on-chain basis) and a disclosed $26,705.52 reconciliation gap on the widest basis, being worked through itemised unlinked releases and orphan mints. Par (1:1) redemption through the desk is the standing promise.</td>
+          <td><a href="data/attestation.json">The signed snapshot &#8599;</a> · <a href="#reserves">Reserve table &#8599;</a></td>
+        </tr>
+        <tr>
+          <td><b>3 · Customer money and key safety</b></td>
+          <td>Web wallets are <b>self-custodial</b>: the secret key is generated on the customer's own device, encrypted with their PIN, and never sent anywhere. Wallets created in the earlier desk era recover their <b>original</b> key and keep the same address — no customer address is ever migrated. Operations credentials are encrypted at rest. An independent third-party security audit is scheduled; the auditor's letter will be published on this page when complete.</td>
+          <td><a href="wallet/">The wallet, in the open &#8599;</a> · <a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">Source code &#8599;</a></td>
+        </tr>
+        <tr>
+          <td><b>4 · Anti-money-laundering duties and the travel rule</b></td>
+          <td>Deposits settle through licensed partner banks, which run their own customer checks before money reaches the rail. Every ledger movement carries a purpose reference in the open, so the trail a supervisor needs already sits on the public ledger. Customer screening and transaction-monitoring tooling is being wired to those same open records; concentration across the rail's accounts is reviewed against the published movement feed.</td>
+          <td><a href="data/activities.json">Live movement feed with purpose labels &#8599;</a></td>
+        </tr>
+        <tr>
+          <td><b>5 · Market fairness and the planned bridge</b></td>
+          <td><b>PESA</b> — the network's growth token, separate from pUSD — has a fixed supply of 100,000,000 set once at genesis, and trades only on the public Stellar order book: the pricing, the trades and the holder count are all public. Trading software on this rail refuses <b>dust offers</b> (tiny fake orders that make a price look healthy when it is not) under a written policy published in the open repository. The planned TON bridge stays switched off until its custody ceremony and independent audit are complete.</td>
+          <td><a href="https://scopuly.com/asset/PESA-GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" target="_blank" rel="noopener">PESA on the public ledger &#8599;</a> · <a href="https://github.com/fe99lo/pesarail-mesh/blob/main/js/mesh/guardrails.js" target="_blank" rel="noopener">The written policy &#8599;</a> · <a href="ton/">Bridge status &#8599;</a></td>
+        </tr>
+        <tr>
+          <td><b>6 · Records and where they come from</b></td>
+          <td>Every number on this page is relayed from one open source: the public data channel inside the open-source repository. Anyone can compare a figure on this page with the raw published file — the pages read the files live, in front of you. The internal operations console stays private, but every record it publishes is public here first. Incident reports affecting customers will be published on this page.</td>
+          <td><a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">The open data channel &#8599;</a> · <a href="#developers">Developer endpoints &#8599;</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin-top:38px">Check it yourself — four steps, no permission needed</h3>
+    <ul class="feat">
+      <li><span class="chk">1</span><span><b>Open the December 2026 signed snapshot.</b> Every backing, supply and coverage figure on this page comes from <a href="data/attestation.json">data/attestation.json</a> — and this page reads that file live, so the numbers cannot drift from the record.</span></li>
+      <li><span class="chk">2</span><span><b>Open the pUSD issuer account on a public explorer.</b> <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">stellar.expert &#8599;</a> shows every mint, burn and movement with timestamps. Compare the total with the snapshot — they should match.</span></li>
+      <li><span class="chk">3</span><span><b>Open the PESA token page on the public ledger.</b> <a href="https://scopuly.com/asset/PESA-GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" target="_blank" rel="noopener">Scopuly &#8599;</a> shows the fixed supply, the holder count and every trade of the growth token — including the quiet ones.</span></li>
+      <li><span class="chk">4</span><span><b>Read the code and the data channel.</b> The whole public face, the pricing logic, the anti-dust policy and the reserve files live in <a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">the open repository &#8599;</a>. If a claim on this page has no file behind it, treat that claim as false and tell us.</span></li>
+    </ul>
+
+    <div class="note ok"><b>Oversight contact:</b> compliance@rectangle.co.ke — the mailbox the Rectangle team monitors for regulators, licensed partners and journalists. Verification queries are answered with records, not assurances.</div>
+    <p class="meta">Statutory references are given as published in the supervisory inspection brief of December 2026 and on the Kenya Law portal; where a licence reference or an audit letter is still pending, this page says so instead of filling the space with a promise. Figures marked "attestation basis" come from data/attestation.json (seq 2, period 2026-12, published 2026-12-15).</p>
   </div>
 </section>
 
@@ -377,6 +465,7 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
       <p><a href="games/">PesaRail Arcade — four full games, right in your browser. No install.</a></p>
       <p><a href="wallet/">Create a pUSD wallet — self-custody, in your browser</a></p>
       <p><a href="https://github.com/fe99lo/pesarail-mesh">Open source — PesaRail Mesh (source &amp; data channel)</a></p>
+      <p><a href="#oversight">Official records — plain answers for regulators, banks and the public</a></p>
       <p><a href="telegram-app/">The PESA App — wallet, buy, send, stake, history</a></p>
       <p><a href="ton/">TON bridge — Telegram's chain to the corridor</a></p>
     </div>
