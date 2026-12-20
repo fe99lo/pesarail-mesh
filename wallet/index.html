@@ -51,6 +51,7 @@ a{color:#7dd3fc}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tabs button{background:#0a111c;border:1px solid var(--line);color:var(--mut);padding:8px 14px}
 .tabs button.on{border-color:var(--green);color:var(--ink)}
+.plan{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#0a111c}
 </style>
 </head>
 <body>
@@ -213,28 +214,70 @@ a{color:#7dd3fc}
         <button class="ghost" onclick="kitAct('trustPESA')">Add PESA trustline</button>
         <button class="ghost" onclick="kitAct('trustPUSD')">Add PUSD trustline</button>
       </div>
-      <h3 style="margin-top:16px">Execute — send, buy, sell, swap, stake, withdraw</h3>
-      <p class="small mut">Every action is built and signed in this browser with your unlocked key and settled straight on Stellar mainnet — stamped on-chain, tx hash in hand.</p>
-      <div style="display:grid;gap:10px;margin-top:8px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <h3 style="margin-top:16px">Execute — send, buy, sell, swap, stake</h3>
+      <p class="small mut">Every action is built and signed in this browser with your unlocked key and settled straight on Stellar mainnet — stamped on-chain, tx hash in hand. Five rails, one market: XLM, PESA, PUSD, USDC and USDT0 all route through the same live DEX book and pools, with guardrails that refuse dust traps and show the real numbers before anything signs.</p>
+      <div class="tabs" id="ax-tabs" style="margin-top:10px">
+        <button id="axt-send" class="on">Send</button>
+        <button id="axt-buy">Buy</button>
+        <button id="axt-sell">Sell</button>
+        <button id="axt-swap">Swap</button>
+        <button id="axt-stake">Stake</button>
+      </div>
+      <div style="margin-top:8px">
+        <div id="axp-send" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select id="ax-send-coin" style="max-width:130px"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
           <input id="ax-send-dest" placeholder="destination G… (56 chars)" style="flex:1;min-width:200px" autocomplete="off" spellcheck="false">
           <input id="ax-send-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:110px">
           <input id="ax-send-memo" placeholder="memo (optional)" style="max-width:150px">
           <button onclick="kitExec('send')">Send — signed here</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="ax-buy-amt" type="number" inputmode="decimal" placeholder="PESA to buy" style="max-width:170px">
-          <button onclick="kitExec('buy')">Buy PESA — cross the wall</button>
-          <input id="ax-sell-amt" type="number" inputmode="decimal" placeholder="PESA to sell" style="max-width:170px">
-          <button class="ghost" onclick="kitExec('sell')">Sell PESA — open book</button>
+        <div id="axp-buy" style="display:none">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span class="small mut">buy</span>
+            <select id="ax-buy-target" style="max-width:120px" onchange="paintBuyPays()"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option value="USDT">USDT0</option></select>
+            <span class="small mut">pay with</span>
+            <select id="ax-buy-pay" style="max-width:120px" onchange="paintBuyLane()"></select>
+            <input id="ax-buy-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:130px" oninput="axQuoteDebounced('buy')">
+            <button onclick="axQuote('buy')">Get honest quote</button>
+            <button onclick="kitExec('buy')">Buy now — instant</button>
+          </div>
+          <div id="ax-buy-lane" class="small mut" style="margin-top:8px"></div>
+          <div id="ax-buy-plan"></div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select id="ax-swap-dir" style="max-width:170px"><option value="PESA-&gt;XLM">PESA → XLM</option><option value="XLM-&gt;PESA">XLM → PESA</option></select>
-          <input id="ax-swap-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:110px">
-          <button onclick="kitExec('swap')">Swap — at the wall</button>
-          <input id="ax-stake-amt" type="number" inputmode="decimal" placeholder="PESA to stake (≥ 100)" style="max-width:200px">
-          <button onclick="kitExec('stake')">Stake — 7-day cooldown</button>
+        <div id="axp-sell" style="display:none">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span class="small mut">sell</span>
+            <select id="ax-sell-coin" style="max-width:120px" onchange="paintSellInto()"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option value="USDT">USDT0</option></select>
+            <span class="small mut">receive</span>
+            <select id="ax-sell-into" style="max-width:120px" onchange="axQuote('sell')"></select>
+            <input id="ax-sell-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:130px" oninput="axQuoteDebounced('sell')">
+            <button onclick="axQuote('sell')">Get honest quote</button>
+            <button onclick="kitExec('sell')">Sell now — instant cross</button>
+          </div>
+          <div id="ax-sell-plan"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
+            <span class="small mut">thin side? rest your own price:</span>
+            <input id="ax-limit-price" type="number" inputmode="decimal" placeholder="my price (receive per 1 sold)" style="max-width:220px">
+            <button class="ghost" onclick="kitExec('restSell')">Rest a sell order at my price</button>
+          </div>
+          <p class="small mut" style="margin-top:6px">When the market side is thin or dust-class, the honest quote refuses the instant cross — resting your price puts a real offer on the shared book instead of vaporizing value. Dust orders are refused by policy.</p>
+        </div>
+        <div id="axp-swap" style="display:none">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="ax-swap-from" style="max-width:120px" onchange="axQuote('swap')"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option value="USDT">USDT0</option></select>
+            <span class="small mut">→</span>
+            <select id="ax-swap-to" style="max-width:120px" onchange="axQuote('swap')"><option>XLM</option><option>PESA</option><option>PUSD</option><option>USDC</option><option value="USDT">USDT0</option></select>
+            <input id="ax-swap-amt" type="number" inputmode="decimal" placeholder="amount" style="max-width:130px" oninput="axQuoteDebounced('swap')">
+            <button onclick="axQuote('swap')">Get honest quote</button>
+            <button onclick="kitExec('swap')">Swap — smart route</button>
+          </div>
+          <div id="ax-swap-plan"></div>
+        </div>
+        <div id="axp-stake" style="display:none">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="ax-stake-amt" type="number" inputmode="decimal" placeholder="PESA to stake (≥ 100)" style="max-width:200px">
+            <button onclick="kitExec('stake')">Stake — 7-day cooldown</button>
+          </div>
         </div>
       </div>
       <div id="ax-positions" style="margin-top:12px"></div>
@@ -568,14 +611,6 @@ async function openDashboard(addr) {
     const acc = await (await fetch(`${HZ}/accounts/${a}`)).json();
     if (!acc.balances) throw new Error("account not found");
     $("dash-addr").textContent = a;
-    const eff = wall ? wall.price : lastTrade;
-    const usdOf = (code, amt) => {
-      const v = Number(amt) || 0;
-      if (code === "PUSD" || code === "USDC" || code === "USDT0") return v;
-      if (code === "PESA") return v * (eff || 0) * (xlmUsd || 0);
-      if (code === "XLM") return v * (xlmUsd || 0);
-      return 0;
-    };
     const usdTxt = v => v > 0 ? "$" + fmt(v, 2) : "—";
     let rows = "", total = 0;
     for (const b of acc.balances || []) {
@@ -645,7 +680,95 @@ window.kitAct = async kind => {
   } catch (e) { msg("act-msg", e.message, "bad"); }
 };
 
-/* full execution panel — send / buy / sell / swap / stake, signed in-browser */
+/* full execution panel — send / buy / sell / swap / stake, signed in-browser.
+   The sell lane (CEO order, trace 1a294b61e62beb91): direction-aware smart
+   routing across the live book AND the five rails pools, honest quote plans
+   (impact, spread, worst-case protection, refusal sentences), an instant
+   cross button, and a guardrailed limit door that rests the user's OWN
+   price when a market sell would hit a thin or dust side. The buy lane is
+   the instant strict-send fill — nothing rests, nothing locks. */
+const RAIL_CODES = ["PESA", "PUSD", "XLM", "USDC", "USDT"];
+const RAIL_LABEL = { PESA: "PESA", PUSD: "PUSD", XLM: "XLM", USDC: "USDC", USDT: "USDT0" };
+function paintBuyPays() {
+  const tgt = $("ax-buy-target").value;
+  $("ax-buy-pay").innerHTML = RAIL_CODES.filter(c => c !== tgt).map(c => `<option value="${c}">${RAIL_LABEL[c]}</option>`).join("");
+  paintBuyLane();
+}
+function paintBuyLane() {
+  const tgt = $("ax-buy-target").value, pay = $("ax-buy-pay").value;
+  $("ax-buy-lane").innerHTML = `buy <b>${esc(tgt)}</b> paying with <b>${esc(RAIL_LABEL[pay] || pay)}</b> — instant strict-send fill at the live book/pool. Funds move only when the fill happens; nothing rests and nothing locks.`;
+  $("ax-buy-plan").innerHTML = "";
+}
+function paintSellInto() {
+  const c = $("ax-sell-coin").value;
+  const into = (c === "PESA" ? ["XLM", "PUSD", "USDC", "USDT"] : ["XLM", "PESA", "USDC", "USDT"]).filter(x => x !== c);
+  $("ax-sell-into").innerHTML = into.map(x => `<option value="${x}">${RAIL_LABEL[x]}</option>`).join("");
+  $("ax-sell-plan").innerHTML = "";
+}
+/* execute-panel tabs */
+const axPanes = { send: ["axp-send", "flex"], buy: ["axp-buy", "block"], sell: ["axp-sell", "block"], swap: ["axp-swap", "block"], stake: ["axp-stake", "block"] };
+for (const t of Object.keys(axPanes)) {
+  $("axt-" + t).onclick = () => {
+    for (const [k, pp] of Object.entries(axPanes)) $(pp[0]).style.display = "none";
+    $(axPanes[t][0]).style.display = axPanes[t][1];
+    Object.keys(axPanes).forEach(k => $("axt-" + k).classList.remove("on"));
+    $("axt-" + t).classList.add("on");
+    if (t === "buy") paintBuyPays();
+    if (t === "sell") paintSellInto();
+  };
+}
+/* page-scope USD pricing (clean wall ask / median clean trade × XLM/USD) */
+function usdOf(code, amt) {
+  const v = Number(amt) || 0;
+  const c = String(code || "").toUpperCase();
+  if (c === "PUSD" || c === "USDC" || c === "USDT" || c === "USDT0") return v;
+  if (c === "PESA") return v * ((wall ? wall.price : lastTrade) || 0) * (xlmUsd || 0);
+  if (c === "XLM") return v * (xlmUsd || 0);
+  return 0;
+}
+const usdFmt = v => v > 0 ? "$" + fmt(v, 2) : "";
+/* honestPlan — renders ANY quote the guard layer produced: route type
+ * (book / pool), impact, spread, worst-case protection, and refusal
+ * sentences verbatim. Figures here can never deceive: the guard refuses
+ * dust-class numbers before they ever reach this HTML. */
+function honestPlan(title, q, fromKey, toKey) {
+  const warn = ((q && q.warnings) || []).map(w => `<p class="small" style="color:var(--amber);margin:6px 0">⚠ ${esc(w)}</p>`).join("");
+  if (!q || q.verdict === "refuse") {
+    return `<p class="small"><b>${esc(title)}</b></p>${warn || '<p class="small mut" style="margin:6px 0 0">No live route with tradeable liquidity right now — the books and pools are real and move all day. Try another asset or size, or rest a limit order at your price below.</p>'}`;
+  }
+  const via = (q.path || []).join(" → ");
+  const route = q.pool ? `pool ${esc(q.poolPair)} · formula price, both sides` : `book${via ? " via " + esc(via) : ""}`;
+  const u = usdOf(toKey, Number(q.destAmount));
+  return `<div class="plan"><p class="small" style="margin:0 0 6px"><b>${esc(title)}</b></p>
+    <div class="kv" style="border-top:none"><span class="k">route</span><span class="v">${esc(RAIL_LABEL[fromKey] || fromKey)} → ${route} → ${esc(RAIL_LABEL[toKey] || toKey)}</span></div>
+    <div class="kv"><span class="k">you receive</span><span class="v">≈ ${fmt(Number(q.destAmount), 7)} ${esc(RAIL_LABEL[toKey] || toKey)}${u ? ` <span class="expl">(${usdFmt(u)})</span>` : ""}</span></div>
+    <div class="kv"><span class="k">price impact · spread</span><span class="v">${fmt(Number(q.metrics.impactPct), 2)}% · ${fmt(Number(q.metrics.spreadPct), 2)}%</span></div>
+    <div class="kv"><span class="k">protection</span><span class="v">worst-case ≥ ${fmt(Number(q.worstCaseDest), 7)} ${esc(RAIL_LABEL[toKey] || toKey)} (−${q.slippagePct}% floor)</span></div>
+    ${warn}<p class="small mut" style="margin:6px 0 0">Instant fill — funds move only when it happens, nothing rests or locks. Trustlines auto-created.</p></div>`;
+}
+let ROUTING = null;
+async function loadRouting() { if (!ROUTING) ROUTING = await import("/js/mesh/routing.js"); return ROUTING; }
+const axTimers = {};
+function axQuoteDebounced(kind) { clearTimeout(axTimers[kind]); axTimers[kind] = setTimeout(() => axQuote(kind), 450); }
+async function axQuote(kind) {
+  const plan = kind === "buy" ? $("ax-buy-plan") : kind === "sell" ? $("ax-sell-plan") : $("ax-swap-plan");
+  const a = Number(kind === "buy" ? $("ax-buy-amt").value : kind === "sell" ? $("ax-sell-amt").value : $("ax-swap-amt").value);
+  if (!(a > 0)) { plan.innerHTML = ""; return; }
+  plan.innerHTML = '<p class="small mut" style="margin:0">routing the live book and pools…</p>';
+  try {
+    const R = await loadRouting();
+    let from, to, title;
+    if (kind === "buy") { from = $("ax-buy-pay").value; to = $("ax-buy-target").value; title = `Buy ${fmt(a)} ${RAIL_LABEL[to]} with ${RAIL_LABEL[from]}`; }
+    else if (kind === "sell") { from = $("ax-sell-coin").value; to = $("ax-sell-into").value; title = `Sell ${fmt(a)} ${RAIL_LABEL[from]} → ${RAIL_LABEL[to]}`; }
+    else { from = $("ax-swap-from").value; to = $("ax-swap-to").value; title = `Swap ${fmt(a)} ${RAIL_LABEL[from]} → ${RAIL_LABEL[to]}`; }
+    const q = await R.smartQuote({ from, to, amount: a, slippagePct: 2, direction: "send" });
+    plan.innerHTML = honestPlan(title, q, from, to);
+    if (kind === "sell") {
+      const lp = $("ax-limit-price");
+      if (!lp.value && q && q.pairVerdict && Number(q.pairVerdict.bestBid) > 0) lp.value = String(Number(q.pairVerdict.bestBid).toFixed(7));
+    }
+  } catch (e) { plan.innerHTML = `<p class="small" style="color:var(--red);margin:0">${esc(e.message)}</p>`; }
+}
 window.kitExec = async kind => {
   if (!session) return msg("act-msg", "unlock the vault first", "bad");
   try {
@@ -661,26 +784,32 @@ window.kitExec = async kind => {
     } else if (kind === "buy") {
       const a = Number($("ax-buy-amt").value);
       if (!(a > 0)) throw new Error("enter an amount");
-      const px = (wall?.price || lastTrade || 0);
-      if (!px) throw new Error("no wall or last-trade price right now — try again shortly");
-      res = await EX.buyPesa({ amountPesa: String(a), priceXlm: px * 1.01 }); // 1% ceiling over the wall
+      const from = $("ax-buy-pay").value, to = $("ax-buy-target").value;
+      res = EX.swapSmart
+        ? await EX.swapSmart({ from, to, amount: String(a), slippagePct: 0.02, direction: "send" })
+        : await EX.buyInstant({ payWith: from, target: to, amount: String(a), slippagePct: 0.02 });
     } else if (kind === "sell") {
       const a = Number($("ax-sell-amt").value);
       if (!(a > 0)) throw new Error("enter an amount");
-      const px = (wall?.price || lastTrade || 0);
-      if (!px) throw new Error("no market price right now — try again shortly");
-      res = await EX.sellPesa({ amountPesa: String(a), priceXlm: Math.max(px * 0.99, 0.0000001) }); // 1% floor under the wall
+      const from = $("ax-sell-coin").value, to = $("ax-sell-into").value;
+      res = await EX.swapSmart({ from, to, amount: String(a), slippagePct: 0.02, direction: "send" });
+    } else if (kind === "restSell") {
+      const a = Number($("ax-sell-amt").value);
+      const px = Number($("ax-limit-price").value);
+      if (!(a > 0)) throw new Error("enter the amount on the sell tab first");
+      if (!(px > 0)) throw new Error("enter your price (receive per 1 sold) — the honest quote prefills the live bid");
+      res = await EX.restSellOrder({ sell: $("ax-sell-coin").value, receive: $("ax-sell-into").value, amount: String(a), price: px });
     } else if (kind === "swap") {
       const a = Number($("ax-swap-amt").value);
       if (!(a > 0)) throw new Error("enter an amount");
-      res = await EX.swap({ direction: $("ax-swap-dir").value.replace("-&gt;", "->"), amount: String(a), slippagePct: 0.02 });
+      res = await EX.swapSmart({ from: $("ax-swap-from").value, to: $("ax-swap-to").value, amount: String(a), slippagePct: 0.02, direction: "send" });
     } else if (kind === "stake") {
       const a = Number($("ax-stake-amt").value);
       if (!(a >= 100)) throw new Error("minimum stake is 100 PESA");
       res = await EX.stake(String(a));
     }
     if (res?.ok) {
-      msg("act-msg", "settled on mainnet — tx " + (res.hash || "").slice(0, 16) + "… explorer view opening", "ok");
+      msg("act-msg", "settled on mainnet — tx " + (res.hash || "").slice(0, 16) + "… explorer view opening" + (res.note ? " · " + res.note : ""), "ok");
       if (res.hash) window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank");
       if (kind === "stake") renderStakePositions();
       openDashboard(session.address);

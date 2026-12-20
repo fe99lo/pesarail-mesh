@@ -40,7 +40,8 @@ import {
   toStroops, BASE_FEE_STROOPS, HORIZON,
 } from "./tx.js";
 import { isGAddress, encodeGAddress } from "./wallet-kit.js";
-import { smartQuote, quoteLine } from "./routing.js";
+import { smartQuote, quoteLine, auditPairLive } from "./routing.js";
+import { POLICY } from "./guardrails.js";
 import { poolByPair, depositPlan, withdrawOp, readPool, withdrawProRata, poolId } from "./pools.js";
 
 /* ---------------- assets (single source of truth) ----------------
@@ -356,6 +357,53 @@ function priceOffer(priceXlm) {
   const p = Number(priceXlm);
   if (!(p > 0)) throw new Error("price must be positive");
   return { n: Math.round(p * 1e7), d: 1e7 };
+}
+
+/* ---------------- REST SELL ORDER (any pair, guardrailed) ----------------
+ * The instant sell lane crosses the elected route NOW; this lane rests a
+ * maker offer at the price the user names — the honest remedy the guard
+ * layer points at when a market sell would hit a thin or dust side.
+ * Guardrails BEFORE anything signs: dust notional refused (a resting dust
+ * offer is exactly the trap this rail removed), artifact prices refused,
+ * crossed books refused, and the response carries a plain sentence on
+ * whether the price will fill immediately or wait on the book. */
+export async function restSellOrder({ sell, receive, amount, price, offerId = 0 }) {
+  const sellKey = normCode(sell), recvKey = normCode(receive);
+  if (!ASSETS[sellKey]) throw new Error(`sell asset "${sell}" is not one of XLM, PESA, PUSD, USDC, USDT`);
+  if (!ASSETS[recvKey]) throw new Error(`receive asset "${receive}" is not one of XLM, PESA, PUSD, USDC, USDT`);
+  if (sellKey === recvKey) throw new Error("sell asset and receive asset are the same asset");
+  const amt = Number(amount), px = Number(price);
+  if (!(amt > 0)) throw new Error("amount must be greater than 0");
+  if (!(px > 0) || !isFinite(px)) throw new Error("price must be a positive number");
+  if (px >= POLICY.ARTIFACT_PX) throw new Error(`that price is an artifact-class number — nothing sane is selling at ${px}`);
+  const notional = amt * px;
+  if (notional < POLICY.MIN_LEVEL_NOTIONAL) throw new Error(`that order is worth ${notional.toFixed(7)} ${recvKey} — under ${POLICY.MIN_LEVEL_NOTIONAL} ${recvKey} is dust, and resting dust offers is exactly the trap this rail removed. Raise the amount or the price.`);
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the sell refused to sign blind; try again in a moment");
+  const sellAsset = assetForCode(sellKey), recvAsset = assetForCode(recvKey);
+  if (!sessionIsIssuer(sellAsset)) {
+    const held = sellKey === "XLM" ? snap.spendableXlm : (snap.balances.get(sellKey) ?? 0) - (snap.liab.get(sellKey)?.selling ?? 0);
+    if (held < amt) throw new Error(`your sellable ${sellKey} is ${held.toFixed(7)} (balance minus resting offers) — you tried to sell ${amt}`);
+  }
+  // two-sided book knowledge BEFORE the offer rests
+  const pair = await auditPairLive(sellKey, recvKey);
+  const v = pair.verdict;
+  if (v.health === "CROSSED") throw new Error("the live book for this pair is crossed (best bid ≥ best ask) — resting an order into a crossed book prints a broken price. Wait for the maker to heal it.");
+  let note = "";
+  if (v.bestBid > 0 && px <= v.bestBid) {
+    note = `your price ${px} is at or below the best bid ${v.bestBid} — expect this to fill at the market immediately rather than rest`;
+  } else if (v.bestAsk > 0 && px > v.bestAsk) {
+    note = `your price ${px} sits ${(((px / v.bestAsk) - 1) * 100).toFixed(1)}% above the current best ask ${v.bestAsk} — it rests on the book until a buyer pays your price`;
+  } else if (v.health === "ONE_SIDED" || v.health === "DUST_TRAP" || v.health === "THIN") {
+    note = "this pair's market side is thin or dust-class right now — your offer becomes the missing side at YOUR price instead of a vaporizing market sell";
+  }
+  const ops = await ensureTrustline(recvAsset, [{
+    kind: "manageSellOffer", selling: sellAsset, buying: recvAsset,
+    amount: String(amt), price: priceOffer(px), offerId,
+  }], snap);
+  const res = await executeOps(ops, undefined, BASE_FEE_STROOPS, snap);
+  if (res && res.ok && note) res.note = note;
+  return res;
 }
 
 /* ---------------- swaps ---------------- */
