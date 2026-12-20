@@ -1,0 +1,19 @@
+{
+  "name": "pesarail-mesh",
+  "private": true,
+  "type": "module",
+  "description": "PesaRail Mesh — public face, open data channel and mesh node spec of Rectangle / pUSD. Scripts: market-making bots leg, quantum tamper-evidence ledger, relay tooling.",
+  "scripts": {
+    "test:mm": "node scripts/mm-bots.mjs --selftest",
+    "test:quantum": "node scripts/quantum-ledger.mjs --selftest",
+    "mm": "node scripts/mm-bots.mjs",
+    "quantum:seal": "node scripts/quantum-ledger.mjs",
+    "quantum:verify": "node scripts/quantum-ledger.mjs --verify"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "stellar-sdk": "13.3.0"
+  }
+}

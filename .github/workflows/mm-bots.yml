@@ -1,0 +1,66 @@
+name: mm-bots
+# THE MARKET-MAKING BOTS LEG (four-area architecture, area 4).
+# Every 5 minutes: selftest → full cycle (reference pricing, book audits,
+# two-sided quote planning, dust veto, kill switches) → publish the public
+# state to data/mm-state.json. Live execution only when BOTH of these hold:
+#   - repo variable MM_LIVE = true  (the enable flag)
+#   - repo secret   MM_BOT_SEED     (the maker's S… seed — never printed)
+# Without them the cycle runs in observe mode: audits + plans + dust policy
+# are published, nothing is placed. The pUSD→XLM bootstrap that keeps the
+# maker above the XLM waterline is governed by vars.MM_BOOTSTRAP (default on)
+# and never moves more than MM_BOOTSTRAP_MAX_PUSD per cycle.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mm-bots
+  cancel-in-progress: true
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install (stellar-sdk for the execution leg)
+        run: npm install --no-audit --no-fund
+
+      - name: Selftest — the planner must prove itself before it plans anything
+        run: node scripts/mm-bots.mjs --selftest
+
+      - name: Market-making cycle
+        env:
+          MM_LIVE: ${{ vars.MM_LIVE }}
+          MM_BOT_SEED: ${{ secrets.MM_BOT_SEED }}
+          MM_BOOTSTRAP: ${{ vars.MM_BOOTSTRAP || 'true' }}
+          MM_BOOTSTRAP_MIN_PUSD: ${{ vars.MM_BOOTSTRAP_MIN_PUSD || '100' }}
+          MM_BOOTSTRAP_MAX_PUSD: ${{ vars.MM_BOOTSTRAP_MAX_PUSD || '500' }}
+          MM_AUTO_TRUST: ${{ vars.MM_AUTO_TRUST || 'true' }}
+        run: node scripts/mm-bots.mjs --state-path data/mm-state.json
+
+      - name: Commit the public state
+        run: |
+          git config user.name "pesarail-mm"
+          git config user.email "mm@users.noreply.github.com"
+          git add data/mm-state.json
+          if git diff --cached --quiet; then
+            echo "No changes to the public state."
+          else
+            git commit -m "mm-bots: cycle $(date -u +%FT%TZ)"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"
+              sleep 10
+            done
+            exit 1
+          fi
