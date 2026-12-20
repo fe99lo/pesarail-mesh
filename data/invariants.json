@@ -2,7 +2,7 @@
   "schema": "mesh.invariants/v1",
   "status": "DEGRADED",
   "reason": "1 bridge intent(s) stuck > 6h \u2014 circuit breaker open on the CCTP leg",
-  "checkedAt": "2026-12-20T21:26:11Z",
+  "checkedAt": "2026-12-20T22:51:00Z",
   "thresholds": {
     "coverageChainMinPct": 100.0,
     "coverageAllSourcesMinPct": 99.0,
@@ -24,7 +24,7 @@
     },
     {
       "check": "attestation_age_hours",
-      "value": -2.6,
+      "value": -1.1,
       "gate": 36,
       "ok": true
     },
