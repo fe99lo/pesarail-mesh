@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PesaRail — the rails behind pUSD · by Rectangle</title>
+<title>Rectangle — the portal where money and capital move</title>
 <meta name="theme-color" content="#070d17">
-<meta name="description" content="PesaRail is the multi-bank deposit rail and reserve-attested stablecoin engine built by Rectangle — connecting bank accounts, mobile money and Stellar into one borderless system for pUSD. Live prices and network activity are relayed to this page without any dedicated server.">
+<meta name="description" content="Rectangle is the portal that defines how money and capital move — cross-FX rails for banks, businesses and people, connecting bank accounts, mobile money and the global Stellar network. Every public figure is verifiable, and every reserve figure carries its evidentiary basis.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -33,12 +33,12 @@
   .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px}
   .brand svg{display:block}
   .brand small{color:var(--muted); font-weight:500}
-  nav.links{display:flex; gap:22px}
-  nav.links a{color:var(--muted); font-size:14px; font-weight:500; padding:9px 11px; display:inline-block}
+  nav.links{display:flex; gap:20px}
+  nav.links a{color:var(--muted); font-size:14px; font-weight:500; padding:9px 10px; display:inline-block}
   nav.links a:hover{color:var(--text); text-decoration:none}
-  @media(max-width:720px){
+  @media(max-width:760px){
     .nav{height:auto; padding:10px 0; flex-direction:column; align-items:flex-start; gap:8px}
-    nav.links{display:flex; gap:14px; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; padding-bottom:2px}
+    nav.links{display:flex; gap:12px; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; padding-bottom:2px}
     nav.links a{white-space:nowrap; font-size:13px}
   }
 
@@ -59,9 +59,9 @@
     padding:6px 12px; border-radius:999px; margin-bottom:22px;
   }
   .badge .dot{width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px rgba(18,209,142,.15)}
-  h1{font-size:clamp(34px,5.4vw,56px); line-height:1.12; font-weight:800; letter-spacing:-.5px; max-width:760px}
+  h1{font-size:clamp(34px,5.4vw,56px); line-height:1.12; font-weight:800; letter-spacing:-.5px; max-width:780px}
   h1 .gr{color:var(--accent)}
-  .hero p.sub{color:var(--muted); font-size:18px; max-width:640px; margin:20px 0 30px}
+  .hero p.sub{color:var(--muted); font-size:18px; max-width:680px; margin:20px 0 30px}
   .cta{display:flex; gap:14px; flex-wrap:wrap}
   .btn{
     display:inline-block; padding:12px 22px; border-radius:10px; font-weight:600; font-size:15px;
@@ -81,7 +81,6 @@
   .chip b{font-size:17px; font-weight:750; font-variant-numeric:tabular-nums}
   .chip small{display:block; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums}
   .chip.src{min-width:0; border-style:dashed; color:var(--muted); font-size:12px; align-self:center}
-  .chip .src-tag{font-size:11px}
 
   .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:52px}
   @media(max-width:860px){ .stats{grid-template-columns:repeat(2,1fr)} }
@@ -98,27 +97,31 @@
   section:last-of-type{border-bottom:none}
   .eyebrow{font-size:12.5px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:14px}
   h2{font-size:clamp(26px,3.4vw,36px); font-weight:780; letter-spacing:-.4px; margin-bottom:16px}
-  .lead{color:var(--muted); max-width:720px; font-size:16.5px}
+  .lead{color:var(--muted); max-width:740px; font-size:16.5px}
 
   .grid{display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:38px}
-  @media(max-width:760px){ .grid{grid-template-columns:1fr} }
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:38px}
+  @media(max-width:860px){ .grid, .grid3{grid-template-columns:1fr} }
   .card{
     background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
-    padding:24px;
+    padding:24px; transition:border-color .2s, transform .2s;
   }
-  .card h3{font-size:17px; font-weight:700; margin-bottom:10px}
-  .card{transition:border-color .2s, transform .2s}
   .card:hover{border-color:#2a3d63; transform:translateY(-2px)}
+  .card h3{font-size:17px; font-weight:700; margin-bottom:10px}
   .card p{color:var(--muted); font-size:14.5px}
   .card p b{color:var(--text); font-weight:600}
   .tag{display:inline-block; margin-top:14px; font-size:11.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--accent2)}
 
   table{width:100%; border-collapse:collapse; margin-top:34px; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden}
-  th,td{padding:13px 18px; text-align:left; font-size:14.5px; border-bottom:1px solid var(--line)}
+  th,td{padding:13px 18px; text-align:left; font-size:14.5px; border-bottom:1px solid var(--line); vertical-align:top}
   th{color:var(--muted); font-weight:600; font-size:12.5px; letter-spacing:1px; text-transform:uppercase; background:var(--panel2)}
   tr:last-child td{border-bottom:none}
   td.v{font-weight:700; font-variant-numeric:tabular-nums}
   td.mono, .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px}
+  .pill{display:inline-block; padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:700; letter-spacing:.5px; text-transform:uppercase}
+  .pill.ok{background:rgba(18,209,142,.12); color:var(--accent); border:1px solid rgba(18,209,142,.35)}
+  .pill.pending{background:rgba(240,180,41,.12); color:var(--warn); border:1px solid rgba(240,180,41,.35)}
+  .pill.off{background:rgba(139,148,166,.12); color:var(--muted); border:1px solid var(--line)}
   .meta{color:var(--muted); font-size:12.5px; margin-top:12px}
   .note{
     margin-top:22px; padding:16px 18px; border-radius:12px;
@@ -157,20 +160,19 @@
   <div class="wrap nav">
     <div class="brand">
       <svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
-      PesaRail&nbsp;<small>by Rectangle</small>
+      Rectangle&nbsp;<small>· where capital moves</small>
     </div>
     <nav class="links">
-      <a href="games/">Games</a>
       <a href="wallet/">Wallet</a>
-      <a href="gateway/" style="color:var(--amber,#fbbf24)">Special Gateway</a>
-      <a href="#rails">Rails</a>
-      <a href="#reserves">Reserves</a>
-      <a href="#oversight">Official records</a>
-      <a href="#activity">Activity</a>
-      <a href="#developers">Developers</a>
-      <a href="#two-assets">PESA</a>
-      <a href="ton/">TON Bridge</a>
       <a href="telegram-app/">PESA App</a>
+      <a href="games/">Arcade</a>
+      <a href="#banks">For banks</a>
+      <a href="#capital">How capital moves</a>
+      <a href="#reserves">Reserves</a>
+      <a href="#liquidity">Liquidity</a>
+      <a href="#oversight">Officials' desk</a>
+      <a href="verify/">Verify records</a>
+      <a href="ton/">TON Bridge</a>
     </nav>
   </div>
 </header>
@@ -178,14 +180,13 @@
 <div class="hero">
   <div class="wrap">
     <span class="badge" id="att-badge"><span class="dot"></span> Reserve-attested · loading attestation feed…</span>
-    <h1>The deposit rails behind <span class="gr">pUSD</span>, open to the world.</h1>
-    <p class="sub">PesaRail is the multi-bank deposit rail and stablecoin engine developed by Rectangle — connecting bank accounts, mobile money and the Stellar network into one borderless system that mints, moves and proves pUSD.</p>
+    <h1>One portal for how <span class="gr">money and capital move</span> — across borders, banks and currencies.</h1>
+    <p class="sub">Rectangle is the cross-FX capital portal: it connects bank accounts, mobile money and the global Stellar money network into one system that moves value corridor by corridor — and proves, in public, that every figure it publishes is real. First corridor live: Kenya.</p>
     <div class="cta">
       <a class="btn primary" href="wallet/">Create a free wallet</a>
-      <a class="btn ghost" href="telegram-app/">Open the PESA App</a>
-      <a class="btn ghost" href="games/">Play games — no install needed</a>
-      <a class="btn ghost" href="#reserves">Verify the reserves</a>
+      <a class="btn ghost" href="#banks">For banks &amp; institutions</a>
       <a class="btn ghost" href="#oversight">Officials: start here</a>
+      <a class="btn ghost" href="verify/">Verify the records</a>
     </div>
 
     <div class="strip" id="live-strip">
@@ -193,48 +194,70 @@
     </div>
 
     <div class="stats">
-      <div class="stat"><div class="v" id="st-backing">…</div><div class="k">Proven fiat backing, per the latest hash-chained attestation</div><span class="src" id="st-backing-src">attestation feed</span></div>
-      <div class="stat"><div class="v" id="st-supply">…</div><div class="k">pUSD balances live on the Stellar public network · <span id="st-accounts">…</span> accounts</div><span class="src" id="st-supply-src">stellar horizon</span></div>
-      <div class="stat"><div class="v" id="st-cov-chain">…</div><div class="k">Backing coverage vs on-chain pUSD supply (attestation basis)</div><span class="src">attestation feed</span></div>
-      <div class="stat"><div class="v" id="st-cov-all">…</div><div class="k">Coverage vs all recorded backing sources (ledger basis)</div><span class="src">attestation feed</span></div>
+      <div class="stat"><div class="v" id="st-backing">…</div><div class="k">Fiat backing behind pUSD, per the latest sealed attestation — basis stated openly below</div><span class="src" id="st-backing-src">attestation feed</span></div>
+      <div class="stat"><div class="v" id="st-supply">…</div><div class="k">pUSD live on the public Stellar network · <span id="st-accounts">…</span> accounts — counted by anyone, any minute</div><span class="src" id="st-supply-src">stellar horizon</span></div>
+      <div class="stat"><div class="v" id="st-cov-chain">…</div><div class="k">Coverage vs pUSD in circulation on-chain — over-collateralised, 2.5% risk buffer on top</div><span class="src">attestation feed</span></div>
+      <div class="stat"><div class="v" id="st-cov-all">…</div><div class="k">Coverage vs all recorded sources — the itemized gap is published until it is zero</div><span class="src">attestation feed</span></div>
     </div>
-    <p class="meta">In plain words: <b>attestation</b> is the monthly signed snapshot of the money held in bank accounts behind pUSD; <b>on-chain</b> is what the public Stellar ledger shows at this minute. Both are open records anyone can open.</p>
+    <p class="meta">In plain words: <b>attestation</b> is the monthly signed snapshot of the money held in bank accounts behind pUSD; <b>on-chain</b> is what the public Stellar ledger shows at this minute. Both are open records anyone can open — and both are sealed against tampering with a quantum-resistant digital seal (<a href="verify/">check it yourself</a>).</p>
     <noscript><p class="meta">JavaScript is required for live figures. The raw attestation snapshot is at <a href="data/attestation.json">data/attestation.json</a>.</p></noscript>
   </div>
 </div>
 
-<section id="about">
+<section id="capital">
   <div class="wrap">
-    <div class="eyebrow">What PesaRail is</div>
-    <h2>A banking-grade rail, not a wrapper.</h2>
-    <p class="lead">PesaRail is a production-grade banking integration platform that moves money into bank accounts through real bank APIs, and runs the Stellar-based rail that issues and redeems pUSD. Every deposit lane, wallet and ledger row is designed to be independently verifiable — anywhere in the world, from any jurisdiction that publishes an open banking API.</p>
-    <div class="grid">
+    <div class="eyebrow">The portal</div>
+    <h2>A portal that defines how money and capital move.</h2>
+    <p class="lead">Money today moves over roads that were built decades apart: national card schemes, correspondent-bank chains, mobile wallets, crypto rails. Rectangle is the layer that joins them into one defined route — a portal where a bank, a business or a person can move value across currencies and borders on one set of rules, with every step visible and every figure verifiable.</p>
+    <div class="grid3">
       <div class="card">
-        <h3>Multi-bank deposit rail</h3>
-        <p>Integrations with <b>8 partner banks</b> plus <b>mobile-money rails (M-Pesa Daraja)</b> in the launch corridor — real OAuth2, JWS and mTLS signing per each institution's published API specification, with per-rail field validation (MSISDN format, account digits, ISO 20022 pain.001). The connector architecture is jurisdiction-neutral: every new market is a config, not a rewrite.</p>
-        <span class="tag">Equity Jenga · KCB Buni · Co-op · StanChart · Absa · NCBA · DTB · I&amp;M</span>
+        <h3>1 · Define the route</h3>
+        <p>Capital enters through <b>bank rails and mobile money</b>, converts at the <b>public exchange</b> at market price, and settles on the <b>global Stellar network</b> — where every movement is permanent and visible. One corridor, one route definition, reused market to market: a new country is a configuration, not a rebuild.</p>
+        <span class="tag">Cross-FX by design</span>
       </div>
       <div class="card">
-        <h3>pUSD — a proven-reserve digital dollar</h3>
-        <p>pUSD is minted against documented fiat deposits and burned on redemption. Its reserves are published as periodic, hash-chained attestations so anyone can check that backing keeps pace with supply — on both the ledger basis and the on-chain basis.</p>
-        <span class="tag">Mint · Redeem · Attest</span>
+        <h3>2 · Move the money</h3>
+        <p><b>pUSD</b> carries the value: a digital dollar backed 1:1, redeemable at par. <b>PESA</b> carries the stake in the network. Five assets route through one deep public market — XLM, pUSD, PESA, USDC and USDT — with resting two-sided liquidity maintained by the rail's own market-making engine.</p>
+        <span class="tag">Five assets · one market</span>
       </div>
       <div class="card">
-        <h3>Stellar conversion desk</h3>
-        <p>A KES ⇄ crypto desk supporting <b>USDC, USDT, XLM and BTC</b> with disclosed FX rates and spreads. Custodial wallets are generated locally with AES-256-GCM encrypted seeds; mint, burn and P2P payments return public transaction hashes reconciled against Horizon after every refresh.</p>
-        <span class="tag">Disclosed rates · Public tx hashes · Horizon reconciliation</span>
-      </div>
-      <div class="card">
-        <h3>Telegram leg &amp; miniapp</h3>
-        <p>The PesaRail Telegram bot is the whole app now — <b>My Wallet, Buy PESA, Send, Market, How it works, About</b> with an inline menu, and the <b>PESA App</b> (Home · Buy · Send · Stake · History) runs serverlessly on this site over the live ledger. Your original wallet follows you: link once, use it on web, in the bot, in the app. The next step — under active research — is carrying the bot's logic inside the <b>TON environment</b> so it lives on-chain rather than on any single rented server.</p>
-        <span class="tag">Miniapp live · Bot rehoming · TON-native next</span>
-      </div>
-      <div class="card">
-        <h3>TON bridge</h3>
-        <p>The finalized <a href="ton/">TON bridge</a> (<a href="TON_BRIDGE.md">spec</a>): native-TON buy path and USDT-jetton transfers (TEP-74) observed by a custody-locked watcher — depth-2 finality, hash dedup, memo discipline — feeding an HMAC-signed event stream into the decision core. The <a href="https://rectangle.co.ke/data/ton-bridge.json">live status channel</a> reports chain head and custody state honestly.</p>
-        <span class="tag">Spec finalized · Observer hardened · Custody ceremony pending</span>
+        <h3>3 · Prove everything</h3>
+        <p>Reserves are attested monthly with the basis of every figure stated. Records are sealed with a <b>quantum-resistant digital seal</b> — anyone re-checks the seal in their own browser in one click. The pricing, the books, the liquidity engine's state: all published, all checkable.</p>
+        <span class="tag">Verifiable by anyone</span>
       </div>
     </div>
+    <div class="note ok"><b>The rule that governs the whole portal:</b> the public ledger, the ledger of record and the published network activity are the single source of truth. Every conversion routes through the open public market — there is no private desk, no over-the-counter side door, and no figure that exists only on this page.</div>
+  </div>
+</section>
+
+<section id="banks">
+  <div class="wrap">
+    <div class="eyebrow">For banks and institutions</div>
+    <h2>A cross-FX rail your institution can plug into.</h2>
+    <p class="lead">Rectangle is built for banks in any jurisdiction — not one market. The connector architecture is jurisdiction-neutral: every new corridor is a configuration against the institution's published API standard, with the compliance layer mapped to that jurisdiction's rules. Kenya is the first live corridor; the same portal extends wherever an open banking standard exists.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Plug-in on/off-ramp framework</h3>
+        <p>A partner bank keeps <b>its own customers, its own account relationships and its own compliance duty</b>. Rectangle contributes the technology: the wallet rail, the public-market conversion, the attestation engine and the settlement leg on Stellar. Integration is per-institution configuration: OAuth2, JWS or mTLS per the bank's own API specification, ISO 20022 pain.001 where the corridor uses it.</p>
+        <span class="tag">Your customers · your KYC · our rails</span>
+      </div>
+      <div class="card">
+        <h3>Cross-FX without the correspondent chain</h3>
+        <p>Cross-border value today hops through correspondent banks, each hop costing days and basis points. The portal routes value <b>local currency → public market → settled digital dollar</b> in minutes, at the live public price, with the full route visible before it executes. FX exposure is taken at one disclosed point, not buried in four.</p>
+        <span class="tag">Minutes, not days · one disclosed FX point</span>
+      </div>
+      <div class="card">
+        <h3>Bank-grade integration standards</h3>
+        <p>Live corridor rails already integrated: <b>Equity (Jenga), KCB (Buni), Co-operative Bank, Standard Chartered, Absa, NCBA, DTB, I&amp;M</b> plus <b>M-Pesa Daraja</b> — real OAuth2/JWS/mTLS signing, per-rail field validation, idempotency keys and circuit breakers on every deposit lane. <a href="data/partners.json">The rail board &#8599;</a> publishes each partner's status.</p>
+        <span class="tag">8 bank rails · M-Pesa · disclosed spreads</span>
+      </div>
+      <div class="card">
+        <h3>Reserves your risk team can read</h3>
+        <p>Every reserve figure carries its <b>evidentiary basis</b> — what is counted from the public ledger (independent), what is compiled by the engine (self-published, labelled as such), what is bank-confirmed (signed statements, published verbatim) and what is independently audited (engagement phase). The reconciliation gap is published item by item until it is zero. <a href="docs/reserve-methodology.md">Read the methodology &#8599;</a></p>
+        <span class="tag">Basis stated · gap published · audit pending</span>
+      </div>
+    </div>
+    <div class="note"><b>Status, plainly:</b> the plug-in framework is in production in the Kenya corridor today. Licence filings under Kenya's Virtual Asset Service Providers Act, 2025 and the 2026 Regulations are in preparation — <b>no licence is claimed or implied</b>; the licence reference will be published on this page the day it is granted. The independent security audit is at engagement phase. The TON bridge stays switched off until its custody ceremony and audit complete.</div>
   </div>
 </section>
 
@@ -249,14 +272,14 @@
         <p>Rectangle's growth asset. <b>Fixed supply of 100,000,000</b>, minted once at genesis — the price is discovered by the open market.</p>
         <p><b>Market-priced — moves up AND down.</b> Use it for owning a stake in the network: staking rewards, buyback-burn, fee tiers. Not for paying.</p>
         <p>Value can fall as well as rise. Never treat a PESA balance as spendable money.</p>
-        <span class="tag">DEX wall · fill desk 100–10,000 PESA per fill · issuer locked</span>
+        <span class="tag">Public order book · issuer locked · 100M fixed</span>
       </div>
       <div class="card" style="border-color:rgba(18,209,142,.4)">
         <h3 style="color:var(--accent)">PUSD — stable · $1</h3>
-        <p>Rectangle's digital dollar. <b>1 PUSD targets $1.00</b> and is backed 1:1 by KES held in a licensed bank — settled first, minted second.</p>
-        <p><b>Pegged — always worth $1.00.</b> Use it for the money you actually use: payments, savings, sending value home, funding Fill Desk purchases.</p>
-        <p>No dollar price risk. Redeemable 1:1 through the Rectangle desk.</p>
-        <span class="tag">Reserve-attested · redeemable · the money you spend</span>
+        <p>Rectangle's digital dollar. <b>1 PUSD targets $1.00</b> and is backed 1:1 by money held in a licensed bank — settled first, minted second.</p>
+        <p><b>Pegged — always worth $1.00.</b> Use it for the money you actually use: payments, savings, sending value home.</p>
+        <p>No dollar price risk. Redeemable at par — the standing promise, with a 48-hour redemption service target.</p>
+        <span class="tag">Reserve-attested · redeemable at par · the money you spend</span>
       </div>
     </div>
     <div class="note ok"><b>Rule of thumb — PUSD is the money you spend (always $1). PESA is the stake you hold (price moves).</b> They are different assets and never interchangeable.</div>
@@ -266,22 +289,51 @@
 <section id="reserves">
   <div class="wrap">
     <div class="eyebrow">Reserves and attestations</div>
-    <h2>Numbers you are meant to check.</h2>
-    <p class="lead">PesaRail publishes periodic reserve attestations as a hash chain — each attestation links to the previous one, so any tampering breaks the chain. The figures below load from the published attestation snapshot that the PesaRail engine pushes into this repository's data channel; the circulation figure on the hero is fetched live from the Stellar network.</p>
+    <h2>Numbers you are meant to check — with their basis stated.</h2>
+    <p class="lead">A signed snapshot cannot, by itself, prove what a bank holds — so we state the basis of every figure openly, publish the reconciliation gap item by item, and collect signed bank confirmations into the same sealed channel. Where evidence is still pending, the table says "pending" instead of implying proof.</p>
 
     <table>
-      <tr><th>Metric</th><th>Value</th></tr>
-      <tr><td>Proven fiat backing</td><td class="v" id="att-fiat">…</td></tr>
-      <tr><td>Total recorded backing (fiat + on-chain reserves)</td><td class="v" id="att-total">…</td></tr>
-      <tr><td>pUSD supply — recorded ledger basis</td><td class="v" id="att-supply-ledger">…</td></tr>
-      <tr><td>pUSD supply — on-chain basis</td><td class="v" id="att-supply-chain">…</td></tr>
-      <tr><td>Coverage vs on-chain pUSD supply</td><td class="v" id="att-cov-chain">…</td></tr>
-      <tr><td>Coverage vs all recorded backing sources</td><td class="v" id="att-cov-all">…</td></tr>
-      <tr><td>Attestation chain</td><td class="v" id="att-seq">…</td></tr>
+      <tr><th>Metric</th><th>Value</th><th style="width:34%">Evidentiary basis</th></tr>
+      <tr><td>Proven fiat backing</td><td class="v" id="att-fiat">…</td><td><span class="pill pending">self-published · bank confirmations pending</span></td></tr>
+      <tr><td>Total recorded backing (fiat + on-chain reserves)</td><td class="v" id="att-total">…</td><td><span class="pill pending">self-published</span></td></tr>
+      <tr><td>pUSD supply — on-chain basis</td><td class="v" id="att-supply-chain">…</td><td><span class="pill ok">public ledger — independent</span></td></tr>
+      <tr><td>pUSD supply — recorded ledger basis</td><td class="v" id="att-supply-ledger">…</td><td><span class="pill ok">ledger of record</span></td></tr>
+      <tr><td>Coverage vs on-chain pUSD supply</td><td class="v" id="att-cov-chain">…</td><td><span class="pill ok">derived from the two rows above</span></td></tr>
+      <tr><td>Coverage vs all recorded backing sources</td><td class="v" id="att-cov-all">…</td><td><span class="pill pending">carries the disclosed gap</span></td></tr>
+      <tr><td>Attestation chain</td><td class="v" id="att-seq">…</td><td><span class="pill ok">hash-chained + quantum-sealed</span></td></tr>
+      <tr><td>Bank confirmations</td><td class="v" id="att-banks">…</td><td><span class="pill pending">pipeline open — signed statements published verbatim on arrival</span></td></tr>
+      <tr><td>Independent security audit</td><td class="v">engagement phase</td><td><span class="pill pending">scheduled — letter published verbatim when complete</span></td></tr>
+      <tr><td>Licence (VASP Act, 2025)</td><td class="v">filings in preparation</td><td><span class="pill pending">reference published the day it is granted</span></td></tr>
     </table>
     <div class="meta" id="att-updated"></div>
 
-    <div class="note"><b>Read both coverage numbers.</b> Against pUSD actually in circulation on-chain, backing is over-collateralised — every on-chain unit is covered. The all-sources figure is measured against the full recorded ledger, which still contains a small reconciliation gap (<b id="gap-note">…</b>) being worked through unlinked releases, orphan mints and ledger-mirror reviews before the stricter proven-debit standard is fully met. We publish the gap rather than hide it.</div>
+    <h3 style="margin-top:38px">The reconciliation gap — itemized until it is zero</h3>
+    <p class="lead" style="margin-top:10px">A reconciliation gap is not a reserve shortfall — on the on-chain basis, every circulating pUSD is covered 102.5% — but it is accounting work, and we publish it item by item rather than round it away.</p>
+    <table>
+      <thead><tr><th>Item</th><th>Working amount</th><th>Status</th><th>Owner</th><th>Target</th></tr></thead>
+      <tbody id="rec-body">
+        <tr><td colspan="5" class="meta">loading itemized reconciliation…</td></tr>
+      </tbody>
+    </table>
+    <div class="meta" id="rec-note"></div>
+
+    <h3 style="margin-top:38px">The reserve of risk</h3>
+    <p class="lead" style="margin-top:10px">Separate from the 1:1 backing of circulating pUSD, the rail holds a risk reserve so redemption stays at par even in stress: a <b id="risk-buffer">…</b> buffer over on-chain circulation (2.5%), a 30-day stress scenario (20% of circulation presented for redemption) covered by buffer plus liquid tiers, and a <b>48-hour par-redemption service target</b>. Liquidity tiers: same-day bank balances → weekly-liquid on-chain reserves → buffer as first-loss absorption.</p>
+
+    <div class="note"><b>Read both coverage numbers.</b> Against pUSD actually in circulation on-chain, backing is over-collateralised — every on-chain unit is covered, with a 2.5% buffer on top. The all-sources figure is measured against the full recorded ledger, which still carries the gap above. We publish the gap rather than hide it.</div>
+  </div>
+</section>
+
+<section id="liquidity">
+  <div class="wrap">
+    <div class="eyebrow">The liquidity engine</div>
+    <h2>A market with both sides standing.</h2>
+    <p class="lead">The rail's own market-making engine rests buy and sell orders around the true market price on every rails pair — the missing bid side, the healthy spread, and an absolute ban on dust offers (tiny fake orders that make a price look healthy when it is not). Every cycle the engine publishes its full plan: prices, depths, what it placed, and why.</p>
+    <div class="grid3" id="mm-cards">
+      <div class="card"><h3>loading liquidity engine state…</h3><p>The engine's public state appears here the moment the feed loads.</p></div>
+    </div>
+    <div class="meta" id="mm-meta"></div>
+    <div class="note ok"><b>Market cap, priced honestly.</b> PESA's market capitalization is computed from <b>real executed trades only</b> — a dust-filtered median of actual fills, never resting offers, never the collapsed "last price" that third-party explorers read from micro-prints. Live truth: <b id="mcap-truth">…</b> · <a href="data/mm-state.json">the engine's public state &#8599;</a> · <a href="data/book-audit.json">the book audit &#8599;</a></div>
   </div>
 </section>
 
@@ -289,16 +341,16 @@
   <div class="wrap">
     <div class="eyebrow">For officials, banks and the public</div>
     <h2>Plain answers. Public records. Nothing to take on trust.</h2>
-    <p class="lead">This section answers the questions a government official, a licensed bank or a journalist will ask about PesaRail and pUSD — in ordinary language, with a public record behind every claim. You do not need an account, a login or our permission to check anything we say here. Where something is still being worked on, we say so in the same breath. We were reviewed in December 2026 against Kenya's new virtual-asset law; the six areas that review raised are answered below, one by one.</p>
+    <p class="lead">This section answers the questions a government official, a licensed bank or a journalist will ask about Rectangle and pUSD — in ordinary language, with a public record behind every claim. You do not need an account, a login or our permission to check anything we say here. Where something is still being worked on, we say so in the same breath. We were reviewed in December 2026 against Kenya's new virtual-asset law; the six areas that review raised are answered below, one by one.</p>
 
     <div class="grid">
       <div class="card">
-        <h3>What is PesaRail, in one paragraph?</h3>
-        <p>PesaRail is the technology Rectangle built to move money between Kenyan bank accounts, mobile money (M-Pesa) and a public global money network called <b>Stellar</b>, where every movement is recorded permanently and visible to anyone. On top of that rail rides <b>pUSD</b> — a digital dollar for the corridor. One pUSD is meant to always be worth one US dollar, and a new pUSD is only created after real money has already arrived in a bank account. <a href="#about">See how the rail works &#8599;</a></p>
+        <h3>What is Rectangle, in one paragraph?</h3>
+        <p>Rectangle is the portal that moves money between bank accounts, mobile money (M-Pesa) and a public global money network called <b>Stellar</b>, where every movement is recorded permanently and visible to anyone. On that rail rides <b>pUSD</b> — a digital dollar for the corridor. One pUSD is meant to always be worth one US dollar, and a new pUSD is only created after real money has already arrived in a bank account. <a href="#capital">See how the portal works &#8599;</a></p>
       </div>
       <div class="card">
         <h3>What backs pUSD?</h3>
-        <p>Money in bank accounts. In the <b>December 2026 signed snapshot</b> (called an attestation, record number seq&nbsp;2): proven fiat backing <b>$7,865,470.52</b> against <b>$7,694,549.77</b> pUSD actually circulating on the public ledger — that is <b>102.5% coverage</b> of every unit in circulation. The full recorded ledger also carries a disclosed reconciliation gap of <b>$26,705.52</b> (99.66% on the widest basis). We publish the gap rather than hide it. <a href="data/attestation.json">Open the signed snapshot &#8599;</a> · <a href="#reserves">See the reserve table &#8599;</a></p>
+        <p>Money in bank accounts. In the <b>December 2026 signed snapshot</b> (record seq&nbsp;3): proven fiat backing <b>$7,865,470.52</b> — today compiled by the engine and labelled <b>self-published</b>, with signed bank confirmations being collected and published verbatim as they arrive — against <b>$7,694,549.77</b> pUSD circulating on the public ledger: <b>102.5% coverage</b>, every on-chain unit covered. The wider ledger basis carries a disclosed, itemized gap of <b>$26,705.52</b> (99.66%). We publish the gap rather than hide it. <a href="data/attestation.json">Open the sealed snapshot &#8599;</a></p>
       </div>
       <div class="card">
         <h3>Who can create or cancel pUSD?</h3>
@@ -306,15 +358,15 @@
       </div>
       <div class="card">
         <h3>How does a customer get their money back?</h3>
-        <p>At par, both directions. A customer deposits Kenyan shillings by bank or M-Pesa; once the bank confirms the money arrived, the matching pUSD is created. When the customer wants out, the pUSD is handed back to the issuer and Kenyan shillings are paid out from the bank account — the same journey in reverse, 1:1. The rail and partner statuses (banks, M-Pesa, desk) are published live on this site. <a href="data/partners.json">Open the partner board &#8599;</a></p>
+        <p>At par, both directions. A customer deposits Kenyan shillings by bank or M-Pesa; once the bank confirms the money arrived, the matching pUSD is created. When the customer wants out, the pUSD is handed back and shillings are paid out of the bank account — the same journey in reverse, 1:1, with a 48-hour service target. <a href="data/partners.json">Open the rail board &#8599;</a></p>
       </div>
     </div>
 
     <table>
       <thead><tr><th style="width:38%">How the money moves — the whole journey</th><th>What anyone can check</th></tr></thead>
       <tbody>
-        <tr><td><b>1.</b> A customer pays Kenyan shillings into a partner bank account — by bank transfer or M-Pesa.</td><td>The partner board shows which bank rails are live. <a href="data/partners.json">check &#8599;</a></td></tr>
-        <tr><td><b>2.</b> The bank confirms the money has settled. Nothing is issued before settlement.</td><td>Deposit confirmations are recorded in the rail's audit log; the engine's circuit breakers keep deposit lanes honest. <a href="#security">check &#8599;</a></td></tr>
+        <tr><td><b>1.</b> A customer pays Kenyan shillings into a partner bank account — by bank transfer or M-Pesa.</td><td>The rail board shows which bank rails are live. <a href="data/partners.json">check &#8599;</a></td></tr>
+        <tr><td><b>2.</b> The bank confirms the money has settled. Nothing is issued before settlement.</td><td>Deposit confirmations are recorded in the rail's audit log; circuit breakers keep deposit lanes honest. <a href="#records">check &#8599;</a></td></tr>
         <tr><td><b>3.</b> Only then is the matching pUSD created on the public ledger, with a written purpose reference (a <b>memo</b> — a short label attached to a transaction).</td><td>Every issuance is visible on the issuer account history. <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">check &#8599;</a></td></tr>
         <tr><td><b>4.</b> The customer sends, spends or stores pUSD. Each movement carries its purpose label in the open — labels like <span class="mono">CEO-REL-&#8230;</span> or <span class="mono">BURN-INV-&#8230;</span> exist so every movement can be traced to its business reason, not to hide it.</td><td>Live movement feed with memos, amounts and explorer links. <a href="#activity">check &#8599;</a></td></tr>
         <tr><td><b>5.</b> To cash out, pUSD is handed back to the issuer and shillings are paid out of the bank account — the same road in reverse, 1:1.</td><td>Redemptions and burns are public on the same issuer history. <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">check &#8599;</a></td></tr>
@@ -326,18 +378,18 @@
       <tbody>
         <tr>
           <td><b>1 · Licensing and who supervises what</b><br><span class="src">Kenya's Virtual Asset Service Providers Act, 2025 (Act No. 20 of 2025) and the Virtual Asset Service Providers Regulations, 2026 (Legal Notice No. 134 of 2026) put money-like stablecoin activity under the Central Bank of Kenya and token/trading activity under the Capital Markets Authority, with a compliance transition benchmark of 4 November 2026.</span></td>
-          <td>We operate inside the transition window the law allows, and we are preparing the licence filings the Act requires for the activities on each side of the CBK/CMA line. <b>Nothing on this site is a claim that a licence has already been granted</b> — the licence reference will be published on this page the day it is granted, and not before.</td>
+          <td>We operate inside the transition window the law allows, and the licence filings the Act requires are being prepared for the activities on each side of the CBK/CMA line. <b>Nothing on this site is a claim that a licence has already been granted</b> — the licence reference will be published on this page the day it is granted, and not before.</td>
           <td><a href="https://www.kenyalaw.org" target="_blank" rel="noopener">The Acts, on Kenya Law &#8599;</a></td>
         </tr>
         <tr>
           <td><b>2 · Reserves and redemption</b></td>
-          <td>A monthly signed snapshot is published openly: December 2026 shows proven fiat backing of $7,865,470.52 against $7,694,549.77 circulating on-chain (102.5% coverage on the on-chain basis) and a disclosed $26,705.52 reconciliation gap on the widest basis, being worked through itemised unlinked releases and orphan mints. Par (1:1) redemption through the desk is the standing promise.</td>
-          <td><a href="data/attestation.json">The signed snapshot &#8599;</a> · <a href="#reserves">Reserve table &#8599;</a></td>
+          <td>The monthly sealed snapshot is published openly with the basis of every figure stated: December 2026 shows $7,865,470.52 fiat backing (self-published; bank confirmations being collected and published verbatim) against $7,694,549.77 circulating on-chain — 102.5% coverage on the on-chain basis — and a disclosed, itemized $26,705.52 gap on the wider basis. Par (1:1) redemption is the standing promise, with a 48-hour service target and a published risk reserve behind it.</td>
+          <td><a href="data/attestation.json">The sealed snapshot &#8599;</a> · <a href="#reserves">Reserve tables &#8599;</a> · <a href="docs/reserve-methodology.md">Methodology &#8599;</a></td>
         </tr>
         <tr>
           <td><b>3 · Customer money and key safety</b></td>
-          <td>Web wallets are <b>self-custodial</b>: the secret key is generated on the customer's own device, encrypted with their PIN, and never sent anywhere. Wallets created in the earlier desk era recover their <b>original</b> key and keep the same address — no customer address is ever migrated. Operations credentials are encrypted at rest. An independent third-party security audit is scheduled; the auditor's letter will be published on this page when complete.</td>
-          <td><a href="wallet/">The wallet, in the open &#8599;</a> · <a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">Source code &#8599;</a></td>
+          <td>Web wallets are <b>self-custodial</b>: the secret key is generated on the customer's own device, encrypted with their PIN, and never sent anywhere. This applies to every wallet on the rail — wallets from the earlier desk era recover their <b>original</b> key and keep the same address; no customer address is ever migrated, and no customer key is held by us. An independent third-party security audit is at engagement phase; the auditor's letter will be published verbatim when complete.</td>
+          <td><a href="wallet/">The wallet, in the open &#8599;</a></td>
         </tr>
         <tr>
           <td><b>4 · Anti-money-laundering duties and the travel rule</b></td>
@@ -346,35 +398,35 @@
         </tr>
         <tr>
           <td><b>5 · Market fairness and the planned bridge</b></td>
-          <td><b>PESA</b> — the network's growth token, separate from pUSD — has a fixed supply of 100,000,000 set once at genesis, and trades only on the public Stellar order book: the pricing, the trades and the holder count are all public. Trading software on this rail refuses <b>dust offers</b> (tiny fake orders that make a price look healthy when it is not) under a written policy published in the open repository. The planned TON bridge stays switched off until its custody ceremony and independent audit are complete.</td>
-          <td><a href="https://scopuly.com/asset/PESA-GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" target="_blank" rel="noopener">PESA on the public ledger &#8599;</a> · <a href="https://github.com/fe99lo/pesarail-mesh/blob/main/js/mesh/guardrails.js" target="_blank" rel="noopener">The written policy &#8599;</a> · <a href="ton/">Bridge status &#8599;</a></td>
+          <td><b>PESA</b> — the network's growth token, separate from pUSD — has a fixed supply of 100,000,000 set once at genesis, and trades only on the public Stellar order book. The rail's market-making engine rests both sides of the book and enforces a written dust policy: offers below the minimum notional are vetoed, so the price cannot be faked by micro-orders. Market cap is computed from real executed trades only — never dust prints. The planned TON bridge stays switched off until its custody ceremony and independent audit are complete.</td>
+          <td><a href="https://scopuly.com/asset/PESA-GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" target="_blank" rel="noopener">PESA on the public ledger &#8599;</a> · <a href="data/mm-state.json">Liquidity engine state &#8599;</a> · <a href="ton/">Bridge status &#8599;</a></td>
         </tr>
         <tr>
           <td><b>6 · Records and where they come from</b></td>
-          <td>Every number on this page is relayed from one open source: the public data channel inside the open-source repository. Anyone can compare a figure on this page with the raw published file — the pages read the files live, in front of you. The internal operations console stays private, but every record it publishes is public here first. Incident reports affecting customers will be published on this page.</td>
-          <td><a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">The open data channel &#8599;</a> · <a href="#developers">Developer endpoints &#8599;</a></td>
+          <td>Every number on this page is loaded from a published public record, in front of you, as you read. All records are sealed with a <b>quantum-resistant digital seal</b>: anyone can re-check, in their own browser in one click, that no record has been altered since sealing. Where a figure is still compiled by us rather than confirmed by a third party, it is labelled that way — not dressed up.</td>
+          <td><a href="verify/">Verify the records yourself &#8599;</a> · <a href="#developers">Public data feeds &#8599;</a></td>
         </tr>
       </tbody>
     </table>
 
     <h3 style="margin-top:38px">Check it yourself — four steps, no permission needed</h3>
     <ul class="feat">
-      <li><span class="chk">1</span><span><b>Open the December 2026 signed snapshot.</b> Every backing, supply and coverage figure on this page comes from <a href="data/attestation.json">data/attestation.json</a> — and this page reads that file live, so the numbers cannot drift from the record.</span></li>
+      <li><span class="chk">1</span><span><b>Open the December 2026 sealed snapshot.</b> Every backing, supply and coverage figure on this page comes from <a href="data/attestation.json">data/attestation.json</a> — and this page reads that file live, so the numbers cannot drift from the record.</span></li>
       <li><span class="chk">2</span><span><b>Open the pUSD issuer account on a public explorer.</b> <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">stellar.expert &#8599;</a> shows every mint, burn and movement with timestamps. Compare the total with the snapshot — they should match.</span></li>
-      <li><span class="chk">3</span><span><b>Open the PESA token page on the public ledger.</b> <a href="https://scopuly.com/asset/PESA-GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M" target="_blank" rel="noopener">Scopuly &#8599;</a> shows the fixed supply, the holder count and every trade of the growth token — including the quiet ones.</span></li>
-      <li><span class="chk">4</span><span><b>Read the code and the data channel.</b> The whole public face, the pricing logic, the anti-dust policy and the reserve files live in <a href="https://github.com/fe99lo/pesarail-mesh" target="_blank" rel="noopener">the open repository &#8599;</a>. If a claim on this page has no file behind it, treat that claim as false and tell us.</span></li>
+      <li><span class="chk">3</span><span><b>Verify the seals in your own browser.</b> Open <a href="verify/">the verification page &#8599;</a> and press one button: it re-computes every record's fingerprint and checks the quantum-resistant seal chain — if any record had been altered, it says so in plain words.</span></li>
+      <li><span class="chk">4</span><span><b>Hold every figure to its stated basis.</b> Public-ledger figures are independent; self-published figures are labelled as such until a bank or auditor signs. If a claim on this page has no record behind it, treat that claim as false and tell us.</span></li>
     </ul>
 
     <div class="note ok"><b>Oversight contact:</b> compliance@rectangle.co.ke — the mailbox the Rectangle team monitors for regulators, licensed partners and journalists. Verification queries are answered with records, not assurances.</div>
-    <p class="meta">Statutory references are given as published in the supervisory inspection brief of December 2026 and on the Kenya Law portal; where a licence reference or an audit letter is still pending, this page says so instead of filling the space with a promise. Figures marked "attestation basis" come from data/attestation.json (seq 2, period 2026-12, published 2026-12-15).</p>
+    <p class="meta">Statutory references are given as published in the supervisory inspection brief of December 2026 and on the Kenya Law portal; where a licence reference, a bank confirmation or an audit letter is still pending, this page says so instead of filling the space with a promise. Figures marked "attestation basis" come from data/attestation.json (seq 3, period 2026-12, published 2026-12-21).</p>
   </div>
 </section>
 
 <section id="activity">
   <div class="wrap">
     <div class="eyebrow">Network activity</div>
-    <h2>What's happening on the network — relayed live.</h2>
-    <p class="lead">This feed is produced by a serverless relay: a scheduled GitHub Actions job queries the public Stellar Horizon API for the pUSD issuer's recent on-chain payments (mints, redemptions, releases) and commits the result into this repository. No dedicated server is involved at any point.</p>
+    <h2>What's happening on the network — in the open, minute by minute.</h2>
+    <p class="lead">This feed follows the public Stellar ledger: recent on-chain payments on the pUSD issuer account (mints, redemptions, releases), with their purpose labels, amounts and explorer links. It refreshes on a schedule and is sealed against tampering like every other record here.</p>
 
     <table>
       <thead><tr><th>Kind</th><th>Amount</th><th>Memo</th><th>When (UTC)</th><th>Tx</th></tr></thead>
@@ -384,68 +436,67 @@
     </table>
     <div class="meta" id="act-updated"></div>
 
-    <div class="note ok"><b>On-chain inventory right now.</b> Custodial accounts currently hold <b id="inv-value">…</b> pUSD on the public Stellar network (issuer + treasury), verifiable on <a href="https://stellar.expert/explorer/public/account/GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI" style="text-decoration:underline">Stellar Expert</a>. The remainder of circulation is held by clients.</div>
+    <div class="note ok"><b>On-chain inventory right now.</b> Custodial treasury accounts currently hold <b id="inv-value">…</b> pUSD on the public Stellar network (issuer + treasury), verifiable on <a href="https://stellar.expert/explorer/public/account/GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI" style="text-decoration:underline">Stellar Expert</a>. The remainder of circulation is held by clients.</div>
+  </div>
+</section>
+
+<section id="records">
+  <div class="wrap">
+    <div class="eyebrow">Security and record integrity</div>
+    <h2>Engineered to be audited — and sealed against tampering.</h2>
+    <ul class="feat">
+      <li><span class="chk">&#10003;</span><span><b>Post-quantum record seals</b> — every public record is chained and sealed with hash-based signatures (the family standardized for the post-quantum era). One click re-verifies everything in your browser: <a href="verify/">verify &#8599;</a>.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Append-only chained audit log</b> — every state change carries an integrity hash; recomputation makes tampering evident.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>AES-256-GCM at-rest encryption</b> — operational credentials and wallet seeds are never stored in plaintext.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Self-custody wallets</b> — key phrases are generated client-side and never leave the device. Every wallet on the rail is self-custodial; no customer key is ever held by us.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Per-bank circuit breakers</b> — idempotency keys and dead-letter queues keep deposit lanes honest under failure.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Replay protection</b> — nonce stores with TTL, plus exponential backoff retry with jitter.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Horizon auto-reconciliation</b> — holdings are re-checked against the public network after every refresh or broadcast.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Restricted operations access</b> — administrative access is limited to the Rectangle team; every record it publishes is public here first.</span></li>
+    </ul>
   </div>
 </section>
 
 <section id="developers">
   <div class="wrap">
-    <div class="eyebrow">For developers</div>
-    <h2>Build on the open data channel — and soon, the mesh.</h2>
-    <p class="lead">Because the relay publishes plain JSON into this public repository, any developer — or any other product of ours — can consume Rectangle's public metrics without contacting our servers. Data is versioned by schema and refreshed on a schedule; you fetch static JSON backed by GitHub's global CDN. The mesh node specification that governs how any hardware can join the network as a node is published in this repo too.</p>
+    <div class="eyebrow">Public data feeds</div>
+    <h2>Build on the same records everyone else reads.</h2>
+    <p class="lead">Every figure on this site is served as plain, versioned JSON at a stable address — the same files the pages themselves read in front of you. Any developer, partner or supervisory analyst can consume Rectangle's public metrics directly; each record carries its schema name, and additions are appended, never renamed.</p>
 
     <table>
-      <thead><tr><th>Endpoint (relative to this site)</th><th>Contents</th><th>Refresh</th></tr></thead>
+      <thead><tr><th>Feed (relative to this site)</th><th>Contents</th><th>Refresh</th></tr></thead>
       <tbody>
-        <tr><td class="mono"><a href="data/prices.json">data/prices.json</a></td><td>XLM, BTC, USDC, USDT, pUSD — USD and KES prices + USD/KES rate</td><td>Every 30 min (scheduled)</td></tr>
+        <tr><td class="mono"><a href="data/prices.json">data/prices.json</a></td><td>XLM, BTC, USDC, USDT, pUSD, PESA — USD and KES prices + market-cap truth</td><td>Every 30 min (scheduled)</td></tr>
         <tr><td class="mono"><a href="data/activities.json">data/activities.json</a></td><td>Recent on-chain activities + custodial inventory from Horizon</td><td>Every 30 min (scheduled)</td></tr>
-        <tr><td class="mono"><a href="data/attestation.json">data/attestation.json</a></td><td>Latest reserve attestation metrics (hash-chained, engine-pushed)</td><td>On each attestation</td></tr>
-        <tr><td class="mono"><a href="data/partners.json">data/partners.json</a></td><td>Rail &amp; partner board — banks, M-Pesa, desk, bot, relay statuses</td><td>Engine / ops</td></tr>
-        <tr><td class="mono"><a href="MESH_NODE_SPEC.md">MESH_NODE_SPEC.md</a></td><td>Mesh node specification — how any hardware becomes a node</td><td>Spec, versioned</td></tr>
+        <tr><td class="mono"><a href="data/attestation.json">data/attestation.json</a></td><td>Latest reserve attestation (basis matrix, itemized reconciliation, risk reserve)</td><td>On each attestation</td></tr>
+        <tr><td class="mono"><a href="data/mm-state.json">data/mm-state.json</a></td><td>Liquidity engine state — resting quotes, book audits, dust policy, actions</td><td>Every 5 min (scheduled)</td></tr>
+        <tr><td class="mono"><a href="data/quantum-ledger.json">data/quantum-ledger.json</a></td><td>The tamper-evidence seal over every record above</td><td>Twice hourly / on change</td></tr>
+        <tr><td class="mono"><a href="data/partners.json">data/partners.json</a></td><td>Rail &amp; partner board — banks, M-Pesa, desk, channel statuses</td><td>Engine / ops</td></tr>
       </tbody>
     </table>
 
     <pre class="code">const prices = await (await fetch('https://rectangle.co.ke/data/prices.json')).json();
 console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KES</pre>
-
-    <p class="lead" style="margin-top:22px">The schemas are stable (<span class="mono">mesh.prices/v1</span>, <span class="mono">mesh.activities/v1</span>, <span class="mono">mesh.attestation/v1</span>, <span class="mono">mesh.partners/v1</span>) — additions are appended, never renamed. This is the first step of opening the rail's technology to developers; the reference node (<span class="mono">pesarail-node</span>, MIT-licensed) and the full mesh SDK follow the node specification.</p>
   </div>
 </section>
 
-<section id="security">
+<section id="roadmap">
   <div class="wrap">
-    <div class="eyebrow">Security and integrity</div>
-    <h2>Engineered to be audited.</h2>
-    <ul class="feat">
-      <li><span class="chk">&#10003;</span><span><b>Append-only chained audit log</b> — every state change carries an integrity hash; recomputation makes tampering evident.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>AES-256-GCM at-rest encryption</b> — engineer credentials and wallet seeds are never stored in plaintext.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>RBAC + engineer API keys</b> — admin / engineer / viewer roles, JWT sessions, scoped keys.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>Per-bank circuit breakers</b> — idempotency key store and dead-letter queue keep deposit lanes honest under failure.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>Replay protection</b> — nonce store with TTL, plus exponential backoff retry with jitter.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>Horizon auto-reconciliation</b> — holdings are re-checked against Stellar after every refresh or broadcast.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>Self-custody wallets</b> — key phrases are generated client-side and never leave the device; custodial rails stay auditable on-chain.</span></li>
-      <li><span class="chk">&#10003;</span><span><b>Unlisted control surface</b> — the ops console lives at a private URL shared with the Rectangle team, not linked from any public page.</span></li>
-    </ul>
-  </div>
-</section>
-
-<section id="mesh">
-  <div class="wrap">
-    <div class="eyebrow">Roadmap</div>
-    <h2>Running with no servers of our own.</h2>
-    <p class="lead">PesaRail is migrating off rented infrastructure. PesaRail Mesh is a peer-to-peer layer where every activity is attributable to a specific node (in the spirit of Bitcoin), and the Stellar network acts as the shared realtime database — consensus without mining, without the energy bill. This site is fully static and globally cached: the public face and the entry point, with no dedicated server behind it.</p>
+    <div class="eyebrow">Where the network goes next</div>
+    <h2>From one corridor to a mesh of them.</h2>
+    <p class="lead">The portal's next phases extend the same three guarantees — one route, one market, one proof — from the Kenya corridor to a network of them.</p>
     <div class="grid">
       <div class="card">
-        <h3>Phase 1 — This page (live)</h3>
-        <p>The public face of Rectangle — fully static, globally cached, independent of any hosting provider. The serverless relay keeps prices and network activity flowing to it, the engine pushes attestations straight into the data channel, and visitors can open a wallet or run the arcade from the same open surface.</p>
+        <h3>Phase 1 — This portal (live)</h3>
+        <p>The public face of Rectangle, globally reachable: live prices, the sealed attestation channel, the liquidity engine's public state, and one-click record verification. The wallet, the app and the arcade run from the same surface.</p>
       </div>
       <div class="card">
         <h3>Phase 2 — Mesh nodes</h3>
-        <p>Peer-to-peer mesh nodes with per-node activity attribution, persistent local state and peer exchange. The full <a href="MESH_NODE_SPEC.md">mesh node specification</a> is published in this repository; the reference implementation grows out of the MIT-licensed <span class="mono">pesarail-node</span> package.</p>
+        <p>Peer-to-peer mesh nodes where every activity is attributable to a specific node (in the spirit of Bitcoin), with the public ledger acting as the shared realtime database — consensus without mining, without the energy bill. The full <a href="MESH_NODE_SPEC.md">mesh node specification</a> is published and versioned.</p>
       </div>
       <div class="card">
         <h3>Phase 3 — Open ecosystem</h3>
-        <p>Custom domain (rectangle.co.ke) on this site, public SDK for the data channel, and signed control surfaces so partners can manage rails without a server of ours anywhere in the path. Rectangle stays the creator and attestation authority; the protocol stays open.</p>
+        <p>The reference node and public SDK for the data feeds, and signed control surfaces so partner institutions can manage their rails without asking our permission for each movement. Rectangle stays the creator and attestation authority; the protocol stays open.</p>
       </div>
     </div>
   </div>
@@ -456,23 +507,24 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
     <div>
       <div class="brand" style="margin-bottom:10px">
         <svg width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
-        PesaRail&nbsp;<small>by Rectangle</small>
+        Rectangle&nbsp;<small>· where capital moves</small>
       </div>
-      <p>The deposit rails behind pUSD.<br>Borderless digital-dollar infrastructure, proven in the open.</p>
+      <p>The cross-FX capital portal.<br>Borderless digital-dollar infrastructure, proven in the open.</p>
     </div>
     <div>
       <p><b>Links</b></p>
-      <p><a href="games/">PesaRail Arcade — four full games, right in your browser. No install.</a></p>
-      <p><a href="wallet/">Create a pUSD wallet — self-custody, in your browser</a></p>
-      <p><a href="https://github.com/fe99lo/pesarail-mesh">Open source — PesaRail Mesh (source &amp; data channel)</a></p>
-      <p><a href="#oversight">Official records — plain answers for regulators, banks and the public</a></p>
+      <p><a href="wallet/">Create a wallet — self-custody, in your browser</a></p>
       <p><a href="telegram-app/">The PESA App — wallet, buy, send, stake, history</a></p>
+      <p><a href="games/">PesaRail Arcade — four full games, right in your browser</a></p>
+      <p><a href="verify/">Verify the records — one click, in your own browser</a></p>
+      <p><a href="#oversight">Officials' desk — plain answers with public records</a></p>
+      <p><a href="#banks">For banks — the plug-in cross-FX framework</a></p>
       <p><a href="ton/">TON bridge — Telegram's chain to the corridor</a></p>
     </div>
   </div>
   <div class="wrap fineprint">
-    Attestation figures are the published hash-chained snapshot relayed through this repository and may be superseded by newer attestations; the hero circulation figure is fetched live from Stellar Horizon.
-    Prices and activity are relayed from public data sources (CoinGecko, Binance, open.er-api.com, Stellar Horizon) on a schedule; no dedicated servers are involved. © 2026 Rectangle · rectangle.co.ke
+    Attestation figures are the published sealed snapshot and may be superseded by newer attestations; the basis of every figure is stated beside it. The hero circulation figure is fetched live from the public Stellar network.
+    Prices and activity are relayed from public data sources (CoinGecko, Binance, open.er-api.com, Stellar Horizon) on a schedule. © 2026 Rectangle · rectangle.co.ke
   </div>
 </footer>
 
@@ -517,27 +569,30 @@ async function renderStrip(){
   const syms=['XLM','BTC','USDC','USDT'];
   let html=syms.map(s=>`<div class="chip"><span>${s}</span><b>${usd(pr.usd[s])}</b><small>${fx&&pr.usd[s]!=null?('KES '+num(pr.usd[s]*fx.v)):'KES —'}</small></div>`).join('');
   html+=`<div class="chip"><span>pUSD</span><b>$1.00</b><small>${fx?('KES '+num(fx.v)):'KES —'} · peg 1:1</small></div>`;
-  try{
-    const PESA_ISSUER='GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M';
-    const ob=await jget(`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`);
-    const ask=ob&&ob.asks&&ob.asks[0];
-    if(ask){ const wp=parseFloat(ask.price);
-      html+=`<div class="chip"><span>PESA · wall</span><b>${wp.toFixed(6)} XLM</b><small>${fx?('$'+(wp*fx.v).toFixed(4)+' · '):''}${ask.amount?num(parseFloat(ask.amount))+' deep':''}</small></div>`; }
-    else html+=`<div class="chip"><span>PESA · wall</span><b>quiet</b><small>fill desk is the OTC door</small></div>`;
-  }catch(e){}
+  const pesaRelay=(relay&&relay.prices||[]).find(p=>p.symbol==='PESA');
+  if(pesaRelay&&pesaRelay.marketCapUsd) html+=`<div class="chip"><span>PESA · market cap</span><b>$${num(Math.round(pesaRelay.marketCapUsd))}</b><small>real executed trades only · never dust prints</small></div>`;
+  else{
+    try{
+      const PESA_ISSUER='GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M';
+      const ob=await jget(`https://horizon.stellar.org/order_book?selling_asset_type=credit_alphanum4&selling_asset_code=PESA&selling_asset_issuer=${PESA_ISSUER}&buying_asset_type=native`);
+      const ask=ob&&ob.asks&&ob.asks[0];
+      if(ask){ const wp=parseFloat(ask.price);
+        html+=`<div class="chip"><span>PESA · wall</span><b>${wp.toFixed(6)} XLM</b><small>${fx?('$'+(wp*fx.v).toFixed(4)+' · '):''}${ask.amount?num(parseFloat(ask.amount))+' deep':''}</small></div>`; }
+      else html+=`<div class="chip"><span>PESA · wall</span><b>quiet</b><small>fills at the live public market</small></div>`;
+    }catch(e){}
+  }
   html+=`<div class="chip src">${pr.src}${pr.ts?(' · '+ago(pr.ts)):(fx?(' · USD/KES '+num(fx.v)):'')} · refreshes 90s</div>`;
   strip.innerHTML=html;
 }
 
-/* ---- attestation snapshot (engine-pushed) ---- */
+/* ---- attestation snapshot (sealed, basis-labelled) ---- */
 async function renderAttestation(){
   const att=await jget('data/attestation.json');
   if(!att||!att.metrics){ set('att-badge','Reserve-attested · attestation feed unreachable — retrying');
-    ['att-fiat','att-total','att-supply-ledger','att-supply-chain','att-cov-chain','att-cov-all','att-seq'].forEach(id=>set(id,'—'));
-    set('gap-note','unavailable');
+    ['att-fiat','att-total','att-supply-ledger','att-supply-chain','att-cov-chain','att-cov-all','att-seq','att-banks'].forEach(id=>set(id,'—'));
     setTimeout(renderAttestation, 60000); return; }
   const m=att.metrics;
-  set('att-badge',`Reserve-attested · Attestation seq ${att.seq} · ${att.period} · hash chain ${att.chainVerified?'verified':'CHECK'}`);
+  set('att-badge',`Reserve-attested · Attestation seq ${att.seq} · ${att.period} · sealed chain ${att.chainVerified?'verified':'CHECK'}`);
   set('st-backing', usd(m.fiatBackingUsd));
   set('st-cov-chain', m.coverageChainPct+'%');
   set('st-cov-all', m.coverageAllSourcesPct+'%');
@@ -548,8 +603,42 @@ async function renderAttestation(){
   set('att-cov-chain', m.coverageChainPct+'%');
   set('att-cov-all', m.coverageAllSourcesPct+'%');
   set('att-seq', `seq ${att.seq} · period ${att.period} · chainVerified: ${att.chainVerified}`);
-  set('gap-note', m.gapUsd!=null?('about '+usd(m.gapUsd)):'a disclosed amount');
+  set('att-banks', att.bankConfirmations ? (att.bankConfirmations.confirmations && att.bankConfirmations.confirmations.length ? att.bankConfirmations.confirmations.length + ' signed' : 'none signed yet — pipeline open') : '—');
+  if(att.riskReserve){
+    const buf = m.totalReservesUsd - m.supplyChain;
+    if(buf > 0) set('risk-buffer', usd(buf));
+  }
   set('att-updated', `Published attestation snapshot · ${att.publishedAt||''} · source: ${att.source||'PesaRail engine'}`);
+  renderReconciliation(att);
+}
+function renderReconciliation(att){
+  const body=document.getElementById('rec-body');
+  const rec=att && att.reconciliation;
+  if(!rec||!rec.items||!rec.items.length){ body.innerHTML='<tr><td colspan="5" class="meta">reconciliation items not published in this snapshot yet</td></tr>'; return; }
+  body.innerHTML=rec.items.map(it=>
+    `<tr><td><b>${it.kind||it.id}</b><br><span class="meta">${it.note||''}</span></td><td class="v">${usd(it.amountUsd)}</td><td>${it.status||'—'}</td><td>${it.owner||'ops'}</td><td>${it.target||'—'}</td></tr>`).join('');
+  set('rec-note', `${rec.items.length} item(s) · total working allocation ${usd(rec.gapUsd)} · policy: ${rec.policy||''}`);
+}
+
+/* ---- liquidity engine public state ---- */
+async function renderLiquidity(){
+  const st=await jget('data/mm-state.json');
+  const el=document.getElementById('mm-cards');
+  if(!st||!st.pairs){ el.innerHTML='<div class="card"><h3>liquidity engine feed unreachable — retrying</h3><p>The engine publishes its full state every cycle.</p></div>'; setTimeout(renderLiquidity, 60000); return; }
+  const pairs=Object.entries(st.pairs);
+  el.innerHTML=pairs.slice(0,6).map(([id,p])=>{
+    const health=p.book&&p.book.health||'—';
+    const bid=p.plan&&p.plan.bid, ask=p.plan&&p.plan.ask;
+    const fmtPx=v=>v==null?'—':Number(v).toFixed(v>=8?4:6);
+    return `<div class="card"><h3>${id}</h3>
+      <p><b>book:</b> ${health}${p.book&&p.book.poison?' (poison level flagged)':''}</p>
+      <p><b>reference:</b> ${fmtPx(p.ref&&p.ref.price)} <span style="font-size:12px">(${(p.ref&&p.ref.basis||'')})</span></p>
+      <p><b>engine plan:</b> bid ${fmtPx(bid&&bid.price)} · ask ${fmtPx(ask&&ask.price)} — resting both sides around the true price</p>
+      <p style="font-size:12.5px">${(p.reasons&&p.reasons[0])||'two-sided plan ready'}</p></div>`;
+  }).join('');
+  const ref=st.reference||{};
+  set('mcap-truth', ref.marketCapUsd ? ('$'+num(Math.round(ref.marketCapUsd))+' (clean-trade basis, '+ref.pesaCleanTrades+' clean trades)') : 'loading…');
+  set('mm-meta', `engine mode: ${st.mode} · cycle ${ago(st.updatedAt)} · ${st.notes&&st.notes[0]||''}`);
 }
 
 /* ---- live supply from the Stellar network (the realtime database) ---- */
@@ -563,7 +652,7 @@ async function renderLiveSupply(){
   set('st-supply-src','stellar horizon · live');
 }
 
-/* ---- network activity (relay) ---- */
+/* ---- network activity (public feed) ---- */
 async function renderActivity(){
   const act=await jget('data/activities.json');
   if(!act){ set('act-updated','activity feed unreachable — retrying'); setTimeout(renderActivity, 60000); return; }
@@ -571,11 +660,12 @@ async function renderActivity(){
     `<tr><td>${a.kind||a.type||'event'}</td><td class="v">${a.amount!=null?num(a.amount)+' '+(a.asset||''):'—'}</td><td class="mono">${a.memo||'—'}</td><td>${(a.ts||'').slice(0,16).replace('T',' ')||'—'}</td><td>${a.explorer?`<a href="${a.explorer}">tx &#8599;</a>`:'—'}</td></tr>`).join('');
   if(act.network && act.network.onChainInventoryPusd!=null) set('inv-value', num(act.network.onChainInventoryPusd));
   else set('inv-value','—');
-  set('act-updated','relay snapshot updated '+ago(act.updatedAt)+' · '+(act.network&&act.network.chain||'Stellar public'));
+  set('act-updated','feed updated '+ago(act.updatedAt)+' · '+(act.network&&act.network.chain||'Stellar public'));
 }
 
 renderStrip(); setInterval(renderStrip, 90000);
 renderAttestation();
+renderLiquidity(); setInterval(renderLiquidity, 120000);
 renderLiveSupply();
 renderActivity();
 </script>

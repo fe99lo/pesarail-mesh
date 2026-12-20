@@ -213,7 +213,11 @@ a{color:#7dd3fc}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="ghost" onclick="kitAct('trustPESA')">Add PESA trustline</button>
         <button class="ghost" onclick="kitAct('trustPUSD')">Add PUSD trustline</button>
+        <button class="ghost" onclick="kitAct('trustUSDC')">Add USDC trustline</button>
+        <button class="ghost" onclick="kitAct('trustUSDT')">Add USDT0 trustline</button>
+        <button class="amber" onclick="kitAct('trustAll')">Add all five rails trustlines</button>
       </div>
+      <p class="small mut" style="margin-top:6px">Trustlines are what let the ledger hold an asset for you — one per asset, free to remove. The five rails assets (XLM needs none) unlock every buy/sell/swap lane the moment they exist.</p>
       <h3 style="margin-top:16px">Execute — send, buy, sell, swap, stake</h3>
       <p class="small mut">Every action is built and signed in this browser with your unlocked key and settled straight on Stellar mainnet — stamped on-chain, tx hash in hand. Five rails, one market: XLM, PESA, PUSD, USDC and USDT0 all route through the same live DEX book and pools, with guardrails that refuse dust traps and show the real numbers before anything signs.</p>
       <div class="tabs" id="ax-tabs" style="margin-top:10px">
@@ -348,7 +352,7 @@ async function pollMarket() {
     wall = w; lastTrade = lp;
     const eff = wall ? wall.price : lastTrade;
     let html = `<span>PESA wall <b>${wall ? fmt(wall.price, 6) + " XLM" : "quiet"}</b>${!wall && lastTrade ? " (last trade " + fmt(lastTrade, 6) + " XLM)" : ""}</span>`;
-    if (eff && xlmUsd) html += `<span>≈ <b>$${fmt(eff * xlmUsd)}</b> / PESA</span><span>FDV <b>$${fmt(eff * xlmUsd * 1e8, 0)}</b></span>`;
+    if (eff && xlmUsd) html += `<span>≈ <b>$${fmt(eff * xlmUsd)}</b> / PESA</span><span>market cap <b>$${fmt(eff * xlmUsd * 1e8, 0)}</b> <span class="mut small">(truth price × 100M fixed supply — clean trades only, never dust prints, never FDV)</span></span>`;
     if (xlmUsd) html += `<span>XLM/USD <b>$${fmt(xlmUsd)}</b></span>`;
     html += `<span>PUSD <b>$1.00</b> (pegged)</span><span class="live">● ${new Date().toISOString().slice(11, 19)} UTC</span>`;
     $("market-strip").innerHTML = html;
@@ -671,9 +675,20 @@ window.kitAct = async kind => {
   if (!session) return msg("act-msg", "unlock the vault first", "bad");
   try {
     msg("act-msg", "building + signing in your browser…");
-    const { openSession, addPesaTrustline, addPusdTrustline, releaseSession } = await import("/js/mesh/executor.js");
+    const EX = await import("/js/mesh/executor.js");
     openSession(session.seed32, "vault");
-    const res = kind === "trustPESA" ? await addPesaTrustline() : await addPusdTrustline();
+    let res;
+    if (kind === "trustPESA") res = await EX.addPesaTrustline();
+    else if (kind === "trustPUSD") res = await EX.addPusdTrustline();
+    else if (kind === "trustUSDC") res = await EX.addTrustline("USDC");
+    else if (kind === "trustUSDT") res = await EX.addTrustline("USDT");
+    else if (kind === "trustAll") {
+      res = null;
+      for (const code of ["PESA", "PUSD", "USDC", "USDT"]) {
+        res = await EX.addTrustline(code);
+        if (!res || !res.ok) break;
+      }
+    } else throw new Error("unknown action");
     releaseSession();
     if (res.ok) { msg("act-msg", "done — " + (res.hash ? "tx " + res.hash.slice(0, 12) + "…" : "") + " view on the explorer", "ok"); window.open("https://stellar.expert/explorer/public/tx/" + res.hash, "_blank"); }
     else msg("act-msg", "failed: " + (res.error || "unknown"), "bad");
