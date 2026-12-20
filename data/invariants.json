@@ -1,8 +1,8 @@
 {
   "schema": "mesh.invariants/v1",
-  "status": "STALE",
-  "reason": "attestation is 120h old (> 36h) \u2014 refresh pending",
-  "checkedAt": "2026-12-19T23:32:36Z",
+  "status": "DEGRADED",
+  "reason": "attestation is 122h old (> 36h) \u2014 refresh pending; 1 bridge intent(s) stuck > 6h \u2014 circuit breaker open on the CCTP leg",
+  "checkedAt": "2026-12-20T02:23:34Z",
   "thresholds": {
     "coverageChainMinPct": 100.0,
     "coverageAllSourcesMinPct": 99.0,
@@ -24,7 +24,7 @@
     },
     {
       "check": "attestation_age_hours",
-      "value": 119.5,
+      "value": 122.4,
       "gate": 36,
       "ok": false
     },
@@ -41,10 +41,10 @@
     },
     {
       "check": "bridge_intents_stuck",
-      "value": 0,
+      "value": 1,
       "of": 1,
       "gate": 0,
-      "ok": true
+      "ok": false
     }
   ],
   "note": "Computed by Actions on public sources. The UI gates every badge on this verdict \u2014 degraded modes are surfaced, never served silently."
