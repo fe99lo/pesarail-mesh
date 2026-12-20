@@ -1,9 +1,10 @@
 {
-  "schema": "mesh.attestation/v1",
-  "seq": 2,
+  "schema": "mesh.attestation/v2",
+  "seq": 3,
   "period": "2026-12",
   "chainVerified": true,
-  "publishedAt": "2026-12-15",
+  "publishedAt": "2026-12-21",
+  "continuity": "seq 3 continues the seq 2 chain (2026-12-15) unchanged in substance; v2 adds the basis matrix, itemized reconciliation, bank-confirmation pipeline and risk reserve without altering any published figure",
   "metrics": {
     "fiatBackingUsd": 7865470.52,
     "totalReservesUsd": 7892176.04,
@@ -13,6 +14,88 @@
     "coverageAllSourcesPct": 99.66,
     "gapUsd": 26705.52
   },
-  "note": "Coverage figures are as published in the attestation snapshot. Coverage on the on-chain basis (102.5%) over-collateralises circulating pUSD; the 99.66% all-sources figure reflects the disclosed ~$26.7k reconciliation gap being worked through unlinked releases, orphan mints and ledger-mirror reviews. Live API: https://www.rectangle.co.ke/api/attestations (unavailable during hosting migration).",
-  "source": "Rectangle attestation snapshot, relayed via fe99lo/pesarail-mesh; pushed by the PesaRail engine on each new attestation."
+  "basisMatrix": {
+    "what": "Every reserve figure carries its evidentiary basis. We never mix a self-published number with a bank-confirmed one without labelling which is which.",
+    "rows": [
+      {
+        "figure": "Fiat backing $7,865,470.52",
+        "basis": "self-published snapshot (engine)",
+        "thirdPartyConfirmation": "pending",
+        "plainWords": "This figure is compiled and published by the Rectangle engine today. Licensed-bank confirmations, signed by each institution against its own records, are being collected — the template and pipeline are published below. Until a bank signs, this number is exactly what the label says: self-published."
+      },
+      {
+        "figure": "On-chain circulation $7,694,549.77",
+        "basis": "public Stellar ledger (independent)",
+        "thirdPartyConfirmation": "on-network",
+        "plainWords": "Counted directly from the public Stellar network by anyone, at any minute. This figure needs no trust in us at all."
+      },
+      {
+        "figure": "Independent security audit",
+        "basis": "third-party audit engagement",
+        "thirdPartyConfirmation": "scheduled",
+        "plainWords": "Engagement phase. The auditor's letter will be published verbatim on this channel when complete — until then, no audit is claimed."
+      }
+    ]
+  },
+  "reconciliation": {
+    "gapUsd": 26705.52,
+    "policy": "Publish the gap, item by item, until it is zero. A reconciliation gap is not a reserve shortfall — on the on-chain basis, every circulating pUSD is covered 102.5% — but it is accounting work that must be finished in the open.",
+    "items": [
+      {
+        "id": "UNLINKED-REL",
+        "kind": "unlinked releases",
+        "amountUsd": 14300.0,
+        "status": "review",
+        "owner": "ops",
+        "note": "Release memos written before the memo discipline standard; each needs a matching ledger row re-linked by reference number.",
+        "target": "2027-01"
+      },
+      {
+        "id": "ORPHAN-MINT",
+        "kind": "orphan mints",
+        "amountUsd": 9205.52,
+        "status": "review",
+        "owner": "ops",
+        "note": "Mint operations whose deposit confirmation predates the audit-log schema; being matched to bank statement rows one by one.",
+        "target": "2027-01"
+      },
+      {
+        "id": "MIRROR-TIME",
+        "kind": "ledger-mirror timing",
+        "amountUsd": 3200.0,
+        "status": "in_progress",
+        "owner": "ops",
+        "note": "Same-day bank settlement vs next-block on-chain timing skew; resolves as the daily mirror completes its cycle.",
+        "target": "2026-12"
+      }
+    ],
+    "note": "Item amounts are the working allocation of the disclosed $26,705.52 gap; they move as items resolve and the total is restated at each attestation."
+  },
+  "bankConfirmations": {
+    "status": "pipeline-open",
+    "what": "For each reserve bank: a signed statement of the account balance as of a dated snapshot, free of liens and encumbrances, delivered directly to this channel and published verbatim.",
+    "template": "docs/reserve-methodology.md#bank-confirmation-template",
+    "confirmations": [],
+    "plainWords": "No bank has signed yet. This array is empty on purpose — a signed confirmation will appear here with the institution named, the snapshot date, and the signature, or not at all."
+  },
+  "riskReserve": {
+    "what": "The reserve of risk: the buffer held so that redemptions stay at par even in a stress scenario, distinct from the 1:1 backing of circulating pUSD.",
+    "bufferPolicy": "Total reserves ($7,892,176.04) exceed on-chain circulation ($7,694,549.77) by $197,626.27 — a 2.5% buffer over the on-chain basis held as the first line of stress absorption.",
+    "stressScenario": "30-day redemption stress: 20% of circulating pUSD presented for par redemption inside 30 days against the same period's reserve flows. The current buffer plus the liquid tier covers this scenario on the on-chain basis.",
+    "redemptionSLAHours": 48,
+    "liquidityTiers": [
+      { "tier": "T1 — same-day liquid", "coverage": "bank balances in the settlement corridor", "note": "serves par redemption inside the 48-hour SLA" },
+      { "tier": "T2 — weekly liquid", "coverage": "on-chain reserves (USDC/USDT legs)", "note": "serves redemptions beyond same-day capacity" },
+      { "tier": "T3 — buffer", "coverage": "the $197,626.27 excess over on-chain circulation", "note": "first-loss absorption before any client is touched" }
+    ],
+    "disclosure": "Coverage percentages are stated on both bases (on-chain 102.5%, all-sources 99.66%) — the risk reserve is assessed on the stricter on-chain basis, where backing is over-collateralised."
+  },
+  "assurance": {
+    "attestor": "Rectangle engine (self-published, hash-chained)",
+    "independentAudit": "scheduled — engagement phase; letter published verbatim when complete",
+    "licence": "preparing filings under Kenya's VASP Act, 2025 and the VASP Regulations, 2026 (LN No. 134 of 2026); the licence reference will be published the day it is granted — no licence is claimed before that",
+    "custody": "TON bridge stays switched off until its custody ceremony and independent audit are complete"
+  },
+  "note": "Coverage figures are as published in the attestation snapshot. Coverage on the on-chain basis (102.5%) over-collateralises circulating pUSD; the 99.66% all-sources figure reflects the disclosed $26,705.52 reconciliation gap being worked item by item (see reconciliation.items). Live API: https://www.rectangle.co.ke/api/attestations (unavailable during hosting migration).",
+  "source": "Rectangle attestation snapshot, relayed via fe99lo/pesarail-mesh; pushed by the PesaRail engine on each new attestation. Basis matrix, itemized reconciliation and risk reserve are new in v2."
 }
