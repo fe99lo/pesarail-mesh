@@ -167,7 +167,10 @@ class Watch {
 /* ---------- the live price kernel (executed trades only) ---------- */
 
 /* Same finance-reviewed dust filters as the dashboard oracle:
-   px ≥ 0.01 XLM/PESA, proceeds ≥ 0.1 XLM, band [0.5×, 2×] around the median. */
+   px ≥ 0.01 XLM/PESA, proceeds ≥ 0.1 XLM, band [0.5×, 2×] around the median.
+   The book sanitizer is the browser mirror of ops/cpp/dex-pricing.cpp (the
+   C++ is the spec): the 1e-7 dust bids and INT32_MAX artifacts that collapsed
+   third-party market caps can never reach a widget from here. */
 function cleanTrade(px, proceeds, ref) {
   if (!(px >= 0.01)) return false;
   if (!(proceeds >= 0.1)) return false;
@@ -175,11 +178,59 @@ function cleanTrade(px, proceeds, ref) {
   return true;
 }
 
+/* Book level sanitizer — mirror of sanitizeBook in the C++ kernel.
+   Returns { asks, bids, dropped } with asks ascending (PESA amounts) and
+   bids descending (XLM amounts), both priced in XLM-per-PESA. */
+function cleanBook(rec, refPx) {
+  const MIN_PX = 0.01, MAX_ARTIFACT = 2100000000, MIN_NOTIONAL = 0.1;
+  const asks = [], bids = [];
+  let dropped = 0;
+  for (const l of rec.asks ?? []) {
+    const px = Number(l.price), amt = Number(l.amount);
+    if (!(px > 0) || px < MIN_PX || px >= MAX_ARTIFACT || !(amt > 0) || px * amt < MIN_NOTIONAL
+      || (refPx > 0 && !(px >= refPx * 0.5 && px <= refPx * 2))) { dropped++; continue; }
+    asks.push({ price: px, amount: amt });
+  }
+  for (const l of rec.bids ?? []) {
+    const raw = Number(l.price), amt = Number(l.amount);
+    let px = null;
+    for (const cand of [raw, raw > 0 ? 1 / raw : null]) {
+      if (cand && cand >= MIN_PX && cand < MAX_ARTIFACT) { px = cand; break; } // either orientation
+    }
+    if (px === null || !(amt > 0)) { dropped++; continue; }
+    const xlm = amt * px <= amt ? amt * px : amt; // normalize to XLM notional
+    if (xlm < MIN_NOTIONAL || (refPx > 0 && !(px >= refPx * 0.5 && px <= refPx * 2))) { dropped++; continue; }
+    bids.push({ price: px, amount: xlm });
+  }
+  asks.sort((a, b) => a.price - b.price);
+  bids.sort((a, b) => b.price - a.price);
+  return { asks, bids, dropped };
+}
+
+/** Taker walk over the sanitized book — mirror of quoteForSize. buying=true
+ *  walks asks (XLM spent), false walks bids. Returns null when unfilled. */
+function walkBook(levels, sizePesa, buying) {
+  if (!(sizePesa > 0) || !levels.length) return null;
+  let remaining = sizePesa, xlm = 0, filled = 0;
+  for (const l of levels) {
+    const cap = buying ? l.amount : l.amount / l.price;
+    const take = Math.min(remaining, cap);
+    xlm += take * l.price; filled += take; remaining -= take;
+    if (remaining <= 1e-12) break;
+  }
+  if (filled <= 0) return null;
+  const top = levels[0].price;
+  const avg = xlm / filled;
+  let slip = top > 0 ? (avg - top) / top : 0;
+  if (!buying && slip < 0) slip = -slip;
+  return { sizePesa, avgPrice: avg, topPrice: top, slippagePct: slip * 100, filledPesa: filled };
+}
+
 class PriceKernel {
   constructor() {
     this.pesaTrades = [];   // { px (XLM per PESA), usd proceeds, at (ms) }
     this.usdcTrades = [];   // { xlmPerUsdc, at (ms) }
-    this.book = { ask: 0, bid: 0, at: 0 };
+    this.book = { ask: 0, bid: 0, at: 0, dropped: 0, asks: [], bids: [] };
     this.xlmUsdCache = Number(localStorage.getItem("pesa-xlmUsd") || 0); // OFFLINE plane: last known
     this.asOf = 0;
   }
@@ -210,13 +261,24 @@ class PriceKernel {
   }
 
   pushBook(rec) {
-    // order_book stream payload: { bids: [{price_r, price, amount}], asks: [...] }
-    const askRaw = rec.asks?.length ? Number(rec.asks[0].price) : 0;
-    const bidRaw = rec.bids?.length ? Number(rec.bids[0].price) : 0;
-    if (askRaw > 0) this.book.ask = askRaw;
-    if (bidRaw > 0) this.book.bid = 1 / bidRaw; // bid comes as PESA-per-XLM — invert (documented dashboard rule)
+    // order_book stream payload: { bids: [{price_r, price, amount}], asks: [...] }.
+    // SANITIZED (dex-pricing.cpp mirror): the raw top of book carried 1e-7 dust
+    // and INT32_MAX artifacts — widgets must never see them as "the market".
+    const ref = this.pesaPx().px;
+    const { asks, bids, dropped } = cleanBook(rec, ref);
+    this.book.asks = asks.slice(0, 12);
+    this.book.bids = bids.slice(0, 12);
+    this.book.dropped = dropped;
+    this.book.ask = asks.length ? asks[0].price : 0;
+    this.book.bid = bids.length ? bids[0].price : 0;
     this.book.at = Date.now();
     this.asOf = Date.now();
+  }
+
+  /** Expected execution quality for a taker size, from the sanitized book.
+   *  "we dont want slippage" — now measurable, per size, in the UI. */
+  quoteForSize(sizePesa, buying = true) {
+    return walkBook(buying ? this.book.asks : this.book.bids, sizePesa, buying);
   }
 
   /** REST poll for the USDC⇄XLM plane (DEGRADED mode keeps prices honest). */
@@ -246,6 +308,9 @@ class PriceKernel {
     return {
       pesaXlm: t.px, pesaUsd: t.px * this.xlmUsdCache,
       ask, bid: this.book.bid,
+      book: { dropped: this.book.dropped, askLevels: this.book.asks.length, bidLevels: this.book.bids.length,
+              bestAskDepthPesa: this.book.asks.length ? this.book.asks[0].amount : 0,
+              bestBidDepthXlm: this.book.bids.length ? this.book.bids[0].amount : 0 },
       basis: t.basis, clean: t.clean, tradeAgeH: t.ageH,
       xlmUsd: this.xlmUsdCache, asOf: this.asOf,
     };
@@ -413,6 +478,7 @@ export const subscribe = (fn) => core.subscribe(fn);
 export const watchAddress = (a) => core.watchAddress(a);
 export const unwatchAddress = (a) => core.unwatchAddress(a);
 export const refreshInvariants = () => core.invariants.refresh();
+export const quoteForSize = (s, buying = true) => core.kernel.quoteForSize(s, buying);
 export const ISSUERS = { PESA: PESA_ISSUER, PUSD: PUSD_ISSUER, USDC: USDC_ISSUER };
 
 /* expose for pages that load modules without an import map */

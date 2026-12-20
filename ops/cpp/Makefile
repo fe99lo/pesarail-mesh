@@ -4,10 +4,12 @@
 # crypto and encoders stay small, reviewable, dependency-light. OpenSSL +
 # libcurl only. stellar-set-domain and ton-bridge-watch are imported from the
 # private engine repo fe99lo/PesaRail (ops/cpp — same sources, golden vectors
-# intact); mesh-relay is mesh-native.
+# intact); mesh-relay is mesh-native; dex-pricing is the truth-pricing kernel
+# whose filters relay.py and js/mesh/live.js mirror (C++ is the spec).
 #
 #   make                build all three tools
-#   make test           self-tests (strkey vectors, HMAC parity, dry-run builds)
+#   make test           self-tests: dex-pricing kernel, strkey vectors,
+#                       HMAC parity, dry-run builds
 #   make install        copy binaries to ~/.local/bin
 
 CXX      ?= g++
@@ -27,7 +29,12 @@ ton-bridge-watch: ton-bridge-watch.cpp
 mesh-relay: mesh-relay.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $< -lcurl
 
-test: $(TOOLS)
+dex-pricing-test: dex-pricing.cpp dex-pricing-tests.cpp dex-pricing.h
+	$(CXX) $(CXXFLAGS) -o $@ dex-pricing.cpp dex-pricing-tests.cpp
+
+test: $(TOOLS) dex-pricing-test
+	@echo "--- dex-pricing kernel tests (truth pricing vs dust/artifact poison) ---"
+	./dex-pricing-test
 	@echo "--- ton-bridge-watch selftest (HMAC envelope parity with emit.go) ---"
 	./ton-bridge-watch --selftest
 	@echo "--- stellar-set-domain dry-run hook ---"
@@ -39,6 +46,6 @@ install: all
 	cp $(TOOLS) $(HOME)/.local/bin/
 
 clean:
-	rm -f $(TOOLS)
+	rm -f $(TOOLS) dex-pricing-test
 
 .PHONY: all test install clean

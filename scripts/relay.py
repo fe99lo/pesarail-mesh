@@ -98,6 +98,7 @@ def pesa_dex_oracle():
     meta = {"cleanTrades": 0, "wallAskXlm": None, "wallBidXlm": None}
 
     # live book context (ask as-is, bid inverted)
+    ob = None
     try:
         ob = _get(f"{HORIZON}/order_book?selling_asset_type=credit_alphanum4"
                   f"&selling_asset_code=PESA&selling_asset_issuer={PESA_ISSUER}&buying_asset_type=native")
@@ -114,6 +115,8 @@ def pesa_dex_oracle():
             meta["wallBidXlm"] = inv if (inv and inv <= 1000) else None
     except Exception as e:
         print("pesa orderbook fetch failed:", e)
+
+    meta["_ob"] = ob  # raw book, popped by build_prices for the sanitize pass
 
     def staleness(age):
         if age is None:
@@ -154,9 +157,112 @@ def pesa_dex_oracle():
     return None, meta
 
 
-def pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes):
+def sanitize_book(ob, ref_px):
+    """Mirror of ops/cpp/dex-pricing.cpp sanitizeBook (the C++ is the spec).
+
+    Drops: price < 0.01 XLM/PESA (the 1e-7 / 4.66e-10 dust class that made
+    explorers print a collapsed market cap), INT32_MAX-class artifacts
+    (2147000000 from broken clients), zero/nan prices, levels worth less
+    than 0.1 XLM, and (when a trade reference exists) prices outside
+    [0.5x, 2x] of the reference. Bid price semantics differ between Horizon
+    book orientations (PESA-per-XLM in the native-selling view vs
+    XLM-per-PESA in the canonical view), so each raw bid price is accepted
+    in whichever orientation lands it in the sane window.
+    Returns (clean_asks, clean_bids, dropped_count) with asks ascending and
+    bids descending, both in XLM-per-PESA; asks carry PESA amounts, bids
+    carry XLM amounts (amount x price for PESA-quoted bids)."""
+    MIN_PX, MAX_ARTIFACT, MIN_NOTIONAL = 0.01, 2100000000.0, 0.1
+    clean_asks, clean_bids, dropped = [], [], 0
+    for a in ob.get("asks") or []:
+        try:
+            px, amt = float(a["price"]), float(a["amount"])
+        except (KeyError, TypeError, ValueError):
+            dropped += 1; continue
+        if not (px > 0) or px < MIN_PX or px >= MAX_ARTIFACT or not (amt > 0):
+            dropped += 1; continue
+        if px * amt < MIN_NOTIONAL:
+            dropped += 1; continue
+        if ref_px > 0 and not (ref_px * 0.5 <= px <= ref_px * 2.0):
+            dropped += 1; continue
+        clean_asks.append({"price": px, "amount": amt})
+    for b in ob.get("bids") or []:
+        try:
+            raw, amt = float(b["price"]), float(b["amount"])
+        except (KeyError, TypeError, ValueError):
+            dropped += 1; continue
+        px = None
+        for cand in (raw, (1.0 / raw) if raw > 0 else None):
+            if cand and MIN_PX <= cand < MAX_ARTIFACT:
+                px = cand; break
+        if px is None or not (amt > 0):
+            dropped += 1; continue
+        # bid amount may be PESA- or XLM-quoted depending on orientation;
+        # normalize to XLM notional and keep the smaller honest reading
+        xlm = amt if amt * px <= amt else amt * px  # PESA-quoted: amt*px XLM
+        if xlm < MIN_NOTIONAL:
+            dropped += 1; continue
+        if ref_px > 0 and not (ref_px * 0.5 <= px <= ref_px * 2.0):
+            dropped += 1; continue
+        clean_bids.append({"price": px, "amount": xlm})
+    clean_asks.sort(key=lambda l: l["price"])
+    clean_bids.sort(key=lambda l: -l["price"])
+    return clean_asks, clean_bids, dropped
+
+
+def walk_book(levels, size_pesa, buying):
+    """Mirror of quoteForSize: expected average price + slippage for a taker
+    size against the sanitized book. buying=True walks asks (XLM spent),
+    False walks bids (XLM received). Returns dict or None."""
+    if not (size_pesa > 0) or not levels:
+        return None
+    remaining, xlm, filled = size_pesa, 0.0, 0.0
+    for l in levels:
+        cap = l["amount"] if buying else l["amount"] / l["price"]
+        take = min(remaining, cap)
+        xlm += take * l["price"]
+        filled += take
+        remaining -= take
+        if remaining <= 1e-12:
+            break
+    if filled <= 0:
+        return None
+    top = levels[0]["price"]
+    avg = xlm / filled
+    slip = (avg - top) / top if top > 0 else 0.0
+    if not buying and slip < 0:
+        slip = -slip
+    return {"sizePesa": size_pesa, "avgPriceXlm": round(avg, 7),
+            "topPriceXlm": round(top, 7), "slippagePct": round(slip * 100, 4),
+            "filledPesa": round(filled, 7), "fillable": remaining <= 1e-9}
+
+
+def pesa_volume_24h():
+    """Executed volume of the last 24h from Horizon daily aggregations, with
+    the high/low recomputed from CLEAN prints only (the raw 1e-7 low is the
+    poison that mislabels the asset everywhere it is displayed)."""
+    try:
+        d = get_json(f"{HORIZON}/trade_aggregations?base_asset_type=credit_alphanum4"
+                     f"&base_asset_code=PESA&base_asset_issuer={PESA_ISSUER}"
+                     f"&counter_asset_type=native&resolution=86400000&order=desc&limit=3")
+        recs = d.get("_embedded", {}).get("records", [])
+        if not recs:
+            return None
+        a = recs[0]
+        return {"baseVolumePesa": float(a.get("base_volume") or 0),
+                "counterVolumeXlm": float(a.get("counter_volume") or 0),
+                "trades": int(a.get("trade_count") or 0),
+                "rawHighXlm": float(a.get("high") or 0),
+                "rawLowXlm": float(a.get("low") or 0)}
+    except Exception as e:
+        print("pesa aggregations failed:", e)
+        return None
+
+
+def pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes, book=None):
     """Shape the PESA prices.json entry. usd/kes stay None without a real
-    basis; FDV is derived display-only and WITHHELD when there is no price."""
+    basis; the market cap is published ONLY on a real basis and always
+    labeled — the dust-print collapse the CEO reported can never repeat
+    through this file."""
     entry = {
         "symbol": "PESA",
         "name": "PesaRail PESA (growth asset)",
@@ -166,10 +272,32 @@ def pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes):
         "note": "price from real executed DEX trades only - never a resting offer, never FDV",
         "basis": meta,
     }
-    if pesa_xlm and xlm_usd:
-        entry["fdvUsd"] = round(pesa_xlm * xlm_usd * PESA_SUPPLY, 2)  # display-only
+    price_usd = pesa_xlm * xlm_usd if (pesa_xlm and xlm_usd) else None
+    entry["fdvUsd"] = round(price_usd * PESA_SUPPLY, 2) if price_usd else None
+    entry["marketCapUsd"] = entry["fdvUsd"]  # PESA: 100M minted at genesis, issuer locked
+    if price_usd is None:
+        entry["marketCapNote"] = "market cap withheld - no honest price basis right now"
     else:
-        entry["fdvUsd"] = None
+        entry["marketCapNote"] = ("market cap = truth price x 100,000,000 (issuer-locked supply); "
+                                  "third-party explorers may display lower figures when they "
+                                  "read unfiltered dust prints (1e-7 XLM) as the last price")
+    # sanitized book + slippage snapshot (capital-movement visibility)
+    if book:
+        asks, bids, dropped = book
+        entry["book"] = {
+            "bestAskXlm": round(asks[0]["price"], 7) if asks else None,
+            "bestAskDepthPesa": round(asks[0]["amount"], 4) if asks else None,
+            "bestBidXlm": round(bids[0]["price"], 7) if bids else None,
+            "bestBidDepthXlm": round(bids[0]["amount"], 4) if bids else None,
+            "dustLevelsDropped": dropped,
+            "askLevels": len(asks), "bidLevels": len(bids),
+        }
+        slips = [q for q in (walk_book(asks, s, True) for s in (1000, 10000, 100000)) if q]
+        if slips:
+            entry["slippage"] = slips
+        vol = pesa_volume_24h()
+        if vol:
+            entry["volume24h"] = vol
     return entry
 
 def get_json(url, timeout=25):
@@ -243,7 +371,16 @@ def build_prices(prev):
     # balances, miniapp and bot all read for dollar values.
     pesa_xlm, meta = pesa_dex_oracle()
     xlm_usd = usd_by_sym.get("XLM")
-    prices.append(pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes))
+    # sanitized book snapshot (C++ dex-pricing spec, Python mirror) — dust
+    # levels (1e-7 class) are dropped so the published best-bid/best-ask and
+    # the slippage table reflect the REAL market, not the poison that broke
+    # the third-party market cap displays.
+    book = None
+    ob = meta.pop("_ob", None)
+    if ob:
+        ref = pesa_xlm or meta.get("medianXlm") or 0
+        book = sanitize_book(ob, ref if isinstance(ref, (int, float)) else 0)
+    prices.append(pesa_prices_entry(pesa_xlm, meta, xlm_usd, kes, book=book))
     return {
         "schema": "mesh.prices/v1",
         "updatedAt": now_iso(),
