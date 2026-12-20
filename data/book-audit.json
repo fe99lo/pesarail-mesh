@@ -1,0 +1,109 @@
+{
+  "schema": "mesh.bookaudit/v1",
+  "updatedAt": "2026-12-20T11:49:09Z",
+  "source": "Stellar public Horizon",
+  "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M",
+  "books": {
+    "PESA/XLM": {
+      "bestAsk": 0.76079,
+      "askDepthBase": 13600.84,
+      "bestBid": 1.3344399,
+      "bidDepthCounter": 2.5,
+      "askLevels": 4,
+      "bidLevels": 1
+    },
+    "PESA/USDC": {
+      "bestAsk": 0.095,
+      "askDepthBase": 26822.95,
+      "bestBid": null,
+      "bidDepthCounter": null,
+      "askLevels": 1,
+      "bidLevels": 0
+    },
+    "PESA/PUSD": {
+      "bestAsk": 0.095,
+      "askDepthBase": 24000.0,
+      "bestBid": 11.299435,
+      "bidDepthCounter": 2000.0,
+      "askLevels": 1,
+      "bidLevels": 3
+    },
+    "PESA/USDT0": {
+      "bestAsk": 0.095,
+      "askDepthBase": 5000.0,
+      "bestBid": null,
+      "bidDepthCounter": null,
+      "askLevels": 1,
+      "bidLevels": 0
+    },
+    "PUSD/XLM": {
+      "bestAsk": 8.1563407,
+      "askDepthBase": 25000.0,
+      "bestBid": null,
+      "bidDepthCounter": null,
+      "askLevels": 1,
+      "bidLevels": 0
+    },
+    "PUSD/USDC": {
+      "bestAsk": 1.0,
+      "askDepthBase": 99999.93,
+      "bestBid": 1.0001,
+      "bidDepthCounter": 0.0,
+      "askLevels": 1,
+      "bidLevels": 1
+    },
+    "PUSD/USDT0": {
+      "bestAsk": 1.0,
+      "askDepthBase": 10000.0,
+      "bestBid": null,
+      "bidDepthCounter": null,
+      "askLevels": 1,
+      "bidLevels": 0
+    }
+  },
+  "offerCensus": {
+    "sellOffersTotal": 9,
+    "sellOffersSaneBand": 9,
+    "sellOffersDustOrAbsurd": 0,
+    "fundedAskLevelsInBook": 4,
+    "phantomSellOffers": 5
+  },
+  "ammWindows": {
+    "W1_pesaxlm_ask_wall": {
+      "live": true,
+      "anchorXlm": 0.802365,
+      "coherent": true,
+      "note": "1M wall auto-repriced every 2h by mm-rearm (DIST)"
+    },
+    "W2_pesaxlm_bid": {
+      "live": true,
+      "depthXlm": 2.5,
+      "note": "the missing bid side, refilled from real free inventory"
+    },
+    "W4_pesausdc_ask": {
+      "live": true,
+      "note": "the direct PESA/USDC wall @0.095 (VAULT)"
+    },
+    "W6_pesapusd_ask": {
+      "live": true,
+      "note": "PESA buyable WITH pUSD (CONV)"
+    },
+    "W3_pusdusdc_ask": {
+      "live": true,
+      "note": "pUSD/USDC parity window @1.00 (VAULT)"
+    },
+    "botWalletsActivatedViaPusd": "DIST auto-seed: VAULT tops up DIST XLM when below the waterline (mm-bot DIST_XLM_SEED)"
+  },
+  "marketCap": {
+    "priceXlm": 0.7632638,
+    "priceUsd": 0.09037,
+    "marketCapUsd": 9037043.39,
+    "basis": "clean executed trades (dust-filtered median)",
+    "explorerWarning": "explorers reading raw 1e-7 dust prints as last price show a collapsed market cap - the book audit above names the poison"
+  },
+  "notes": [
+    "explorers that read raw last-prints collapse the market cap to dust; this audit prices from the funded book + clean executed trades only",
+    "phantom offers (seller lacks the asset) never appear in the executable book but pollute explorer offer listings",
+    "mm windows run from the private repo (mm-rearm every 2h); this file is their public mirror"
+  ]
+}

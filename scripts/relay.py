@@ -477,6 +477,164 @@ def build_activities(prev):
         "activities": acts,
     }
 
+# ---------- book audit (the market-cap truth + AMM health channel) ----------
+BOOK_ASSETS = {
+    "PESA": PESA_ISSUER,
+    "PUSD": PUSD_ISSUER,
+    "USDC": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    "USDT0": "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
+}
+PESA_ANCHOR_USD = 0.095  # the mm-bot window origin (PesaRail scripts/mm-bot.mjs)
+
+
+def _book_pair(base_code, base_issuer, counter_code):
+    """Order book for base->counter; returns (asks, bids) in counter-per-base."""
+    if counter_code == "XLM":
+        cqs = "buying_asset_type=native"
+    else:
+        cqs = ("buying_asset_type=credit_alphanum4&buying_asset_code=" + counter_code
+               + "&buying_asset_issuer=" + BOOK_ASSETS[counter_code])
+    base_type = "credit_alphanum12" if len(base_code) > 4 else "credit_alphanum4"
+    ctr_type = "credit_alphanum12" if len(counter_code) > 4 else "credit_alphanum4"
+    qs = ("selling_asset_type=" + base_type + "&selling_asset_code=" + base_code
+          + "&selling_asset_issuer=" + base_issuer + "&" + cqs.replace("credit_alphanum4", ctr_type) + "&limit=10")
+    try:
+        d = get_json(f"{HORIZON}/order_book?{qs}")
+        asks = [(float(a["price"]), float(a["amount"])) for a in d.get("asks") or [] if float(a.get("price") or 0) > 0]
+        bids = [(float(b["price"]), float(b["amount"])) for b in d.get("bids") or [] if float(b.get("price") or 0) > 0]
+        return asks, bids
+    except Exception as e:
+        print(f"book {base_code}/{counter_code} fetch failed:", e)
+        return [], []
+
+
+def build_book_audit(prices_doc):
+    """data/book-audit.json — the public, key-free view of the AMM.
+
+    Answers, from Horizon only, the two questions the CEO keeps asking:
+      1. "market cap displays wrongly onchain"  -> the clean-print market cap
+         line plus the exact poison (dust prints / phantom offers) that makes
+         third-party explorers collapse it.
+      2. "are the AMM bots working?"            -> per-window liveness of the
+         mm-bot books (W1 PESA/XLM ask, W2 bid, W4 PESA/USDC, W6 PESA/PUSD,
+         W3 PUSD/USDC) with coherence vs the anchor and the mm-rearm cadence.
+    No secrets, no signing, no desk: public ledger reads only."""
+    audit = {
+        "schema": "mesh.bookaudit/v1",
+        "updatedAt": now_iso(),
+        "source": "Stellar public Horizon",
+        "issuer": PESA_ISSUER,
+        "books": {},
+        "offerCensus": {},
+        "ammWindows": {},
+        "marketCap": {},
+        "notes": [
+            "explorers that read raw last-prints collapse the market cap to dust; this audit prices from the funded book + clean executed trades only",
+            "phantom offers (seller lacks the asset) never appear in the executable book but pollute explorer offer listings",
+            "mm windows run from the private repo (mm-rearm every 2h); this file is their public mirror",
+        ],
+    }
+    xlm_usd = None
+    for p in (prices_doc or {}).get("prices") or []:
+        if p.get("symbol") == "XLM" and p.get("usd"):
+            xlm_usd = float(p["usd"])
+
+    # --- the five rails books ---
+    for base in ("PESA", "PUSD"):
+        for counter in ("XLM", "USDC", "PUSD" if base == "PESA" else "USDC", "USDT0"):
+            if base == counter:
+                continue
+            key = f"{base}/{counter}"
+            asks, bids = _book_pair(base, BOOK_ASSETS[base], counter)
+            # normalize bids into counter-per-base where possible is skipped:
+            # Horizon bid prices for this orientation are base-per-counter; invert.
+            inv_bids = [((1.0 / px) if px > 0 else 0.0, amt) for px, amt in bids]
+            inv_bids = [(px, amt) for px, amt in inv_bids if px > 0]
+            inv_bids.sort(key=lambda x: -x[0])
+            if base == "PESA" and counter == "XLM":
+                # canonical orientation verified 2026-12: asks already XLM-per-PESA,
+                # bids PESA-per-XLM -> inverted; dust (<=1e-4) is poison, drop it.
+                asks = [(px, amt) for px, amt in asks if px >= 0.0005]
+                inv_bids = [(px, amt) for px, amt in inv_bids if 0.0005 <= px <= 1000]
+            audit["books"][key] = {
+                "bestAsk": round(asks[0][0], 7) if asks else None,
+                "askDepthBase": round(asks[0][1], 2) if asks else None,
+                "bestBid": round(inv_bids[0][0], 7) if inv_bids else None,
+                "bidDepthCounter": round(inv_bids[0][1], 2) if inv_bids else None,
+                "askLevels": len(asks), "bidLevels": len(inv_bids),
+            }
+
+    # --- offer census: funded book vs raw offer list (phantom + dust) ---
+    try:
+        d = get_json(f"{HORIZON}/offers?selling_asset_type=credit_alphanum4"
+                     f"&selling_asset_code=PESA&selling_asset_issuer={PESA_ISSUER}&limit=200")
+        recs = d.get("_embedded", {}).get("records", [])
+        pxs = []
+        for o in recs:
+            pr = o.get("price_r") or {}
+            n, den = float(pr.get("n") or 0), float(pr.get("d") or 0)
+            if n > 0 and den > 0:
+                pxs.append(den / n)  # XLM per PESA for sells
+        dust = sum(1 for px in pxs if px < 0.005 or px > 50)
+        ob = audit["books"].get("PESA/XLM") or {}
+        funded_asks = ob.get("askLevels") or 0
+        audit["offerCensus"] = {
+            "sellOffersTotal": len(recs),
+            "sellOffersSaneBand": sum(1 for px in pxs if 0.005 <= px <= 50),
+            "sellOffersDustOrAbsurd": dust,
+            "fundedAskLevelsInBook": funded_asks,
+            "phantomSellOffers": max(len(recs) - funded_asks, 0) if funded_asks else None,
+        }
+    except Exception as e:
+        print("offer census failed:", e)
+        audit["offerCensus"] = {"error": str(e)[:120]}
+
+    # --- AMM window liveness (public inference from the books) ---
+    def ok(k):
+        b = audit["books"].get(k) or {}
+        return b.get("bestAsk") is not None
+
+    pxl = audit["books"].get("PESA/XLM") or {}
+    anchor_xlm = (PESA_ANCHOR_USD / xlm_usd) if xlm_usd else None
+    coherent = bool(anchor_xlm and pxl.get("bestAsk")
+                    and abs(pxl["bestAsk"] - anchor_xlm) / anchor_xlm <= 0.10)
+    audit["ammWindows"] = {
+        "W1_pesaxlm_ask_wall": {"live": ok("PESA/XLM"), "anchorXlm": round(anchor_xlm, 6) if anchor_xlm else None,
+                                 "coherent": coherent,
+                                 "note": "1M wall auto-repriced every 2h by mm-rearm (DIST)"},
+        "W2_pesaxlm_bid": {"live": bool(pxl.get("bestBid")),
+                           "depthXlm": pxl.get("bidDepthCounter"),
+                           "note": "the missing bid side, refilled from real free inventory"},
+        "W4_pesausdc_ask": {"live": ok("PESA/USDC"), "note": "the direct PESA/USDC wall @0.095 (VAULT)"},
+        "W6_pesapusd_ask": {"live": ok("PESA/PUSD"), "note": "PESA buyable WITH pUSD (CONV)"},
+        "W3_pusdusdc_ask": {"live": ok("PUSD/USDC"), "note": "pUSD/USDC parity window @1.00 (VAULT)"},
+        "botWalletsActivatedViaPusd": "DIST auto-seed: VAULT tops up DIST XLM when below the waterline (mm-bot DIST_XLM_SEED)",
+    }
+
+    # --- market cap truth line ---
+    px_xlm = None
+    for p in (prices_doc or {}).get("prices") or []:
+        if p.get("symbol") == "PESA":
+            px_xlm = p.get("xlmPerPesa")
+    basis = "clean executed trades (dust-filtered median)"
+    if not px_xlm and xlm_usd and pxl.get("bestAsk"):
+        px_xlm = pxl["bestAsk"]
+        basis = "funded wall ask (no clean trades in window)"
+    if px_xlm and xlm_usd:
+        mc = px_xlm * xlm_usd * PESA_SUPPLY
+        audit["marketCap"] = {
+            "priceXlm": round(px_xlm, 7),
+            "priceUsd": round(px_xlm * xlm_usd, 6),
+            "marketCapUsd": round(mc, 2),
+            "basis": basis,
+            "explorerWarning": "explorers reading raw 1e-7 dust prints as last price show a collapsed market cap - the book audit above names the poison",
+        }
+    else:
+        audit["marketCap"] = {"marketCapUsd": None, "basis": None,
+                              "explorerWarning": "no honest price basis right now - market cap withheld"}
+    return audit
+
+
 def _selftest():
     """python3 scripts/relay.py --selftest — network-free assertions for the
     pricing math (median, dust filters, band, FDV withholding, peg)."""
@@ -528,8 +686,13 @@ def main():
     acts = build_activities(prev_of("activities.json"))
     (DATA / "activities.json").write_text(json.dumps(acts, indent=2) + "\n")
 
+    audit = build_book_audit(prices)
+    (DATA / "book-audit.json").write_text(json.dumps(audit, indent=2) + "\n")
+
     print("prices:", [(p["symbol"], p["usd"]) for p in prices["prices"]])
     print("activities:", len(acts["activities"]), "| inventory pUSD:", acts["network"]["onChainInventoryPusd"])
+    mc = audit.get("marketCap", {})
+    print("book audit: mcap", mc.get("marketCapUsd"), "| W1 live:", (audit.get("ammWindows", {}).get("W1_pesaxlm_ask_wall", {}) or {}).get("live"))
 
 if __name__ == "__main__":
     import sys

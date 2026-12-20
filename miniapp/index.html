@@ -193,8 +193,8 @@ button:disabled{opacity:.45}
       <div class="kv"><span class="k">the wall (PESA/XLM best ask)</span><span class="v" id="mk-wall">—</span></div>
       <div class="kv"><span class="k">≈ USD per PESA</span><span class="v" id="mk-usd">—</span></div>
       <div class="kv"><span class="k">price basis</span><span class="v small" id="mk-basis" style="text-align:right;max-width:60%">—</span></div>
-      <div class="kv"><span class="k">best bid (desk buys at)</span><span class="v" id="mk-bid">—</span></div>
-      <div class="kv"><span class="k">FDV (100M × current price — not the price itself)</span><span class="v" id="mk-fdv">—</span></div>
+      <div class="kv"><span class="k">best bid (book buys at)</span><span class="v" id="mk-bid">—</span></div>
+      <div class="kv"><span class="k">Market cap (100M fixed supply × live price)</span><span class="v" id="mk-fdv">—</span></div>
       <div class="kv"><span class="k">XLM</span><span class="v" id="mk-xlm">—</span></div>
       <div class="kv"><span class="k">PUSD window</span><span class="v">$1.00 · pegged, redeemable 1:1</span></div>
     </div>
@@ -209,9 +209,11 @@ button:disabled{opacity:.45}
   <!-- BUY (event-driven) -->
   <div class="view" id="v-buy">
     <div class="card">
-      <h2>💱 Buy</h2>
-      <div class="kv"><span class="k">wall price</span><span class="v" id="buy-wall">…</span></div>
+      <h2>💱 Buy — five assets, pay with any</h2>
+      <div class="kv"><span class="k">wall price (PESA/XLM)</span><span class="v" id="buy-wall">…</span></div>
       <div class="chips" id="buy-coin-chips"></div>
+      <label>Pay with</label>
+      <div class="chips" id="buy-pay-chips"></div>
       <label for="buy-amt">Amount (<span id="buy-coin-label">PESA</span>)</label>
       <input id="buy-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
       <div class="chips" id="buy-quick"></div>
@@ -226,24 +228,25 @@ button:disabled{opacity:.45}
     </div>
     <div class="card">
       <h2>How the buy settles</h2>
-      <p class="small mut"><b>On the wall:</b> unlock your key and the order signs in this app — crossed at the public ask, settled on mainnet, tx hash in your hand. <b>Fill desk:</b> 100–10,000 PESA per fill as backup — copy the plan and state it in the bot chat if you prefer the desk. Custodial buys run through the CEO desk rails, audit-chained.</p>
+      <p class="small mut"><b>Instant DEX fill — nothing locked.</b> Your buy is a strict path payment: funds move only when the fill happens, in the same transaction, at the live book price. Buy XLM, PESA, pUSD, USDC or USDT and pay with any of the five — capital moves freely across the rails, no desk in the loop, tx hash in your hand. Trustlines are created automatically when needed.</p>
     </div>
   </div>
 
   <!-- SELL (event-driven) -->
   <div class="view" id="v-sell">
     <div class="card">
-      <h2>💱 Sell</h2>
-      <div class="kv"><span class="k">desk buys PESA at (best bid)</span><span class="v" id="sell-bid">…</span></div>
-      <div class="kv"><span class="k">PUSD redemption</span><span class="v">$1.00 · 1:1 through the desk</span></div>
-      <label for="sell-coin">Asset</label>
-      <select id="sell-coin"><option>PESA</option><option>PUSD</option></select>
+      <h2>💱 Sell — instant DEX, no OTC</h2>
+      <div class="kv"><span class="k">best bid (PESA/XLM)</span><span class="v" id="sell-bid">…</span></div>
+      <label for="sell-coin">You sell</label>
+      <select id="sell-coin" onchange="paintSellInto();sellCalc()"><option>PESA</option><option>PUSD</option></select>
+      <label for="sell-into">You receive (instant)</label>
+      <select id="sell-into" onchange="sellCalc()"><option>XLM</option><option>PUSD</option><option>USDC</option><option>USDT0</option></select>
       <label for="sell-amt">Amount</label>
       <input id="sell-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000">
       <div class="plan" id="sell-plan" style="display:none"></div>
       <div class="btnrow"><button onclick="sellNow()">Sell now — signed here</button><button class="ghost" onclick="sellCalc()">Price it</button></div>
       <div id="sell-msg" class="msg"></div>
-      <p class="hint">Sells are OTC: the desk fills 100–10,000 PESA per order; PUSD redeems 1:1 against the licensed bank account.</p>
+      <p class="hint">Sells cross the public book instantly at the live rate — PESA → XLM, pUSD, USDC or USDT; pUSD → XLM, USDC or USDT. No OTC window, no desk in the loop. (The bank/M-Pesa 1:1 redemption for pUSD stays available through the desk; resting a limit order at your own price is the advanced bot lane.)</p>
     </div>
   </div>
 
@@ -252,7 +255,9 @@ button:disabled{opacity:.45}
     <div class="card">
       <h2>📤 Send</h2>
       <label for="send-coin">Asset</label>
-      <select id="send-coin"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+      <select id="send-coin" onchange="sendPlan()"><option>PESA</option><option>PUSD</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+      <label for="send-deliver">Deliver as — converts in flight</label>
+      <select id="send-deliver" onchange="sendPlan()"><option value="">same asset</option><option>XLM</option><option>PESA</option><option>PUSD</option><option>USDC</option><option>USDT0</option></select>
       <label for="send-dest">Destination address (G + 56)</label>
       <input id="send-dest" placeholder="G…" autocomplete="off" spellcheck="false">
       <label for="send-amt">Amount</label>
@@ -273,7 +278,17 @@ button:disabled{opacity:.45}
     </div>
     <div class="card">
       <h2>Which lane moves my money?</h2>
-      <p class="small mut"><b>Self-custody (primary):</b> unlock your key above and Send signs in this app — on mainnet in seconds. <b>Desk lane (backup):</b> copy the plan and state it in the bot chat — the CEO desk releases it through the same audit-chained rails as the dashboard. Every release lands in your History.</p>
+      <p class="small mut"><b>Self-custody (primary):</b> unlock your key above and Send signs in this app — on mainnet in seconds, converting in flight when you pick a delivery asset. <b>CEX exit:</b> paste your exchange's deposit address and put its memo/tag in the memo field — exchanges credit by memo, a missing memo means a lost deposit. XLM, USDC and USDT move to any exchange that lists them.</p>
+    </div>
+    <div class="card">
+      <h2>⚡ Activate an account through the rails</h2>
+      <p class="small mut">A fresh Stellar address can be switched ON through the rails in one transaction: base reserve funded, the PESA trustline opened, and PESA delivered — the recipient signs nothing. Costs ≈ 1.5 XLM + 0.5 XLM per sponsored trustline, all preflighted before signing.</p>
+      <label for="act-dest">New address (G + 56)</label>
+      <input id="act-dest" placeholder="G…" autocomplete="off" spellcheck="false">
+      <label for="act-pesa">PESA to deliver (optional)</label>
+      <input id="act-pesa" type="number" inputmode="decimal" min="0" placeholder="e.g. 500">
+      <div class="btnrow"><button onclick="activateNow()">Activate — signed here</button></div>
+      <div id="act-msg" class="msg"></div>
     </div>
   </div>
 
@@ -284,9 +299,9 @@ button:disabled{opacity:.45}
       <div class="kv"><span class="k">PESA → XLM</span><span class="v">cross the wall ask · <span id="swap-ask">…</span></span></div>
       <div class="kv"><span class="k">XLM → PESA</span><span class="v">same wall · <span id="swap-ask2">…</span></span></div>
       <label for="swap-from">From</label>
-      <select id="swap-from" onchange="swapCalc()"><option>PESA</option><option>XLM</option><option>USDC</option><option>USDT0</option></select>
+      <select id="swap-from" onchange="swapCalc()"><option>PESA</option><option>XLM</option><option>PUSD</option><option>USDC</option><option>USDT0</option></select>
       <label for="swap-to">To</label>
-      <select id="swap-to" onchange="swapCalc()"><option>XLM</option><option>PESA</option><option>USDC</option><option>USDT0</option></select>
+      <select id="swap-to" onchange="swapCalc()"><option>XLM</option><option>PESA</option><option>PUSD</option><option>USDC</option><option>USDT0</option></select>
       <label for="swap-amt">Amount</label>
       <input id="swap-amt" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000" oninput="swapCalc()">
       <p class="hint">Routes across the whole live book (multi-hop when the direct pair is thin). USDC = Circle's native USDC · USDT0 = Tether's official Stellar rail. Trustlines are created automatically.</p>
@@ -295,8 +310,9 @@ button:disabled{opacity:.45}
       <div id="swap-msg" class="msg"></div>
     </div>
     <div class="card">
-      <h2>Why no PESA ↔ PUSD swap?</h2>
-      <div class="banner">🚫 They are different assets and never interchangeable — PUSD is the money you spend (always $1, backed 1:1 by KES); PESA is the stake you hold (price moves). Swap PESA↔XLM on the wall; get PUSD through the desk.</div>
+      <h2>PESA ↔ PUSD — tradeable, still never interchangeable</h2>
+      <div class="banner">🟢 <b>Market exchange, on the book:</b> PESA ↔ pUSD trades like any pair — the price is the live market rate, not the peg. Pick the pair above and the fill is instant.</div>
+      <div class="banner" style="border-color:rgba(18,209,142,.35)">🟡 <b>What never changes:</b> pUSD mint/redeem stays $1.00, 1:1 KES-backed, settled first. Market price ≠ the redemption peg — the two assets stay distinct in accounting, tradeable in the market.</div>
     </div>
     <div class="card" id="cctp-card">
       <h2>🌉 Get USDC — the Arc leg (Circle CCTP)</h2>
@@ -428,7 +444,11 @@ async function resolveAddress() {
     const m = (j.members || []).find(x => x.tgId === myTgId && x.address);
     if (m) return m.address; } catch {}
   try { const r = await (await hzf("https://raw.githubusercontent.com/fe99lo/pesarail-mesh/main/data/bot-registry.json")).json();
-    const l = (r.links || []).find(x => String(x.tgId) === myTgId && x.address);
+    /* IDENTITY BOTTLENECK FIX: bot-registry entries are {chat, address} —
+       the old code read x.tgId, which is ALWAYS undefined here, so every
+       bot-linked chat fell through to "no wallet linked" and the app sat
+       on "resolving identity…" with dead buttons. Match both field names. */
+    const l = (r.links || []).find(x => (String(x.chat) === String(myTgId) || String(x.tgId) === String(myTgId)) && x.address);
     if (l) return l.address; } catch {}
   return "";
 }
@@ -617,8 +637,10 @@ function paintMarket() {
   const wp = effAsk() ? fmt(effAsk(), 6) + " XLM" + (wallAskLive === 0 ? " (last trades)" : "") : "quiet";
   const ep = effPrice();
   $("mk-wall").textContent = wp;
-  $("mk-usd").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd, 4) : "desk (OTC)";
-  $("mk-basis").textContent = ep && xlmUsd ? ep.basis + (tradeClean ? " · " + tradeClean + " clean trades" : "") : "no clean trades in 7 days — wall ask shown as liquidity, not a price";
+  $("mk-usd").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd, 4) : "wall is liquidity — no clean price print";
+  $("mk-basis").textContent = ep && xlmUsd
+    ? ep.basis + (tradeClean ? " · " + tradeClean + " clean trades" : "") + (wallBidLive > 0 || wallBid > 0 ? "" : " · bid side is dust — explorers reading raw prints show a wrong market cap; this app prices from clean trades + the live wall")
+    : "no clean trades in 7 days — wall ask shown as liquidity, not a price";
   $("mk-bid").textContent = wallBid ? fmt(wallBid, 6) + " XLM" : "quiet";
   $("mk-fdv").textContent = ep && xlmUsd ? "$" + fmt(ep.px * xlmUsd * 1e8, 0) : "—";
   $("mk-xlm").textContent = xlmUsd ? "$" + fmt(xlmUsd, 4) + (usdtKes ? " · KES " + fmt(xlmUsd * usdtKes, 2) : "") : "—";
@@ -738,42 +760,50 @@ async function refreshHistory() {
   } catch { $("hist").textContent = "ledger read failed — try again"; }
 }
 
-/* ============ BUY ============ */
-let buyCoin = "PESA";
+/* ============ BUY — five assets, pay with any, instant fill ============ */
+const BUY_COINS = ["PESA", "PUSD", "XLM", "USDC", "USDT"];
+let buyCoin = "PESA", buyPay = "XLM";
 function coinChips(el, coins, cur, set) {
   el.innerHTML = coins.map(c => `<button class="chipbtn${c === cur ? " on" : ""}" type="button" data-c="${c}">${c}</button>`).join("");
   el.querySelectorAll(".chipbtn").forEach(b => b.onclick = () => { set(b.dataset.c); tg?.HapticFeedback?.impactOccurred?.("light"); });
 }
 function paintBuy() {
-  coinChips($("buy-coin-chips"), ["PESA", "PUSD"], buyCoin, c => { buyCoin = c; paintBuy(); $("buy-msg").textContent = ""; $("buy-plan").style.display = "none"; });
+  coinChips($("buy-coin-chips"), BUY_COINS, buyCoin, c => { buyCoin = c; if (buyPay === c) buyPay = c === "XLM" ? "PESA" : "XLM"; $("buy-msg").textContent = ""; $("buy-plan").style.display = "none"; paintBuy(); });
+  coinChips($("buy-pay-chips"), BUY_COINS.filter(c => c !== buyCoin), buyPay, c => { buyPay = c; $("buy-msg").textContent = ""; $("buy-plan").style.display = "none"; paintBuy(); });
   $("buy-coin-label").textContent = buyCoin;
   $("buy-quick").innerHTML = ["100", "500", "1000", "5000"].map(v => `<button class="chipbtn" type="button" onclick="document.getElementById('buy-amt').value='${v}';buyCalc()">${v}</button>`).join("");
-  $("buy-lane").innerHTML = buyCoin === "PESA"
-    ? "Fill desk window: <b>100–10,000 PESA per fill</b> · or cross the wall with your own keys."
-    : "PUSD is the platform dollar — $1.00, backed 1:1 by KES. Acquire it through the desk; redemption is always 1:1.";
+  $("buy-lane").innerHTML = `<b>Five rails, one market:</b> buy <b>${buyCoin}</b> paying with <b>${buyPay}</b> — instant strict-send fill at the live book. Funds move only when the fill happens; nothing rests and nothing locks.`;
 }
-function buyCalc() {
+async function buyCalc() {
   const a = Number($("buy-amt").value);
   if (!(a > 0)) { $("buy-msg").textContent = "Enter an amount first."; $("buy-msg").className = "msg bad"; return; }
-  $("buy-msg").textContent = ""; $("buy-plan").style.display = "block";
-  if (buyCoin === "PESA") {
-    if (a < 100) $("buy-plan").innerHTML = '<p class="small mut">Fill-desk minimum is 100 PESA. Below 100, cross the wall with your own Stellar wallet — plan below is exact for that.</p>';
+  $("buy-msg").textContent = ""; $("buy-msg").className = "msg"; $("buy-plan").style.display = "block";
+  if (buyCoin === "PESA" && buyPay === "XLM") {
+    if (a < 100) $("buy-plan").innerHTML = '<p class="small mut">Under 100 PESA is fine here too — the fill crosses whatever depth the wall has at the live price.</p>';
     const cost = a * effAsk(), costUsd = xlmUsd ? cost * xlmUsd : 0;
-    $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} PESA</b></p>
+    $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} PESA with XLM</b></p>
       <div class="kv"><span class="k">wall price</span><span class="v">${effAsk() ? fmt(effAsk(), 6) + " XLM" : "quiet"}</span></div>
       <div class="kv"><span class="k">cost (XLM)</span><span class="v">${cost ? fmt(cost, 6) + " XLM" : "—"}</span></div>
       <div class="kv"><span class="k">cost (USD)</span><span class="v">${usdTxt(costUsd)}</span></div>
       <div class="kv"><span class="k">cost (KES)</span><span class="v">${costUsd > 0 && usdtKes ? "KES " + fmt(costUsd * usdtKes, 2) : "—"}</span></div>
-      <p class="mono mut" style="margin-top:6px">asset: PESA · issuer ${PESA_ISSUER.slice(0, 12)}…${PESA_ISSUER.slice(-6)}<br>trustline required before receiving (your wallet offers "add asset PESA")</p>
-      <div class="btnrow"><button class="ghost" onclick="cpy('PESA|x ${wallAsk} XLM per PESA|buy ${fmt(a)} PESA ≈ ${cost ? fmt(cost, 6) : "?"} XLM')">Copy plan</button></div>`;
-  } else {
-    const kes = usdtKes ? a * usdtKes : 0;
-    $("buy-plan").innerHTML = `<p class="small"><b>Plan — acquire ${fmt(a)} PUSD</b></p>
-      <div class="kv"><span class="k">price</span><span class="v">$1.00 (pegged)</span></div>
-      <div class="kv"><span class="k">≈ KES</span><span class="v">${kes ? "KES " + fmt(kes, 2) : "—"}</span></div>
-      <p class="mono mut" style="margin-top:6px">settled first, redeemable 1:1 — the desk window prices it at $1.00 always</p>
-      <div class="btnrow"><button class="ghost" onclick="cpy('${fmt(a)} PUSD = $${fmt(a, 2)} = KES ${kes ? fmt(kes, 2) : "?"}')">Copy plan</button></div>`;
+      <p class="mono mut" style="margin-top:6px">instant strict-send fill · nothing locked · asset: PESA · issuer ${PESA_ISSUER.slice(0, 12)}…${PESA_ISSUER.slice(-6)}</p>
+      <div class="btnrow"><button class="ghost" onclick="cpy('buy ${fmt(a)} PESA ≈ ${cost ? fmt(cost, 6) : "?"} XLM')">Copy plan</button></div>`;
+    return;
   }
+  $("buy-plan").innerHTML = '<p class="small mut">quoting the live book…</p>';
+  try {
+    const ex = await loadExecutor();
+    const q = await ex.quoteRoute(buyPay, buyCoin, a);
+    if (!q) { $("buy-plan").innerHTML = `<p class="small"><b>Buy ${fmt(a)} ${buyCoin} with ${buyPay}</b></p><p class="hint">No live route ${buyPay} → ${buyCoin} with liquidity right now. Try paying with another asset — the books are real and move all day.</p>`; return; }
+    const via = q.path || [];
+    const u = usdOf(buyCoin, Number(q.destinationAmount));
+    $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} ${buyCoin} with ${buyPay}</b></p>
+      <div class="kv"><span class="k">you pay</span><span class="v">${fmt(Number(q.sourceAmount), 7)} ${buyPay}</span></div>
+      <div class="kv"><span class="k">you receive</span><span class="v">${fmt(Number(q.destinationAmount), 7)} ${buyCoin}${u ? " (" + usdTxt(u) + ")" : ""}</span></div>
+      <div class="kv"><span class="k">route</span><span class="v">${buyPay}${via.length ? " → " + via.join(" → ") + " → " : " → "}${buyCoin}</span></div>
+      <div class="kv"><span class="k">protection</span><span class="v">2% slippage floor on the fill</span></div>
+      <p class="hint">Instant strict-send fill at the live book — funds move only when the fill happens, nothing rests or locks. Trustlines auto-created.</p>`;
+  } catch (e) { $("buy-plan").innerHTML = `<p class="hint">quote failed: ${esc(e.message)}</p>`; }
 }
 function botLink(cmd) {
   return botUser ? `https://t.me/${botUser}?start=${cmd}` : "";
@@ -792,26 +822,30 @@ function promptKey(msg) {
 }
 function buyBot() { promptKey("Unlock your key above — then tap “Buy now”. Your buy order signs here and settles on mainnet."); }
 
-/* ============ SELL ============ */
-function sellCalc() {
-  const c = $("sell-coin").value, a = Number($("sell-amt").value);
+/* ============ SELL — instant DEX cross, no OTC ============ */
+function paintSellInto() {
+  const c = $("sell-coin").value;
+  const into = c === "PESA" ? ["XLM", "PUSD", "USDC", "USDT0"] : ["XLM", "USDC", "USDT0", "PESA"];
+  $("sell-into").innerHTML = into.map(x => `<option>${x}</option>`).join("");
+}
+async function sellCalc() {
+  const c = $("sell-coin").value, into = $("sell-into").value, a = Number($("sell-amt").value);
   if (!(a > 0)) { $("sell-msg").textContent = "Enter an amount first."; $("sell-msg").className = "msg bad"; return; }
-  $("sell-msg").textContent = ""; $("sell-plan").style.display = "block";
-  if (c === "PESA") {
-    const proceeds = a * (wallBid || effAsk()), u = xlmUsd ? proceeds * xlmUsd : 0;
-    $("sell-plan").innerHTML = `<p class="small"><b>Plan — sell ${fmt(a)} PESA</b></p>
-      <div class="kv"><span class="k">desk bid</span><span class="v">${wallBid ? fmt(wallBid, 6) + " XLM" : "quiet"}</span></div>
-      <div class="kv"><span class="k">proceeds (XLM)</span><span class="v">${proceeds ? fmt(proceeds, 6) : "—"}</span></div>
-      <div class="kv"><span class="k">proceeds (USD)</span><span class="v">${usdTxt(u)}</span></div>
-      <p class="hint">OTC window 100–10,000 PESA per order; the desk confirms price at fill.</p>
-      <div class="btnrow"><button class="ghost" onclick="cpy('sell ${fmt(a)} PESA ≈ ${proceeds ? fmt(proceeds, 6) : "?"} XLM')">Copy plan</button></div>`;
-  } else {
-    const kes = usdtKes ? a * usdtKes : 0;
-    $("sell-plan").innerHTML = `<p class="small"><b>Plan — redeem ${fmt(a)} PUSD</b></p>
-      <div class="kv"><span class="k">redemption</span><span class="v">$${fmt(a, 2)} (1:1)</span></div>
-      <div class="kv"><span class="k">≈ KES to your bank</span><span class="v">${kes ? "KES " + fmt(kes, 2) : "—"}</span></div>
-      <p class="hint">PUSD redeems 1:1 against the licensed bank account through the desk.</p>`;
-  }
+  $("sell-msg").textContent = ""; $("sell-msg").className = "msg"; $("sell-plan").style.display = "block";
+  $("sell-plan").innerHTML = '<p class="small mut">quoting the live book…</p>';
+  try {
+    const ex = await loadExecutor();
+    const q = await ex.quoteRoute(c, into, a);
+    if (!q) { $("sell-plan").innerHTML = `<p class="small"><b>Sell ${fmt(a)} ${c} → ${into}</b></p><p class="hint">No live route ${c} → ${into} with liquidity right now. Try receiving another asset — or the bot lane can rest a limit order at your price.</p>`; return; }
+    const via = q.path || [];
+    const u = usdOf(into, Number(q.destinationAmount));
+    $("sell-plan").innerHTML = `<p class="small"><b>Sell ${fmt(a)} ${c} → ${fmt(Number(q.destinationAmount), 7)} ${into}</b></p>
+      <div class="kv"><span class="k">you receive</span><span class="v">${fmt(Number(q.destinationAmount), 7)} ${into}${u ? " (" + usdTxt(u) + ")" : ""}</span></div>
+      <div class="kv"><span class="k">rate</span><span class="v">1 ${c} = ${fmt(Number(q.destinationAmount) / a, 7)} ${into}</span></div>
+      <div class="kv"><span class="k">route</span><span class="v">${c}${via.length ? " → " + via.join(" → ") + " → " : " → "}${into}</span></div>
+      <div class="kv"><span class="k">protection</span><span class="v">2% slippage floor on the fill</span></div>
+      <p class="hint">Instant cross of the public book — no OTC window, no desk in the loop. Funds land in your wallet in the same transaction.</p>`;
+  } catch (e) { $("sell-plan").innerHTML = `<p class="hint">quote failed: ${esc(e.message)}</p>`; }
 }
 function sellBot() {
   promptKey("Unlock your key above — then tap “Sell now”. Your sell order signs here and lands on the open book.");
@@ -824,18 +858,21 @@ function sendPlan() {
   $("send-dest").classList.remove("bad");
   if (!(a > 0)) { $("send-msg").textContent = "Enter an amount."; $("send-msg").className = "msg bad"; return; }
   $("send-msg").textContent = ""; $("send-msg").className = "msg";
+  const deliver = $("send-deliver") ? $("send-deliver").value : "";
   const iss = c === "XLM" ? "native" : (c === "PESA" ? PESA_ISSUER : c === "PUSD" ? "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" : c === "USDC" ? "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" : c === "USDT0" ? "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q" : "—");
   const issNote = c === "USDC" ? "Circle's native USDC — the same asset a CCTP hop mints" : c === "USDT0" ? "Tether's official Stellar rail (usdt0.to) — plain \"USDT\" codes are squatters, refused here" : "";
   const u = usdOf(c, a);
+  const convNote = deliver && deliver !== c ? `<p class="hint">Converts in flight: the recipient receives <b>${esc(deliver)}</b> at the live book rate — PESA sent can arrive as XLM with no trustline needed on their side.</p>` : (c === "PESA" && !deliver ? '<p class="hint">Tip: pick "Deliver as XLM" and a recipient with no PESA trustline still receives the value as XLM.</p>' : (m ? "" : '<p class="hint">Sending to an exchange? Its memo/tag is REQUIRED — exchanges credit by memo.</p>'));
   $("send-plan").style.display = "block";
-  $("send-plan").innerHTML = `<p class="small"><b>Send plan — ${fmt(a)} ${c} ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
+  $("send-plan").innerHTML = `<p class="small"><b>Send plan — ${fmt(a)} ${c}${deliver && deliver !== c ? " → " + esc(deliver) : ""} ${u ? "(≈ " + usdTxt(u) + ")" : ""}</b></p>
     <div class="kv"><span class="k">asset</span><span class="v">${c}${c === "XLM" ? " (native)" : ""}</span></div>
     ${c === "XLM" ? "" : `<div class="kv"><span class="k">issuer</span><span class="v mono" style="word-break:break-all">${esc(iss)}</span></div>`}
     ${issNote ? `<p class="hint">${esc(issNote)}</p>` : ""}
     <div class="kv"><span class="k">destination</span><span class="v mono" style="word-break:break-all">${esc(d)}</span></div>
-    <div class="kv"><span class="k">amount</span><span class="v">${fmt(a)} ${c}</span></div>
+    <div class="kv"><span class="k">amount</span><span class="v">${fmt(a)} ${c}${deliver && deliver !== c ? " (delivered as " + esc(deliver) + ")" : ""}</span></div>
     ${m ? `<div class="kv"><span class="k">memo</span><span class="v mono">${esc(m)}</span></div>` : ""}
-    <div class="btnrow"><button class="ghost" onclick="cpy('${c} ${fmt(a)} -> ${esc(d)}${m ? " memo:" + esc(m) : ""}')">Copy details</button></div>`;
+    ${convNote}
+    <div class="btnrow"><button class="ghost" onclick="cpy('${c} ${fmt(a)} -> ${esc(d)}${m ? " memo:" + esc(m) : ""}${deliver && deliver !== c ? " as " + esc(deliver) : ""}')">Copy details</button></div>`;
 }
 function sendBot() {
   promptKey("Unlock your key above — then tap “Send now”. The transfer signs here and settles on mainnet.");
@@ -853,7 +890,10 @@ function hzAssetParam(code, prefix) {
   if (code === "XLM") return `${prefix}_asset_type=native`;
   const issuer = ISSUERS[code];
   if (!issuer) throw new Error("unknown asset " + code);
-  return `${prefix}_asset_type=credit_alphanum4&${prefix}_asset_code=${code}&${prefix}_asset_issuer=${issuer}`;
+  /* USDT0 is 5 chars → credit_alphanum12 on the ledger; forcing alphanum4
+     made every USDT quote/swap query 400. Code length decides the type. */
+  const type = String(code).length > 4 ? "credit_alphanum12" : "credit_alphanum4";
+  return `${prefix}_asset_type=${type}&${prefix}_asset_code=${code}&${prefix}_asset_issuer=${issuer}`;
 }
 async function routeQuote(from, to, amount) {
   if (from === to) return null;
@@ -1280,45 +1320,58 @@ async function sendNow() {
   try {
     $("send-msg").textContent = "signing in your browser…"; $("send-msg").className = "msg mut";
     const c = $("send-coin").value, d = $("send-dest").value.trim(), a = Number($("send-amt").value), m = $("send-memo").value.trim();
+    const deliver = $("send-deliver") ? $("send-deliver").value : "";
     if (!(a > 0) || !d) throw new Error("fill destination and amount first");
-    const res = await EX.send({ destination: d, assetCode: c, amount: String(a), memoText: m || undefined });
-    if (res.ok) { $("send-msg").innerHTML = "SENT " + fmt(a) + " " + c + " — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("send-msg").className = "msg ok"; refreshBalances(); refreshHistory(); }
+    const ex = await loadExecutor();
+    const res = deliver && deliver !== c
+      ? await ex.sendAs({ destination: d, assetCode: c, deliverCode: deliver, amount: String(a), memoText: m || undefined })
+      : await ex.send({ destination: d, assetCode: c, amount: String(a), memoText: m || undefined });
+    if (res.ok) { $("send-msg").innerHTML = "SENT " + fmt(a) + " " + c + (deliver && deliver !== c ? " — delivered as " + deliver + " (converted in flight)" : "") + " — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("send-msg").className = "msg ok"; refreshBalances(); refreshHistory(); }
     else { $("send-msg").textContent = "failed: " + (res.error || "see the explorer"); $("send-msg").className = "msg bad"; }
   } catch (e) { $("send-msg").textContent = e.message; $("send-msg").className = "msg bad"; }
+}
+/* ACTIVATION THROUGH THE RAILS — fresh address switched ON, one signature. */
+async function activateNow() {
+  if (!sessionOn()) { promptKey("Unlock your key above — then tap Activate. The activation signs here and lands on mainnet."); return; }
+  try {
+    $("act-msg").textContent = "building the activation transaction…"; $("act-msg").className = "msg mut";
+    const d = $("act-dest").value.trim(), p = Number($("act-pesa").value || 0);
+    if (!validG(d)) throw new Error("enter a valid destination G-address (G + 56)");
+    const ex = await loadExecutor();
+    const res = await ex.activateAccount({ destination: d, startingXlm: 1.5, assets: p > 0 ? ["PESA"] : [], amounts: p > 0 ? { PESA: String(p) } : {} });
+    if (res.ok) { $("act-msg").innerHTML = "ACTIVATED — account on mainnet" + (p > 0 ? ", PESA trustline opened and " + fmt(p) + " PESA delivered" : "") + ". tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("act-msg").className = "msg ok"; }
+    else { $("act-msg").textContent = "failed: " + (res.error || "see the explorer"); $("act-msg").className = "msg bad"; }
+  } catch (e) { $("act-msg").textContent = e.message; $("act-msg").className = "msg bad"; }
 }
 async function buyNow() {
   if (!sessionOn()) { buyBot(); return; }
   try {
-    $("buy-msg").textContent = "signing your buy order in your browser…"; $("buy-msg").className = "msg mut";
+    $("buy-msg").textContent = "crossing the live book — signed in your browser…"; $("buy-msg").className = "msg mut";
     const a = Number($("buy-amt").value);
     if (!(a > 0)) throw new Error("enter an amount");
-    if (buyCoin !== "PESA") throw new Error("PUSD is acquired through the desk at $1.00 — use the desk lane (PESA buys run on the open book here).");
-    const px = wallAskLive || effAsk() || tradePx; // live ask first, robust trade median as fallback
-    if (!px) throw new Error("no wall/last-trade price — try again in a moment");
-    const res = await EX.buyPesa({ amountPesa: String(a), priceXlm: px * 1.01 }); // 1% ceiling over the wall
-    if (res.ok) { $("buy-msg").innerHTML = "BUY ORDER PLACED — " + fmt(a) + " PESA at ≤ " + fmt(px*1.01,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
-    else { $("buy-msg").textContent = "failed: " + (res.error || "see the explorer"); $("buy-msg").className = "msg bad"; }
+    const ex = await loadExecutor();
+    const res = await ex.buyInstant({ payWith: buyPay, target: buyCoin, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("buy-msg").innerHTML = "BOUGHT — " + fmt(a) + " " + buyCoin + " filled instantly at the book, nothing locked. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
+    else { $("buy-msg").textContent = "failed: " + (res.error || "no live route right now"); $("buy-msg").className = "msg bad"; }
   } catch (e) { $("buy-msg").textContent = e.message; $("buy-msg").className = "msg bad"; }
 }
 async function sellNow() {
   if (!sessionOn()) { sellBot(); return; }
   try {
-    $("sell-msg").textContent = "signing your sell order in your browser…"; $("sell-msg").className = "msg mut";
-    const a = Number($("sell-amt").value), c = $("sell-coin").value;
+    $("sell-msg").textContent = "crossing the live book — signed in your browser…"; $("sell-msg").className = "msg mut";
+    const a = Number($("sell-amt").value), c = $("sell-coin").value, into = $("sell-into").value;
     if (!(a > 0)) throw new Error("enter an amount");
-    if (c !== "PESA") throw new Error("PUSD redeems 1:1 through the desk — use the desk lane (PESA sells run on the open book here).");
-    const px = wallBidLive || wallBid || tradePx; // bid is inverted on read — XLM per PESA
-    if (!px) throw new Error("no market price — try again in a moment");
-    const res = await EX.sellPesa({ amountPesa: String(a), priceXlm: Math.max(px * 0.99, 0.0000001) }); // 1% floor under the bid
-    if (res.ok) { $("sell-msg").innerHTML = "SELL ORDER PLACED — " + fmt(a) + " PESA at ≥ " + fmt(px*0.99,6) + " XLM. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
-    else { $("sell-msg").textContent = "failed: " + (res.error || "see the explorer"); $("sell-msg").className = "msg bad"; }
+    const ex = await loadExecutor();
+    const res = await ex.swapAny({ from: c, to: into, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("sell-msg").innerHTML = "SOLD — " + fmt(a) + " " + c + " crossed the book instantly for " + into + ". tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
+    else { $("sell-msg").textContent = "failed: " + (res.error || "no live route right now"); $("sell-msg").className = "msg bad"; }
   } catch (e) { $("sell-msg").textContent = e.message; $("sell-msg").className = "msg bad"; }
 }
 function copyAddr() { const a = addr || ""; if (!a) return; navigator.clipboard?.writeText(a); tg?.HapticFeedback?.impactOccurred?.("light"); }
 function cpy(t) { navigator.clipboard?.writeText(t); tg?.HapticFeedback?.impactOccurred?.("light"); }
-window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot;
+window.buyCalc = buyCalc; window.buyBot = buyBot; window.sellCalc = sellCalc; window.sellBot = sellBot; window.paintSellInto = paintSellInto;
 window.sendPlan = sendPlan; window.sendBot = sendBot; window.swapCalc = swapCalc; window.swapBot = swapBot;
-window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow;
+window.buyNow = buyNow; window.sellNow = sellNow; window.sendNow = sendNow; window.swapNow = swapNow; window.activateNow = activateNow;
 window.keyUnlock = keyUnlock; window.keyPaste = keyPaste; window.keyLock = keyLock; window.keySetup = keySetup; window.keyReset = keyReset; window.keyGenStart = keyGenStart; window.cpyGenSecret = cpyGenSecret; window.keyGenVault = keyGenVault;
 window.keyRecoverStart = keyRecoverStart; window.keyRecoverVault = keyRecoverVault; window.cpyRecSecret = cpyRecSecret; window.openGatewayPage = openGatewayPage;
 window.stakeNow = stakeNow; window.withdrawNow = withdrawNow; window.renderPositions = renderPositions;
@@ -1458,6 +1511,7 @@ const START_SCREEN = (() => {
 if (START_SCREEN) setTimeout(() => nav(START_SCREEN), 400);
 try { tg?.BackButton?.hide(); } catch {}
 paintBuy();
+paintSellInto();
 boot();
 </script>
 </body>

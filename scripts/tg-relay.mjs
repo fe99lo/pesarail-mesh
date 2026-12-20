@@ -85,11 +85,13 @@ export const COMMANDS = [
   { command: "createwallet", description: "Create a wallet right here — 24 words + key, shown once" },
   { command: "app", description: "Open the PESA App (full UI)" },
   { command: "mywallet", description: "Your wallet — the original one, linked once" },
-  { command: "buy", description: "Buy PESA — live wall, signed in the app" },
-  { command: "sell", description: "Sell PESA — open book with your keys" },
-  { command: "trade", description: "Trade — wall, desk and swap doors" },
-  { command: "send", description: "Send XLM, PESA, PUSD, USDC, USDT0" },
-  { command: "swap", description: "Swap PESA ⇄ XLM ⇄ USDC ⇄ USDT0 at the live book" },
+  { command: "buy", description: "Buy XLM, PESA, pUSD, USDC, USDT — pay with any, instant DEX fill" },
+  { command: "sell", description: "Sell PESA/pUSD into XLM, pUSD, USDC, USDT — instant DEX, no OTC" },
+  { command: "trade", description: "Trade — instant DEX rails across all five assets" },
+  { command: "send", description: "Send XLM, PESA, PUSD, USDC, USDT0 — converts in flight (PESA can arrive as XLM)" },
+  { command: "swap", description: "Swap any pair of the five assets at the live book — PESA ⇄ pUSD included" },
+  { command: "mcap", description: "PESA market cap — clean-print truth, not the explorer dust" },
+  { command: "cexit", description: "CEX exit — send straight to your exchange account" },
   { command: "stake", description: "Stake PESA — escrow, 7-day cooldown" },
   { command: "withdraw", description: "Withdraw matured stake — signed in the app" },
   { command: "balance", description: "Linked wallet balance (Horizon, live, USD)" },
@@ -431,8 +433,8 @@ export function welcomeText(name, linkedAddr) {
 export function menuText() {
   const groups = [
     ["💰 Wallet", ["createwallet", "mywallet", "app", "vault"]],
-    ["💱 Execute (signed in the app, stamped on-chain)", ["buy", "sell", "trade", "send", "swap", "stake", "withdraw"]],
-    ["📊 Live data", ["balance", "history", "prices", "market", "stats", "attestation", "bridge", "cctp"]],
+    ["💱 Execute (signed in the app, stamped on-chain)", ["buy", "sell", "trade", "send", "swap", "cexit", "stake", "withdraw"]],
+    ["📊 Live data", ["balance", "history", "prices", "market", "mcap", "stats", "attestation", "bridge", "cctp"]],
     ["🪪 Identity", ["link", "unlink", "whoami", "id"]],
     ["🗝 Special doors", ["gateway"]],
     ["📋 This menu", ["start", "menu", "help"]],
@@ -711,20 +713,28 @@ export function buildReplySync(ctx) {
     case "buy": {
       const p = prices.map.get("PESA");
       const px = p?.basis?.wallAskXlm
-        ? `The wall: ${fmt(p.basis.wallAskXlm, 6)} XLM/PESA` + (p.usd > 0 ? ` ≈ $${fmt(p.usd, 4)} per PESA` : "")
-        : "The wall is quiet right now — the fill desk window (100-10,000 PESA per fill) is the OTC door.";
-      return { text: `💱 Buy PESA\n\n${px}\n\nOpen the app and your buy order signs itself in your browser — crossed at the wall, settled on mainnet, tx hash in your hand. Your keys, no bot step.`, keyboard: appKbFor(cmd) };
+        ? `The live ask: ${fmt(p.basis.wallAskXlm, 6)} XLM/PESA` + (p.usd > 0 ? ` ≈ $${fmt(p.usd, 4)} per PESA` : "")
+        : "The wall is quiet right now — your buy still prices from the live book the moment it fills.";
+      return { text: `💱 Buy — five assets, pay with any\n\n${px}\n\nBuy PESA, pUSD, XLM, USDC or USDT and PAY WITH any of the five — pUSD for PESA, USDC for PESA, anything for anything. The fill is an instant strict-send crossing of the public book: funds move only when the fill happens, NOTHING locks, no desk in the loop, trustlines auto-created.\n\nOpen the app, unlock your key, tap Buy.`, keyboard: appKbFor(cmd) };
     }
     case "sell":
-      return { text: `📉 Sell PESA\n\nOpen the app and the Sell tab places your order on the open book — your price floor, your key, on-chain.\n\nPrefer the desk? State amount + your address here (100-10,000 PESA per fill).`, keyboard: appKbFor(cmd) };
+      return { text: `📉 Sell — instant DEX, no OTC\n\nSell PESA and receive XLM, pUSD, USDC or USDT — or sell pUSD into XLM/USDC/USDT. The fill crosses the public book instantly at the live rate, signed with your own key, tx hash in the app.\n\nThe OTC window is gone. (pUSD's 1:1 bank/M-Pesa redemption stays available through the desk as the fiat exit; a resting limit order at your own price is the advanced bot lane.)`, keyboard: appKbFor(cmd) };
     case "trade":
-      return { text: `📈 Trade\n\nThree doors, all yours:\n• The wall — public orderbook, any size the depth allows, crossed in-app.\n• The fill desk — OTC window, 100-10,000 PESA per fill, settled on mainnet.\n• Swap — PESA ⇄ XLM at the live wall rate.\n\nAll three run inside the app with your own keys — signed and stamped on-chain.`, keyboard: actionKeyboard("market") };
+      return { text: `📈 Trade\n\nOne market, five assets: PESA · pUSD · XLM · USDC · USDT. Every buy, sell and swap is an instant strict-send crossing of the public DEX — real trade, real tape, funds move only on the fill, nothing locks. PESA ↔ pUSD trades at the market rate; the peg only governs pUSD mint/redeem, never the market price.\n\nAll inside the app with your own keys.`, keyboard: actionKeyboard("market") };
+    case "mcap": {
+      const p = prices.map.get("PESA");
+      if (!p || !(p.usd > 0)) return { text: `PESA market cap: no clean price right now — the wall is the only liquidity and the app refuses to fake a number. /market for the raw book.`, keyboard: mainKeyboard() };
+      const mc = p.usd * 100_000_000;
+      return { text: `📊 PESA market cap — the clean number\n\nSupply: 100,000,000 (fixed at genesis, issuer locked)\nTruth price: $${fmt(p.usd, 4)} (${p.basis?.method || "clean trades + live wall"})\nMarket cap: $${fmt(mc, 0)}\n\nWhy explorers may show less: their "last price" is often a 0.0000001 XLM dust print from tiny probe trades. This number prices from clean executed trades corroborated by the live wall — supply × real price, never FDV fiction.`, keyboard: actionKeyboard("market") };
+    }
+    case "cexit":
+      return { text: `🏦 CEX exit — your money, your exchange\n\n1 • In your exchange (Binance, Bybit, etc.) open the deposit page for XLM, USDC or USDT and copy the deposit address AND the memo/tag.\n2 • In the app: Send → pick the asset → paste the deposit address → put the exchange memo in the memo field.\n3 • Unlock your key and send — mainnet in seconds.\n\nThe memo is REQUIRED: exchanges credit by memo, and a deposit without it lands in a pool nobody can auto-match. Double-check the asset matches the address (XLM address for XLM deposits).`, keyboard: appKbFor(cmd) };
     case "send":
-      return { text: `📤 Send\n\nAssets that move here: XLM, PESA, PUSD, USDC (Circle native) and USDT0 (Tether's official rail). Trustlines are created automatically when needed.\n\nTwo lanes, both yours:\n1 • In-app lane (your keys, on-chain): open the app, unlock your PIN vault (or paste your key once), and Send signs and settles on mainnet — tx hash right in the app.\n2 • Desk lane: state the amount and destination here and the CEO desk releases it through the same audit-chained rails the dashboard uses.\n\nMoney moves like a message.`, keyboard: appKbFor(cmd) };
+      return { text: `📤 Send\n\nAssets that move here: XLM, PESA, PUSD, USDC (Circle native) and USDT0 (Tether's official rail). Trustlines are created automatically when needed.\n\nNEW — delivery conversion: pick "Deliver as" in the app and the money CONVERTS IN FLIGHT. Send PESA, the recipient receives XLM — no PESA trustline needed on their side. Any of the five assets can arrive as any other.\n\nCEX exit: paste your exchange's deposit address and put its memo/tag in the memo field — exchanges credit by memo.\n\nEverything signs in the app with your own key and settles on mainnet — money moves like a message.`, keyboard: appKbFor(cmd) };
     case "swap": {
       const p = prices.map.get("PESA");
       const rate = p?.basis?.wallAskXlm ? `1 PESA = ${fmt(p.basis.wallAskXlm, 6)} XLM` : "the wall is quiet — check /market";
-      return { text: `🔄 Swap\n\nLive rate: ${rate}\n\nPairs: PESA ⇄ XLM ⇄ USDC ⇄ USDT0 — the app quotes the best live route (multi-hop when the direct book is thin) and crosses it with YOUR wallet. Trustlines are handled automatically.\n\nOpen the app, unlock your key, and Swap fills at the book's price — no desk in the loop, tx hash in the app.`, keyboard: appKbFor(cmd) };
+      return { text: `🔄 Swap\n\nLive rate: ${rate}\n\nPairs: PESA ⇄ XLM ⇄ pUSD ⇄ USDC ⇄ USDT0 — ANY pair of the five, including PESA ↔ pUSD at the live market rate. The app quotes the best route (multi-hop when the direct book is thin) and crosses it with YOUR wallet. Trustlines are handled automatically.\n\nOpen the app, unlock your key, and Swap fills at the book's price — instant, nothing locked, tx hash in the app.`, keyboard: appKbFor(cmd) };
     }
     case "stake":
       return { text: `🔒 Stake PESA\n\nOpen the app's Stake tab, unlock your key, and stake signs itself: PESA goes to the escrow with your memo STK-<addr>. Minimum 100 PESA, 7-day cooldown, your position read straight from the ledger.\n\nPrefer the desk lane? State it here: /stake <amount>.`, keyboard: appKbFor(cmd) };

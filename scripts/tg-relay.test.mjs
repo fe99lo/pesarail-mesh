@@ -422,7 +422,7 @@ test("router: EVERY registered COMMAND has a handler (static, live, or alias)", 
   const registered = COMMANDS.map(c => c.command);
   const staticOwned = ["start", "star", "help", "menu", "app", "miniapp", "createwallet",
     "create", "newwallet", "buy",
-    "sell", "trade", "send", "swap", "stake", "withdraw", "unstake", "mywallet",
+    "sell", "trade", "send", "swap", "mcap", "cexit", "stake", "withdraw", "unstake", "mywallet",
     "prices", "market", "vault", "link", "unlink", "whoami", "id"];
   for (const c of registered) {
     if (LIVE_COMMANDS.includes(c)) {

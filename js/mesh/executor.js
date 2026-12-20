@@ -50,7 +50,18 @@ export const USDT0_ISSUER = "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KX
 export const STAKE_ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
 
 const native = () => ({ type: "native" });
-function alphanum4(code, issuer) { return { type: "alphanum4", code, issuer32: decodeIssuer(issuer) }; }
+/** Code length decides the asset type on-chain: ≤4 chars is alphanum4,
+ * ≤12 is alphanum12. USDT0 (Tether's official Stellar rail) is FIVE chars
+ * and is credit_alphanum12 on the ledger — the old builder forced alphanum4,
+ * which encoded a nonexistent asset and broke every USDT move from this app
+ * (malformed / no_issuer). Verified against Horizon 2026-12-20. */
+function alphanum(code, issuer) {
+  const issuer32 = decodeIssuer(issuer);
+  if (code.length <= 4) return { type: "alphanum4", code, issuer32 };
+  if (code.length <= 12) return { type: "alphanum12", code, issuer32 };
+  throw new Error("asset code too long (max 12 chars)");
+}
+function alphanum4(code, issuer) { return alphanum(code, issuer); }
 
 /** Issuer G… → 32 raw bytes (memoized). */
 const _issuerCache = new Map();
@@ -82,10 +93,10 @@ function encodeGBytes(g) {
 }
 
 export const ASSET_XLM = native();
-export const ASSET_PESA = () => alphanum4("PESA", PESA_ISSUER);
-export const ASSET_PUSD = () => alphanum4("PUSD", PUSD_ISSUER);
-export const ASSET_USDC = () => alphanum4("USDC", USDC_ISSUER);
-export const ASSET_USDT0 = () => alphanum4("USDT0", USDT0_ISSUER);
+export const ASSET_PESA = () => alphanum("PESA", PESA_ISSUER);
+export const ASSET_PUSD = () => alphanum("PUSD", PUSD_ISSUER);
+export const ASSET_USDC = () => alphanum("USDC", USDC_ISSUER);
+export const ASSET_USDT0 = () => alphanum("USDT0", USDT0_ISSUER); // 5 chars → alphanum12 on the ledger
 
 /**
  * The user-facing asset map. USDT is served by USDT0 (Tether's official
@@ -368,7 +379,8 @@ export async function swap({ direction, amount, slippagePct = 0.02 }) {
 function hzAssetQueryParam(asset, prefix) {
   if (asset.type === "native") return `${prefix}_asset_type=native`;
   const issuerG = encodeGAddress(asset.issuer32);
-  return `${prefix}_asset_type=credit_alphanum4&${prefix}_asset_code=${asset.code}&${prefix}_asset_issuer=${issuerG}`;
+  const type = (asset.code && asset.code.length > 4) ? "credit_alphanum12" : "credit_alphanum4";
+  return `${prefix}_asset_type=${type}&${prefix}_asset_code=${asset.code}&${prefix}_asset_issuer=${issuerG}`;
 }
 
 /** Horizon asset spec for destination_assets / source_assets lists ("native" or CODE:ISSUER). */
@@ -468,7 +480,160 @@ async function bestPathObjects(sendAsset, destAsset, sourceAmount) {
     const dest = Number(r.destination_amount);
     if (dest > 0 && (!best || dest > Number(best.destination_amount))) best = r;
   }
-  return (best?.path ?? []).map(a => a.asset_type === "native" ? native() : alphanum4(a.asset_code, a.asset_issuer));
+  return (best?.path ?? []).map(a => a.asset_type === "native" ? native() : alphanum(a.asset_code, a.asset_issuer));
+}
+
+/* ---------------- five-asset BUY (instant, nothing locked) ---------------
+ * THE BUY FIX (CEO, trace 1a2933602c3ef5b1): the old buy lane rested a
+ * manageBuyOffer, which LOCKS the pay XLM up front — "the buy locks a
+ * certain amount of XLM" was a real on-chain liability on every buy. The
+ * buy lane below is an immediate strict-send path payment instead: funds
+ * move ONLY when the fill happens, in the same transaction, at the live
+ * book price. Any of the five rails assets can be the pay asset:
+ * buy PESA with pUSD/USDC/USDT, buy pUSD with PESA/XLM — the desk lock-in
+ * is gone; the desk remains only for the fiat KES-in leg.
+ */
+
+const normCode = c => { const k = String(c || "").trim().toUpperCase(); return k === "USDT0" ? "USDT" : k; };
+
+/** Implied XLM-per-PESA of a route: one extra quote, big protection. */
+async function impliedPesaRate(payKey, amount) {
+  try {
+    if (payKey === "XLM") {
+      const q = await quoteRoute("XLM", "PESA", amount);
+      return q && q.rate > 0 ? 1 / q.rate : null;
+    }
+    const qA = await quoteRoute(payKey, "PESA", amount); // PESA per 1 pay
+    const qX = await quoteRoute(payKey, "XLM", amount);  // XLM  per 1 pay
+    return qA && qX && qA.rate > 0 ? qX.rate / qA.rate : null;
+  } catch { return null; }
+}
+
+/** Buy any rails asset, paying with any rails asset. Instant DEX fill —
+ * no resting offer, no locked pay funds, trustlines auto-created. */
+export async function buyInstant({ payWith, target, amount, slippagePct = 0.02 }) {
+  const payKey = normCode(payWith), tgtKey = normCode(target);
+  if (!ASSETS[payKey]) throw new Error(`pay asset "${payWith}" is not one of XLM, PESA, PUSD, USDC, USDT`);
+  if (!ASSETS[tgtKey]) throw new Error(`buy target "${target}" is not one of XLM, PESA, PUSD, USDC, USDT`);
+  if (payKey === tgtKey) throw new Error("pay asset and buy target are the same asset");
+  if (!(Number(amount) > 0)) throw new Error("amount must be greater than 0");
+  /* rate sanity guard — a buy must cross the real market. If the best route
+   * implies a target price more than 2× the live wall ask (or half of it),
+   * the route is garbage: refuse with the numbers instead of filling it. */
+  if (tgtKey === "PESA") {
+    const ask = await currentWallSide("ask");
+    if (ask) {
+      const implied = await impliedPesaRate(payKey, Number(amount));
+      if (implied && (implied > ask * 2 || implied < ask * 0.5))
+        throw new Error(`this route prices PESA at ${implied.toFixed(4)} XLM while the live ask is ${ask.toFixed(4)} — refused as a bad route. Paying with XLM crosses the wall directly.`);
+    }
+  }
+  return swapAny({ from: payKey, to: tgtKey, amount: String(amount), slippagePct });
+}
+
+/* ---------------- SEND with delivery conversion --------------------------
+ * "Since PESA is on top of XLM, someone would be able to send PESA and
+ * arrive as XLM in another person's address" (CEO). sendAs converts in
+ * flight: a strict-send path payment delivers the DESTINATION asset the
+ * recipient actually needs — PESA sent, XLM received, no trustline needed
+ * on the receiving side when delivered as XLM. */
+export async function sendAs({ destination, assetCode, deliverCode, amount, memoText, slippagePct = 0.02 }) {
+  const dest = String(destination || "").trim().toUpperCase();
+  if (!isGAddress(dest)) throw new Error("destination must be a Stellar G… address (56 chars)");
+  const deliver = normCode(deliverCode);
+  const src = normCode(assetCode);
+  if (!deliver || deliver === src) return send({ destination: dest, assetCode: src, amount, memoText });
+  if (!ASSETS[src]) throw new Error(`unknown asset "${assetCode}" — PesaRail moves XLM, PESA, PUSD, USDC and USDT`);
+  if (!ASSETS[deliver]) throw new Error(`unknown delivery asset "${deliverCode}" — deliver as XLM, PESA, PUSD, USDC or USDT`);
+  if (!(Number(amount) > 0)) throw new Error("amount must be greater than 0");
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the delivery refused to sign blind; try again in a moment");
+  const fromAsset = assetForCode(src);
+  const deliverAsset = assetForCode(deliver);
+  const fromKey = fromAsset.type === "native" ? "XLM" : fromAsset.code;
+  const toKey = deliverAsset.type === "native" ? "XLM" : deliverAsset.code;
+  if (fromKey === toKey) return send({ destination: dest, assetCode: src, amount, memoText });
+  const held = fromKey === "XLM" ? snap.spendableXlm : (snap.balances.get(fromKey) ?? 0) - (snap.liab.get(fromKey)?.selling ?? 0);
+  if (held < Number(amount)) throw new Error(`your ${fromKey} balance is ${held.toFixed(7)} spendable (balance minus resting offers) — you tried to send ${amount}`);
+  const destRes = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
+  if (!destRes || destRes.status !== 200) throw new Error(`${dest.slice(0, 8)}… is not activated on mainnet yet — path delivery needs an existing account. Send XLM (≥ 1) to activate it first, or run the activation lane.`);
+  const issuerG = deliverAsset.type === "native" ? null : encodeGAddress(deliverAsset.issuer32);
+  if (issuerG) {
+    const acc = await destRes.json();
+    const hasIt = dest === issuerG || (acc.balances ?? []).some(b => b.asset_code === deliverAsset.code && b.asset_issuer === issuerG);
+    if (!hasIt) throw new Error(`the recipient has no ${deliverAsset.code} trustline yet — deliver as XLM instead (arrives with no trustline needed), or run the activation lane for them first`);
+  }
+  const quote = await quoteRoute(fromKey, toKey, amount);
+  if (!quote) throw new Error(`no live route ${fromKey} → ${toKey} with liquidity right now — try again, or deliver as a different asset`);
+  if (fromKey === "PESA") {
+    const ask = await currentWallSide("ask");
+    if (ask && quote.rate < ask * 0.5) throw new Error(`the ${fromKey}→${toKey} route is pricing into dust right now (rate ${quote.rate.toFixed(7)}) — delivering now would vaporize the PESA. Try again, or deliver as XLM when the bid side has depth.`);
+  }
+  const destMin = Math.max(quote.destinationAmount * (1 - Math.min(Math.max(slippagePct ?? 0.02, 0), 0.2)), 0.0000001);
+  const destPath = (await bestPathObjects(fromAsset, deliverAsset, amount)).map(a => a);
+  return executeOps([{
+    kind: "pathPaymentStrictSend", sendAsset: fromAsset, sendAmount: String(amount),
+    destination: dest, destAsset: deliverAsset, destMin: destMin.toFixed(7), destPath,
+  }], memoText, BASE_FEE_STROOPS, snap);
+}
+
+/* ---------------- ACTIVATION THROUGH THE RAILS ---------------------------
+ * "PESA is built on the Stellar network — it can also activate an account"
+ * (CEO). One transaction, signed ONLY by the sender, that switches a fresh
+ * address ON: sponsored createAccount + sponsored trustlines + funded
+ * assets, all in one shot. The recipient signs nothing:
+ *   beginSponsor(dest) → createAccount(dest, base) → changeTrust(asset)
+ *   [source = dest, sponsored] ×n → endSponsor [source = dest] → payments
+ * Cost to the sender ≈ base reserve + 0.5 XLM per sponsored trustline
+ * (that reserve rides on the sponsor) + fees — every number is preflighted
+ * and refused honestly before anything signs. */
+export async function activateAccount({ destination, startingXlm = 1.5, assets = ["PESA"], amounts = {}, memoText }) {
+  const dest = String(destination || "").trim().toUpperCase();
+  if (!isGAddress(dest)) throw new Error("destination must be a Stellar G… address (56 chars)");
+  if (dest === sessionAddress()) throw new Error("that is your own address — use the plain Send lane");
+  const start = Number(startingXlm);
+  if (!(start >= 1)) throw new Error("activation needs at least 1 XLM as the new account's base reserve — the network refuses anything lower");
+  const list = (Array.isArray(assets) ? assets : []).map(normCode).filter(c => c && c !== "XLM");
+  for (const c of list) if (!ASSETS[c]) throw new Error(`unknown activation asset "${c}" — PESA, PUSD, USDC, USDT or XLM`);
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — activation refused to sign blind; try again in a moment");
+  const destRes = await fetch(`${HORIZON}/accounts/${dest}`).catch(() => null);
+  const exists = !!(destRes && destRes.status === 200);
+  let haveTrusted = new Set();
+  if (exists) {
+    const acc = await destRes.json();
+    for (const b of acc.balances ?? []) if (b.asset_code) haveTrusted.add(b.asset_code + ":" + b.asset_issuer);
+  }
+  const ops = [{ kind: "beginSponsor", sponsored: dest }];
+  if (!exists) ops.push({ kind: "createAccount", destination: dest, amount: start.toFixed(7) });
+  const wantTrust = [];
+  for (const c of list) {
+    const a = assetForCode(c);
+    const key = a.code + ":" + encodeGAddress(a.issuer32);
+    if (haveTrusted.has(key)) continue;
+    wantTrust.push(c);
+    ops.push({ kind: "changeTrust", asset: a, limit: MAX_LIMIT, src: dest });
+  }
+  ops.push({ kind: "endSponsor", src: dest });
+  for (const c of list) {
+    const amt = Number(amounts?.[c] ?? 0);
+    if (amt > 0) ops.push({ kind: "payment", destination: dest, asset: assetForCode(c), amount: String(amt) });
+  }
+  if (exists && wantTrust.length === 0 && !list.some(c => Number(amounts?.[c] ?? 0) > 0))
+    throw new Error(`${dest.slice(0, 8)}… is already active with those trustlines — use the plain Send lane`);
+  const sponsored = wantTrust.length;
+  const feeXlm = stroopsToXlm(BASE_FEE_STROOPS * ops.length);
+  const needXlm = (exists ? 0 : start) + 0.5 * sponsored + feeXlm;
+  if (snap.spendableXlm < needXlm) throw new Error(`activation needs ≈${needXlm.toFixed(4)} XLM spendable (base reserve${sponsored ? ` + ${sponsored}×0.5 sponsored trustline reserve` : ""} + fees) — your spendable XLM is ${snap.spendableXlm.toFixed(4)}`);
+  for (const c of list) {
+    const amt = Number(amounts?.[c] ?? 0);
+    if (!(amt > 0)) continue;
+    const a = assetForCode(c);
+    if (sessionIsIssuer(a)) continue;
+    const held = (snap.balances.get(a.code) ?? 0) - (snap.liab.get(a.code)?.selling ?? 0);
+    if (held < amt) throw new Error(`your ${a.code} balance is ${held.toFixed(7)} spendable — you tried to deliver ${amt}`);
+  }
+  return executeOps(ops, memoText || "ACTIVATE", BASE_FEE_STROOPS, snap);
 }
 
 /* ---------------- staking (escrow + memo discipline) ---------------- */
