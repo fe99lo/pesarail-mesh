@@ -171,7 +171,7 @@
       <a href="#reserves">Reserves</a>
       <a href="#liquidity">Liquidity</a>
       <a href="#oversight">Officials' desk</a>
-      <a href="verify/">Verify records</a>
+      <a href="verify.html">Verify records</a>
       <a href="ton/">TON Bridge</a>
     </nav>
   </div>
@@ -186,7 +186,7 @@
       <a class="btn primary" href="wallet/">Create a free wallet</a>
       <a class="btn ghost" href="#banks">For banks &amp; institutions</a>
       <a class="btn ghost" href="#oversight">Officials: start here</a>
-      <a class="btn ghost" href="verify/">Verify the records</a>
+      <a class="btn ghost" href="verify.html">Verify the records</a>
     </div>
 
     <div class="strip" id="live-strip">
@@ -199,7 +199,7 @@
       <div class="stat"><div class="v" id="st-cov-chain">…</div><div class="k">Coverage vs pUSD in circulation on-chain — over-collateralised, 2.5% risk buffer on top</div><span class="src">attestation feed</span></div>
       <div class="stat"><div class="v" id="st-cov-all">…</div><div class="k">Coverage vs all recorded sources — the itemized gap is published until it is zero</div><span class="src">attestation feed</span></div>
     </div>
-    <p class="meta">In plain words: <b>attestation</b> is the monthly signed snapshot of the money held in bank accounts behind pUSD; <b>on-chain</b> is what the public Stellar ledger shows at this minute. Both are open records anyone can open — and both are sealed against tampering with a quantum-resistant digital seal (<a href="verify/">check it yourself</a>).</p>
+    <p class="meta">In plain words: <b>attestation</b> is the monthly signed snapshot of the money held in bank accounts behind pUSD; <b>on-chain</b> is what the public Stellar ledger shows at this minute. Both are open records anyone can open — and both are sealed against tampering with a quantum-resistant digital seal (<a href="verify.html">check it yourself</a>).</p>
     <noscript><p class="meta">JavaScript is required for live figures. The raw attestation snapshot is at <a href="data/attestation.json">data/attestation.json</a>.</p></noscript>
   </div>
 </div>
@@ -404,7 +404,7 @@
         <tr>
           <td><b>6 · Records and where they come from</b></td>
           <td>Every number on this page is loaded from a published public record, in front of you, as you read. All records are sealed with a <b>quantum-resistant digital seal</b>: anyone can re-check, in their own browser in one click, that no record has been altered since sealing. Where a figure is still compiled by us rather than confirmed by a third party, it is labelled that way — not dressed up.</td>
-          <td><a href="verify/">Verify the records yourself &#8599;</a> · <a href="#developers">Public data feeds &#8599;</a></td>
+          <td><a href="verify.html">Verify the records yourself &#8599;</a> · <a href="#developers">Public data feeds &#8599;</a></td>
         </tr>
       </tbody>
     </table>
@@ -413,7 +413,7 @@
     <ul class="feat">
       <li><span class="chk">1</span><span><b>Open the December 2026 sealed snapshot.</b> Every backing, supply and coverage figure on this page comes from <a href="data/attestation.json">data/attestation.json</a> — and this page reads that file live, so the numbers cannot drift from the record.</span></li>
       <li><span class="chk">2</span><span><b>Open the pUSD issuer account on a public explorer.</b> <a href="https://stellar.expert/explorer/public/account/GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC" target="_blank" rel="noopener">stellar.expert &#8599;</a> shows every mint, burn and movement with timestamps. Compare the total with the snapshot — they should match.</span></li>
-      <li><span class="chk">3</span><span><b>Verify the seals in your own browser.</b> Open <a href="verify/">the verification page &#8599;</a> and press one button: it re-computes every record's fingerprint and checks the quantum-resistant seal chain — if any record had been altered, it says so in plain words.</span></li>
+      <li><span class="chk">3</span><span><b>Verify the seals in your own browser.</b> Open <a href="verify.html">the verification page &#8599;</a> and press one button: it re-computes every record's fingerprint and checks the quantum-resistant seal chain — if any record had been altered, it says so in plain words.</span></li>
       <li><span class="chk">4</span><span><b>Hold every figure to its stated basis.</b> Public-ledger figures are independent; self-published figures are labelled as such until a bank or auditor signs. If a claim on this page has no record behind it, treat that claim as false and tell us.</span></li>
     </ul>
 
@@ -445,7 +445,7 @@
     <div class="eyebrow">Security and record integrity</div>
     <h2>Engineered to be audited — and sealed against tampering.</h2>
     <ul class="feat">
-      <li><span class="chk">&#10003;</span><span><b>Post-quantum record seals</b> — every public record is chained and sealed with hash-based signatures (the family standardized for the post-quantum era). One click re-verifies everything in your browser: <a href="verify/">verify &#8599;</a>.</span></li>
+      <li><span class="chk">&#10003;</span><span><b>Post-quantum record seals</b> — every public record is chained and sealed with hash-based signatures (the family standardized for the post-quantum era). One click re-verifies everything in your browser: <a href="verify.html">verify &#8599;</a>.</span></li>
       <li><span class="chk">&#10003;</span><span><b>Append-only chained audit log</b> — every state change carries an integrity hash; recomputation makes tampering evident.</span></li>
       <li><span class="chk">&#10003;</span><span><b>AES-256-GCM at-rest encryption</b> — operational credentials and wallet seeds are never stored in plaintext.</span></li>
       <li><span class="chk">&#10003;</span><span><b>Self-custody wallets</b> — key phrases are generated client-side and never leave the device. Every wallet on the rail is self-custodial; no customer key is ever held by us.</span></li>
@@ -516,7 +516,7 @@ console.log(prices.prices.find(p =&gt; p.symbol === 'pUSD').kes);  // pUSD in KE
       <p><a href="wallet/">Create a wallet — self-custody, in your browser</a></p>
       <p><a href="telegram-app/">The PESA App — wallet, buy, send, stake, history</a></p>
       <p><a href="games/">PesaRail Arcade — four full games, right in your browser</a></p>
-      <p><a href="verify/">Verify the records — one click, in your own browser</a></p>
+      <p><a href="verify.html">Verify the records — one click, in your own browser</a></p>
       <p><a href="#oversight">Officials' desk — plain answers with public records</a></p>
       <p><a href="#banks">For banks — the plug-in cross-FX framework</a></p>
       <p><a href="ton/">TON bridge — Telegram's chain to the corridor</a></p>

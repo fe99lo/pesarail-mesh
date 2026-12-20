@@ -94,7 +94,10 @@ const CFG = {
   autoTrust: /^(1|true)$/i.test(process.env.MM_AUTO_TRUST || "true"),
   priceDriftPct: Number(process.env.MM_PRICE_DRIFT_PCT || 0.4),   // re-price beyond this
   amountDriftPct: Number(process.env.MM_AMOUNT_DRIFT_PCT || 10),  // re-size beyond this
-  statePath: process.env.MM_STATE_PATH || "data/mm-state.json",
+  statePath: (() => {
+    const i = process.argv.indexOf("--state-path");
+    return (i >= 0 && process.argv[i + 1]) || process.env.MM_STATE_PATH || "data/mm-state.json";
+  })(),
 };
 
 /* ------------------------------------------------------------------ */
