@@ -53,6 +53,7 @@ const SEALED_FILES = [
   "data/activities.json",
   "data/book-audit.json",
   "data/attestation.json",
+  "data/reserve-events.json",
   "data/mm-state.json",
   "data/health.json",
   "data/partners.json",
@@ -188,7 +189,7 @@ function cmdSeal() {
   const prev = readJson(statePath());
   const prevOk = prev && prev.schema === "mesh.quantum/v1";
   const seq = prevOk ? prev.seq + 1 : 1;
-  const prevHead = prevOk ? prev.head : "00".repeat(32);
+  const prevHead = prevOk && prev.head ? prev.head : "00".repeat(32);
   const sealedAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 
   const { sealed, notes } = sealFileSet();

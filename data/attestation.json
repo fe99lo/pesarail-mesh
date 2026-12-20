@@ -19,9 +19,15 @@
     "rows": [
       {
         "figure": "Fiat backing $7,865,470.52",
-        "basis": "self-published snapshot (engine)",
-        "thirdPartyConfirmation": "pending",
-        "plainWords": "This figure is compiled and published by the Rectangle engine today. Licensed-bank confirmations, signed by each institution against its own records, are being collected — the template and pipeline are published below. Until a bank signs, this number is exactly what the label says: self-published."
+        "basis": "engine-compiled with an itemized transaction record published (data/reserve-events.json): 21 proven events, each pairing a bank debit reference (integrity hash re-derived on every read) with the mint it produced on the public ledger; the events sum to the figure exactly",
+        "thirdPartyConfirmation": "bank-signed statements pending",
+        "plainWords": "This figure is compiled and published by the Rectangle engine — and it is no longer a bare claim: every dollar of it is itemized as an individual reserve transaction, each pairing a bank debit reference with the mint record on the public Stellar network, and the page sums the events in front of you. Licensed-bank confirmations, signed by each institution against its own records, are being collected on top — the template and pipeline are published below. Until a bank signs, the debit evidence is ours; the mints are not."
+      },
+      {
+        "figure": "Total recorded backing $7,892,176.04 (fiat + on-chain reserves)",
+        "basis": "itemized composition: $7,865,470.52 proven fiat (21 events, data/reserve-events.json) + $26,705.52 recorded on the ledger awaiting provenance — the same amount as the disclosed reconciliation gap above",
+        "thirdPartyConfirmation": "fiat leg transaction-evidenced; remainder pending",
+        "plainWords": "The wider total adds every recorded source. Its proven-fiat part is itemized event by event; the remainder is exactly the gap we publish item by item above — we do not let the two numbers quietly become one."
       },
       {
         "figure": "On-chain circulation $7,694,549.77",

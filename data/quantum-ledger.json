@@ -1,7 +1,56 @@
 {
   "schema": "mesh.quantum/v1",
-  "seq": 0,
+  "seq": 2,
+  "sealedAt": "2026-12-20T21:24:03Z",
+  "alg": "lamport-ots/sha256 (post-quantum, hash-based)",
   "mode": "observe",
-  "note": "Genesis placeholder — the first seal runs in Actions (scripts/quantum-ledger.mjs). Until the sign shards (QUANTUM_SHARD_A ⊕ QUANTUM_SHARD_B, 2-of-2) are sealed as repo secrets and the genesis root (data/quantum-root.json) is created via --init, every seal publishes the chain + record hashes unsigned (observe mode), anchored by the public commit history.",
-  "sealed": []
+  "prevHead": "dcb75e6b3bb66003c8b68d383b66b7462776210ecaa4779bf6ea3985593d05cd",
+  "head": "1abde23df38962b07be860892340dd08dde5db5c12820f29c867fad5f3babf29",
+  "sha512Head": "0a05de9c15d70bda34a50a619775653e3f1ccca3489cc12de8c5e09e60503a579d8224a06680a62cdf14621f5b4ce7686bab5d964dbb21e817eec21d17c8448a",
+  "filesSig": "[\"998f631ce45fa9d11aac46acc972fccba6543a6ad0c2fa274416c57a5f60fa86\",\"35a483fdc5c3d3453d6512b33deaec5076b580e3f130f8fc5c09bd95059f67e4\",\"c4b028bc432f1d5260901f40c0f1d4f6acec8a6dea310fb2d9aee5dc438fb1e7\",\"ec6bc1f7eda581fe4009410054e1553edf6f41eb79821727e79e32dd9c9f67fb\",\"a5ac5dffc7039c3274927dbc8c63410000322bf3d0d9a474abc27f38e290cdbd\",\"73c587d29992133b19aefd5144746ac9f0e99c770c5f184e46a181970a7668a3\",\"04b4d8e1dc23dc076d32f9a0aff182e7abac30a922a63f264bf483d144708d56\",\"8fa0844ed916e9fc1e68ddd2757deebc1baf3f7199b48834836029b70290512c\"]",
+  "sealed": [
+    {
+      "path": "data/prices.json",
+      "sha256": "998f631ce45fa9d11aac46acc972fccba6543a6ad0c2fa274416c57a5f60fa86",
+      "bytes": 2698
+    },
+    {
+      "path": "data/activities.json",
+      "sha256": "35a483fdc5c3d3453d6512b33deaec5076b580e3f130f8fc5c09bd95059f67e4",
+      "bytes": 7142
+    },
+    {
+      "path": "data/book-audit.json",
+      "sha256": "c4b028bc432f1d5260901f40c0f1d4f6acec8a6dea310fb2d9aee5dc438fb1e7",
+      "bytes": 5146
+    },
+    {
+      "path": "data/attestation.json",
+      "sha256": "ec6bc1f7eda581fe4009410054e1553edf6f41eb79821727e79e32dd9c9f67fb",
+      "bytes": 7557
+    },
+    {
+      "path": "data/reserve-events.json",
+      "sha256": "a5ac5dffc7039c3274927dbc8c63410000322bf3d0d9a474abc27f38e290cdbd",
+      "bytes": 23452
+    },
+    {
+      "path": "data/mm-state.json",
+      "sha256": "73c587d29992133b19aefd5144746ac9f0e99c770c5f184e46a181970a7668a3",
+      "bytes": 9615
+    },
+    {
+      "path": "data/health.json",
+      "sha256": "04b4d8e1dc23dc076d32f9a0aff182e7abac30a922a63f264bf483d144708d56",
+      "bytes": 475
+    },
+    {
+      "path": "data/partners.json",
+      "sha256": "8fa0844ed916e9fc1e68ddd2757deebc1baf3f7199b48834836029b70290512c",
+      "bytes": 4013
+    }
+  ],
+  "notes": [
+    "observe mode — sign shards not sealed (QUANTUM_SHARD_A/B): chain + hashes published, signature withheld; git commit history anchors the heads"
+  ]
 }

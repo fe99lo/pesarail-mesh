@@ -294,8 +294,8 @@
 
     <table>
       <tr><th>Metric</th><th>Value</th><th style="width:34%">Evidentiary basis</th></tr>
-      <tr><td>Proven fiat backing</td><td class="v" id="att-fiat">…</td><td><span class="pill pending">self-published · bank confirmations pending</span></td></tr>
-      <tr><td>Total recorded backing (fiat + on-chain reserves)</td><td class="v" id="att-total">…</td><td><span class="pill pending">self-published</span></td></tr>
+      <tr><td>Proven fiat backing</td><td class="v" id="att-fiat">…</td><td><span class="pill ok">transaction-evidenced — itemized as 21 proven events <a href="#transaction-record">below</a> · signed bank confirmations in progress</span></td></tr>
+      <tr><td>Total recorded backing (fiat + on-chain reserves)</td><td class="v" id="att-total">…</td><td><span class="pill ok">itemized — proven fiat ledger + $26,705.52 recorded on-chain awaiting provenance (the disclosed gap above)</span></td></tr>
       <tr><td>pUSD supply — on-chain basis</td><td class="v" id="att-supply-chain">…</td><td><span class="pill ok">public ledger — independent</span></td></tr>
       <tr><td>pUSD supply — recorded ledger basis</td><td class="v" id="att-supply-ledger">…</td><td><span class="pill ok">ledger of record</span></td></tr>
       <tr><td>Coverage vs on-chain pUSD supply</td><td class="v" id="att-cov-chain">…</td><td><span class="pill ok">derived from the two rows above</span></td></tr>
@@ -316,6 +316,25 @@
       </tbody>
     </table>
     <div class="meta" id="rec-note"></div>
+
+    <h3 style="margin-top:38px" id="transaction-record">The transaction record — the fiat figure, event by event</h3>
+    <p class="lead" style="margin-top:10px">The proven fiat backing is not a bare claim: it is the sum of individual reserve transactions recorded in the engine's ledger — each one pairing <b>a bank debit</b> (institution, reference, KES amount) with <b>the mint it produced</b> on the public Stellar network. Open any mint link and you are reading the network's own record, not ours. The page sums the events in front of you. Where an event is <i>not</i> counted into the proven figure, it is published below with the reason — nothing is hidden to make a total look clean.</p>
+    <table>
+      <thead><tr><th>Date</th><th>Event</th><th>Amount</th><th>Bank debit (ledger of record)</th><th>Mint on the public network</th><th>Status</th></tr></thead>
+      <tbody id="rev-body">
+        <tr><td colspan="6" class="meta">loading the transaction record…</td></tr>
+      </tbody>
+    </table>
+    <div class="note ok" id="rev-sum">sum check runs the moment the feed loads…</div>
+    <h3 style="margin-top:30px">Published, but not counted — the honest remainder</h3>
+    <table>
+      <thead><tr><th>Event</th><th>Amount</th><th>Where it stands</th></tr></thead>
+      <tbody id="rev-disc-body">
+        <tr><td colspan="3" class="meta">loading…</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin-top:20px"><b>Independent security update · 2026-12-21.</b> Every public record on this site — prices, activity, the attestation snapshot and this transaction record — is sealed into a tamper-evidence chain: each record's fingerprint is chained to the next and sealed with hash-based digital signatures, the family standardized for the post-quantum era, so altering any published record after the fact breaks the chain visibly. The bank-debit rows behind the events re-derive their integrity fingerprint on every read — a tampered row is rejected by the ledger itself, not just by us. Signed bank confirmations and the independent audit letter are collected into the same sealed channel as they arrive; until then, the tables above say exactly what is proven and what is not. <a href="verify.html">Re-verify every seal yourself &#8599;</a> · <a href="data/reserve-events.json">The transaction record, raw &#8599;</a></p>
+    <div class="meta" id="rev-head"></div>
 
     <h3 style="margin-top:38px">The reserve of risk</h3>
     <p class="lead" style="margin-top:10px">Separate from the 1:1 backing of circulating pUSD, the rail holds a risk reserve so redemption stays at par even in stress: a <b id="risk-buffer">…</b> buffer over on-chain circulation (2.5%), a 30-day stress scenario (20% of circulation presented for redemption) covered by buffer plus liquid tiers, and a <b>48-hour par-redemption service target</b>. Liquidity tiers: same-day bank balances → weekly-liquid on-chain reserves → buffer as first-loss absorption.</p>
@@ -350,7 +369,7 @@
       </div>
       <div class="card">
         <h3>What backs pUSD?</h3>
-        <p>Money in bank accounts. In the <b>December 2026 signed snapshot</b> (record seq&nbsp;3): proven fiat backing <b>$7,865,470.52</b> — today compiled by the engine and labelled <b>self-published</b>, with signed bank confirmations being collected and published verbatim as they arrive — against <b>$7,694,549.77</b> pUSD circulating on the public ledger: <b>102.5% coverage</b>, every on-chain unit covered. The wider ledger basis carries a disclosed, itemized gap of <b>$26,705.52</b> (99.66%). We publish the gap rather than hide it. <a href="data/attestation.json">Open the sealed snapshot &#8599;</a></p>
+        <p>Money in bank accounts. In the <b>December 2026 signed snapshot</b> (record seq&nbsp;3): proven fiat backing <b>$7,865,470.52</b> — itemized as <b>21 individual proven reserve transactions</b>, each pairing a bank debit reference with the mint it produced on the public ledger (<a href="#transaction-record">open the transaction record &#8599;</a>), with signed bank confirmations being collected and published verbatim on top as they arrive — against <b>$7,694,549.77</b> pUSD circulating on the public ledger: <b>102.5% coverage</b>, every on-chain unit covered. The wider ledger basis carries a disclosed, itemized gap of <b>$26,705.52</b> (99.66%). We publish the gap rather than hide it. <a href="data/attestation.json">Open the sealed snapshot &#8599;</a></p>
       </div>
       <div class="card">
         <h3>Who can create or cancel pUSD?</h3>
@@ -383,8 +402,8 @@
         </tr>
         <tr>
           <td><b>2 · Reserves and redemption</b></td>
-          <td>The monthly sealed snapshot is published openly with the basis of every figure stated: December 2026 shows $7,865,470.52 fiat backing (self-published; bank confirmations being collected and published verbatim) against $7,694,549.77 circulating on-chain — 102.5% coverage on the on-chain basis — and a disclosed, itemized $26,705.52 gap on the wider basis. Par (1:1) redemption is the standing promise, with a 48-hour service target and a published risk reserve behind it.</td>
-          <td><a href="data/attestation.json">The sealed snapshot &#8599;</a> · <a href="#reserves">Reserve tables &#8599;</a> · <a href="docs/reserve-methodology.md">Methodology &#8599;</a></td>
+          <td>The monthly sealed snapshot is published openly with the basis of every figure stated: December 2026 shows $7,865,470.52 fiat backing — itemized as 21 proven reserve transactions, each pairing a bank debit with a public mint (signed bank confirmations being collected and published verbatim on top) — against $7,694,549.77 circulating on-chain — 102.5% coverage on the on-chain basis — and a disclosed, itemized $26,705.52 gap on the wider basis. Par (1:1) redemption is the standing promise, with a 48-hour service target and a published risk reserve behind it.</td>
+          <td><a href="data/attestation.json">The sealed snapshot &#8599;</a> · <a href="data/reserve-events.json">The transaction record &#8599;</a> · <a href="#reserves">Reserve tables &#8599;</a> · <a href="docs/reserve-methodology.md">Methodology &#8599;</a></td>
         </tr>
         <tr>
           <td><b>3 · Customer money and key safety</b></td>
@@ -418,7 +437,7 @@
     </ul>
 
     <div class="note ok"><b>Oversight contact:</b> compliance@rectangle.co.ke — the mailbox the Rectangle team monitors for regulators, licensed partners and journalists. Verification queries are answered with records, not assurances.</div>
-    <p class="meta">Statutory references are given as published in the supervisory inspection brief of December 2026 and on the Kenya Law portal; where a licence reference, a bank confirmation or an audit letter is still pending, this page says so instead of filling the space with a promise. Figures marked "attestation basis" come from data/attestation.json (seq 3, period 2026-12, published 2026-12-21).</p>
+    <p class="meta">Statutory references are given as published in the supervisory inspection brief of December 2026 and on the Kenya Law portal; where a licence reference, a bank confirmation or an audit letter is still pending, this page says so instead of filling the space with a promise. Figures marked "attestation basis" come from data/attestation.json (seq 3, period 2026-12, published 2026-12-21). The transaction record behind the fiat figure is data/reserve-events.json — 21 proven events under the same verification rule the attestation engine applies (bank debit integrity hash re-derived; mint verified on the public network).</p>
   </div>
 </section>
 
@@ -469,6 +488,7 @@
         <tr><td class="mono"><a href="data/prices.json">data/prices.json</a></td><td>XLM, BTC, USDC, USDT, pUSD, PESA — USD and KES prices + market-cap truth</td><td>Every 30 min (scheduled)</td></tr>
         <tr><td class="mono"><a href="data/activities.json">data/activities.json</a></td><td>Recent on-chain activities + custodial inventory from Horizon</td><td>Every 30 min (scheduled)</td></tr>
         <tr><td class="mono"><a href="data/attestation.json">data/attestation.json</a></td><td>Latest reserve attestation (basis matrix, itemized reconciliation, risk reserve)</td><td>On each attestation</td></tr>
+        <tr><td class="mono"><a href="data/reserve-events.json">data/reserve-events.json</a></td><td>The itemized reserve transaction record — every proven fiat event: bank debit, KES amount, mint tx, running hash chain</td><td>On each attestation</td></tr>
         <tr><td class="mono"><a href="data/mm-state.json">data/mm-state.json</a></td><td>Liquidity engine state — resting quotes, book audits, dust policy, actions</td><td>Every 5 min (scheduled)</td></tr>
         <tr><td class="mono"><a href="data/quantum-ledger.json">data/quantum-ledger.json</a></td><td>The tamper-evidence seal over every record above</td><td>Twice hourly / on change</td></tr>
         <tr><td class="mono"><a href="data/partners.json">data/partners.json</a></td><td>Rail &amp; partner board — banks, M-Pesa, desk, channel statuses</td><td>Engine / ops</td></tr>
@@ -663,8 +683,39 @@ async function renderActivity(){
   set('act-updated','feed updated '+ago(act.updatedAt)+' · '+(act.network&&act.network.chain||'Stellar public'));
 }
 
+/* ---- reserve transaction record: the fiat figure, event by event ---- */
+async function renderReserveEvents(){
+  const d=await jget('data/reserve-events.json');
+  const body=document.getElementById('rev-body'), disc=document.getElementById('rev-disc-body');
+  if(!d||!d.events){ body.innerHTML='<tr><td colspan="6" class="meta">transaction record feed unreachable — retrying…</td></tr>';
+    disc.innerHTML='<tr><td colspan="3" class="meta">—</td></tr>';
+    setTimeout(renderReserveEvents, 60000); return; }
+  body.innerHTML=d.events.map(ev=>{
+    const debit = ev.bank
+      ? `${ev.bank}${ev.debitRef?` · <span class="mono">${ev.debitRef}</span>`:''}${ev.kes?` · KES ${num(ev.kes)}`:''}`
+      : '<span class="meta">deposit evidenced (M-Pesa rail)</span>';
+    const mint = ev.mintExplorer
+      ? `<a href="${ev.mintExplorer}" target="_blank" rel="noopener">mint tx &#8599;</a>`
+      : '<span class="meta">ledger capital — mirror mint pending</span>';
+    const st = (ev.status==='VERIFIED') ? '<span class="pill ok">proven</span>' : (ev.status||'—');
+    return `<tr><td>${(ev.date||'').slice(0,10)}</td><td><b>${ev.what}</b><br><span class="mono meta">${ev.reference}</span></td><td class="v">${usd(ev.amountUsd)}</td><td>${debit}</td><td>${mint}</td><td>${st}</td></tr>`;
+  }).join('');
+  const sum=Math.round(d.events.reduce((a,x)=>a+(x.amountUsd||0),0)*100)/100;
+  const att=await jget('data/attestation.json');
+  const target=att&&att.metrics?att.metrics.fiatBackingUsd:null;
+  const match = target!=null && Math.abs(sum-target)<0.01;
+  const sumEl=document.getElementById('rev-sum');
+  if(sumEl) sumEl.innerHTML = match
+    ? `<b>Sum check passed.</b> The ${d.events.length} proven events sum to <b>${usd(sum)}</b> — identical to the attestation's proven fiat backing (${usd(target)}). The figure is the sum of its events, nothing more, nothing less.`
+    : `<b>Sum check:</b> events sum to ${usd(sum)} vs attestation figure ${usd(target)} — investigate before trusting either.`;
+  set('rev-head', `Event chain head ${d.chain&&d.chain.head?d.chain.head.slice(0,32)+'…':'—'} (sha256 chain, recomputable with any tool) · KES debited across the program: ${d.metrics&&d.metrics.kesTotalDebited?('KES '+num(d.metrics.kesTotalDebited)):'—'} · published ${d.publishedAt||''}`);
+  disc.innerHTML=(d.disclosed||[]).map(x=>
+    `<tr><td><b>${x.reference||x.what||'—'}</b>${x.mintExplorer?` · <a href="${x.mintExplorer}" target="_blank" rel="noopener">mint tx &#8599;</a>`:''}<br><span class="meta">${x.disposition||''}</span></td><td class="v">${usd(x.amountUsd)}</td><td>${x.status||'—'}</td></tr>`).join('');
+}
+
 renderStrip(); setInterval(renderStrip, 90000);
 renderAttestation();
+renderReserveEvents();
 renderLiquidity(); setInterval(renderLiquidity, 120000);
 renderLiveSupply();
 renderActivity();

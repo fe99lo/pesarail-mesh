@@ -75,7 +75,7 @@
     <li><b>3 · Check the seal itself.</b> The ledger's head (a fingerprint of all fingerprints together) carries a quantum-resistant signature, and the signing key must match the commitment published one seal earlier — so no one can swap in a different key.</li>
   </ul>
 
-  <div class="note"><b>Run it offline.</b> The verification logic ships with this page — no external library, no server-side check, nothing phoned home. A technical reviewer can read the verifier in the site's own code (<span style="font-family:ui-monospace">js/mesh/quantum.js</span>) and the signing engine (<span style="font-family:ui-monospace">scripts/quantum-ledger.mjs</span>) in the public source channel.</div>
+  <div class="note"><b>Run it offline.</b> The verification logic ships with this page — no external library, nothing phoned home. A technical reviewer can read the verifier in the site's own code (<span style="font-family:ui-monospace">js/mesh/quantum.js</span>) and the signing engine (<span style="font-family:ui-monospace">scripts/quantum-ledger.mjs</span>) in the public source channel.</div>
 
   <p class="meta">Algorithm: Lamport one-time signature over SHA-256 with per-sequence key evolution · chain head also carried as SHA-512 · genesis root: <a href="data/quantum-root.json">data/quantum-root.json</a> · sealed ledger: <a href="data/quantum-ledger.json">data/quantum-ledger.json</a></p>
 </div>

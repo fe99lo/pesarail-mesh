@@ -102,10 +102,16 @@ closed; the miniapp works standalone regardless.
   `GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M` (locked, `AUTH_IMMUTABLE`).
 - Custodial treasury account
   `GDGMXKVUWJ5Y57CVPT72S7NUN4ASOS72YGTFZDV5DNNVCOBVJCXITTYI`.
-- Latest attestation **seq 2, period 2026-12**, `chainVerified: true`:
+- Latest attestation **seq 3, period 2026-12**, `chainVerified: true` (v2: basis matrix,
+  itemized reconciliation, risk reserve, bank-confirmation pipeline):
   proven fiat backing **$7,865,470.52**, on-chain circulation **7,694,549.77 pUSD**
   (coverage 102.5% on-chain; 99.66% against the full recorded ledger — the ~$26.7k
   reconciliation gap is disclosed, not hidden).
+- **The fiat figure is itemized**: `data/reserve-events.json` publishes the
+  transaction record behind it — 21 proven events, each pairing a bank debit
+  reference (integrity hash re-derived on every read) with the mint it produced
+  on the public Stellar ledger; the events sum to the figure exactly, and the
+  record itself sits inside the quantum seal.
 
 ## Custom domain — rectangle.co.ke (configured, DNS pending)
 
