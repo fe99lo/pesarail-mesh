@@ -1,0 +1,7 @@
+{
+  "schema": "mesh.quantum/v1",
+  "seq": 0,
+  "mode": "observe",
+  "note": "Genesis placeholder — the first seal runs in Actions (scripts/quantum-ledger.mjs). Until the sign shards (QUANTUM_SHARD_A ⊕ QUANTUM_SHARD_B, 2-of-2) are sealed as repo secrets and the genesis root (data/quantum-root.json) is created via --init, every seal publishes the chain + record hashes unsigned (observe mode), anchored by the public commit history.",
+  "sealed": []
+}

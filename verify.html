@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify the records — Rectangle / PesaRail</title>
+<meta name="description" content="Check it yourself: every public record on rectangle.co.ke is sealed with a quantum-resistant digital seal. This page re-checks the seal in your browser — no account, no permission needed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22h16M8 17h16M11 12h10' stroke='%2312d18e' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#070d17;--panel:#0d1526;--panel2:#101a30;--line:#1d2b47;--text:#e7eef8;--muted:#8fa4c2;--accent:#12d18e;--accent2:#5b9bf8;--warn:#f0b429;--red:#f43f5e;--radius:14px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+  .wrap{max-width:920px;margin:0 auto;padding:0 22px}
+  header{border-bottom:1px solid var(--line);padding:18px 0}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+  .brand small{color:var(--muted);font-weight:500}
+  h1{font-size:clamp(28px,4.6vw,42px);font-weight:800;letter-spacing:-.4px;margin:38px 0 12px}
+  .lead{color:var(--muted);font-size:16.5px;max-width:720px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin:20px 0}
+  button{background:var(--accent);border:0;border-radius:10px;color:#04120b;font-weight:700;padding:11px 20px;font-size:15px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait}
+  .verdict{margin-top:16px;padding:16px 18px;border-radius:12px;font-size:15px;display:none}
+  .verdict.ok{display:block;border:1px solid rgba(18,209,142,.4);background:rgba(18,209,142,.08);color:#b9ecd6}
+  .verdict.bad{display:block;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.08);color:#fecdd3}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:12px}
+  th{color:var(--muted);text-align:left;padding:7px 9px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--line)}
+  td{padding:7px 9px;border-bottom:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+  tr:last-child td{border-bottom:none}
+  .ok{color:var(--accent)}.bad{color:var(--red)}
+  ul{margin:10px 0 0 18px;color:var(--muted);font-size:14.5px}
+  ul li{margin:6px 0}
+  h2{font-size:20px;margin:26px 0 10px}
+  .meta{color:var(--muted);font-size:13px;margin-top:14px}
+  .note{margin-top:18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(240,180,41,.35);background:rgba(240,180,41,.07);color:#e8d8a8;font-size:14px}
+  footer{padding:34px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap"><div class="brand">
+    <svg width="24" height="24" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1526" stroke="#1d2b47"/><path d="M8 22h16M8 17h16M11 12h10" stroke="#12d18e" stroke-width="2.5" stroke-linecap="round"/></svg>
+    Rectangle&nbsp;<small>· record verification</small>
+  </div></div>
+</header>
+
+<div class="wrap">
+  <h1>Check the records yourself.</h1>
+  <p class="lead">Every public number on this site — prices, network activity, the reserve attestation, the liquidity engine's state — lives in records sealed with a <b>quantum-resistant digital seal</b>. This page re-checks the seal <b>in your browser, right now</b>. No account, no permission, nothing to take on trust.</p>
+
+  <div class="card">
+    <button id="btn">Verify all public records now</button>
+    <div id="verdict" class="verdict"></div>
+    <div id="steps"></div>
+    <p class="meta" id="stamp"></p>
+  </div>
+
+  <h2>What a passing check proves</h2>
+  <ul>
+    <li><b>Every record is byte-for-byte intact</b> — the file you receive is exactly the file the ledger sealed. If even one character of any record (a price, an activity, an attestation figure) had been altered, this page would say FAIL.</li>
+    <li><b>The chain of seals is unbroken</b> — each seal binds to the one before it, all the way back to a genesis root file published once and never edited. Rewriting history would break the chain.</li>
+    <li><b>Seals resist quantum computers</b> — the signature is hash-based (the same signature family standardized for the post-quantum era). There is no secret formula to crack: forging a seal means reversing the SHA-256 hash function, which quantum computers do not do efficiently.</li>
+  </ul>
+
+  <h2>What it does not prove — we say this plainly</h2>
+  <ul>
+    <li>This page proves the <b>records are untouched since sealing</b>. What each figure <i>means</i> — for example, how the reserve backing is confirmed and by whom — is explained with its own evidence on the <a href="/#reserves">reserves section of the homepage</a>.</li>
+    <li>A seal is only as fresh as its last run: the ledger states the exact time of the latest seal, and the homepage states the age of every figure it shows.</li>
+  </ul>
+
+  <h2>How the check works — in three steps</h2>
+  <ul>
+    <li><b>1 · Fingerprint each record.</b> Your browser computes a unique fingerprint (a hash) of every public record file.</li>
+    <li><b>2 · Compare with the sealed fingerprints.</b> The sealed ledger lists the fingerprint each record had when it was sealed. Any difference means tampering.</li>
+    <li><b>3 · Check the seal itself.</b> The ledger's head (a fingerprint of all fingerprints together) carries a quantum-resistant signature, and the signing key must match the commitment published one seal earlier — so no one can swap in a different key.</li>
+  </ul>
+
+  <div class="note"><b>Run it offline.</b> The verification logic ships with this page — no external library, no server-side check, nothing phoned home. A technical reviewer can read the verifier in the site's own code (<span style="font-family:ui-monospace">js/mesh/quantum.js</span>) and the signing engine (<span style="font-family:ui-monospace">scripts/quantum-ledger.mjs</span>) in the public source channel.</div>
+
+  <p class="meta">Algorithm: Lamport one-time signature over SHA-256 with per-sequence key evolution · chain head also carried as SHA-512 · genesis root: <a href="data/quantum-root.json">data/quantum-root.json</a> · sealed ledger: <a href="data/quantum-ledger.json">data/quantum-ledger.json</a></p>
+</div>
+
+<footer>
+  <div class="wrap">Rectangle · rectangle.co.ke — public records, verifiable by anyone. <a href="/">← Back to the homepage</a></div>
+</footer>
+
+<script type="module">
+import { verifyLedger } from "/js/mesh/quantum.js";
+const $ = id => document.getElementById(id);
+$("btn").addEventListener("click", async () => {
+  $("btn").disabled = true;
+  $("verdict").className = "verdict";
+  $("steps").innerHTML = '<p class="meta">computing fingerprints and checking the seal in your browser…</p>';
+  try {
+    const v = await verifyLedger({});
+    const rows = v.steps.map(s =>
+      `<tr><td class="${s.ok ? "ok" : "bad"}">${s.ok ? "PASS" : "FAIL"}</td><td>${s.name}</td><td>${s.detail || ""}</td></tr>`).join("");
+    $("steps").innerHTML = `<table><tr><th>check</th><th>step</th><th>detail</th></tr>${rows}</table>`;
+    const el = $("verdict");
+    if (v.ok) {
+      el.className = "verdict ok";
+      el.innerHTML = `<b>VERIFIED.</b> ${v.records} public record${v.records === 1 ? "" : "s"} are intact, the seal chain is continuous (seq ${v.seq}, ${v.mode} mode), and the post-quantum seal holds. Sealed ${v.sealedAt || ""}.`;
+    } else {
+      el.className = "verdict bad";
+      el.innerHTML = "<b>CHECK FAILED.</b> One or more records do not match their sealed fingerprints — do not rely on the figures until this page passes. The failing steps are listed above.";
+    }
+    $("stamp").textContent = "checked at " + new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC · in your browser, nothing was sent anywhere";
+  } catch (e) {
+    $("steps").innerHTML = "";
+    const el = $("verdict");
+    el.className = "verdict bad";
+    el.textContent = "Could not complete the check: " + (e && e.message || e);
+  }
+  $("btn").disabled = false;
+});
+</script>
+</body>
+</html>

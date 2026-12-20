@@ -1,0 +1,89 @@
+name: quantum-seal
+# POST-QUANTUM TAMPER-EVIDENT RECORD SEALING.
+# Runs 5 minutes after each relay cycle (9,39 * * * *): hashes every public
+# record (prices, activities, book audit, attestation, mm-state, health,
+# partners), chains the hashes into the ledger head, and seals the head with
+# a hash-based (Lamport one-time, SHA-256) signature — the signature family
+# NIST standardized for the post-quantum era. Anyone can re-verify the whole
+# chain in a browser at /verify/ — no account, no permission.
+#
+# Modes:
+#   observe (default) — chain + record hashes published unsigned; the heads
+#     are anchored by the public commit history.
+#   live — both sign shards sealed (secrets QUANTUM_SHARD_A ⊕
+#     QUANTUM_SHARD_B, 2-of-2 like the keylayer), genesis root created once
+#     by --init (gate: repo variable QUANTUM_INIT = true), and every seal
+#     carries a signature with per-sequence key evolution.
+# The ledger proves itself (selftest) BEFORE it seals anything, and the
+# fresh seal is verified before it is committed. No record changes — no new
+# seal, no commit noise.
+
+on:
+  schedule:
+    - cron: "14,44 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quantum-seal
+  cancel-in-progress: true
+
+jobs:
+  seal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Selftest — the ledger must prove itself before it seals anything
+        run: node scripts/quantum-ledger.mjs --selftest
+
+      - name: Genesis root (first live run only, gated by the QUANTUM_INIT flag)
+        if: ${{ vars.QUANTUM_INIT == 'true' }}
+        env:
+          QUANTUM_SHARD_A: ${{ secrets.QUANTUM_SHARD_A }}
+          QUANTUM_SHARD_B: ${{ secrets.QUANTUM_SHARD_B }}
+        run: |
+          if [ ! -f data/quantum-root.json ] && [ -n "${QUANTUM_SHARD_A:-}" ] && [ -n "${QUANTUM_SHARD_B:-}" ]; then
+            node scripts/quantum-ledger.mjs --init
+            echo "Genesis root created. It is immutable from this point on."
+          else
+            echo "Root already present or shards absent — genesis skipped."
+          fi
+
+      - name: Seal the public records
+        env:
+          QUANTUM_SHARD_A: ${{ secrets.QUANTUM_SHARD_A }}
+          QUANTUM_SHARD_B: ${{ secrets.QUANTUM_SHARD_B }}
+        run: node scripts/quantum-ledger.mjs
+
+      - name: Verify the fresh seal before committing it
+        env:
+          QUANTUM_SHARD_A: ${{ secrets.QUANTUM_SHARD_A }}
+          QUANTUM_SHARD_B: ${{ secrets.QUANTUM_SHARD_B }}
+        run: node scripts/quantum-ledger.mjs --verify
+
+      - name: Commit the seal
+        run: |
+          git config user.name "pesarail-quantum"
+          git config user.email "quantum@users.noreply.github.com"
+          git add data/quantum-ledger.json data/quantum-root.json
+          if git diff --cached --quiet; then
+            echo "No changes to the seal."
+          else
+            git commit -m "quantum-seal: $(date -u +%FT%TZ)"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then exit 0; fi
+              echo "push raced — retry $i after rebase"
+              sleep 10
+            done
+            exit 1
+          fi
