@@ -508,6 +508,32 @@ def _book_pair(base_code, base_issuer, counter_code):
         return [], []
 
 
+def policy_verdict(best_ask, best_bid, ask_depth_counter, bid_depth_counter,
+                   policy=None):
+    """The two-sided verdict for one pair — the Python mirror of
+    ops/cpp/book-policy.cpp auditPair. Pure: no network, no clock."""
+    p = policy or {"minLevelNotional": 0.1, "minDepthCounter": 5.0, "maxSpreadPct": 10.0}
+    if best_ask is not None and best_bid is not None and best_bid >= best_ask:
+        return {"health": "CROSSED", "note": "book is crossed (best bid >= best ask) — never quote into it"}
+    no_ask = best_ask is None or ask_depth_counter < p["minLevelNotional"]
+    no_bid = best_bid is None or bid_depth_counter < p["minLevelNotional"]
+    if no_ask or no_bid:
+        side = "both" if no_ask and no_bid else ("ask" if no_ask else "bid")
+        return {"health": "ONE_SIDED",
+                "note": f"no tradeable {side} depth — selling market into the missing side is a dust trap"}
+    mid = (best_ask + best_bid) / 2.0
+    spread = (best_ask - best_bid) / mid * 100.0
+    if spread > p["maxSpreadPct"]:
+        return {"health": "DUST_TRAP", "spreadPct": round(spread, 2),
+                "note": "spread beyond policy — the side a user hits is dust-class"}
+    if bid_depth_counter < p["minDepthCounter"] or ask_depth_counter < p["minDepthCounter"]:
+        which = "bid" if bid_depth_counter < p["minDepthCounter"] else "ask"
+        return {"health": "THIN", "spreadPct": round(spread, 2),
+                "note": f"two-sided but the {which} side is thin — impact warnings mandatory"}
+    return {"health": "HEALTHY", "spreadPct": round(spread, 2),
+            "note": "two-sided market within policy"}
+
+
 def build_book_audit(prices_doc):
     """data/book-audit.json — the public, key-free view of the AMM.
 
@@ -632,6 +658,36 @@ def build_book_audit(prices_doc):
     else:
         audit["marketCap"] = {"marketCapUsd": None, "basis": None,
                               "explorerWarning": "no honest price basis right now - market cap withheld"}
+
+    # --- the four-area trading-policy verdicts (v2, mirrors book-policy.cpp) ---
+    # Same finance-reviewed thresholds as ops/cpp/book-policy.cpp: the C++ is
+    # the spec, this mirror must agree (see book-policy-tests.cpp).
+    POLICY = {
+        "minSanePx": 0.01, "minLevelNotional": 0.1, "minDepthCounter": 5.0,
+        "maxSpreadPct": 10.0, "bandLow": 0.5, "bandHigh": 2.0, "artifactPx": 2100000000.0,
+    }
+
+    def _verdict(key):
+        b = audit["books"].get(key) or {}
+        ask, bid = b.get("bestAsk"), b.get("bestBid")
+        ask_d = float(b.get("askDepthBase") or 0) * (float(ask or 0)) if ask else 0.0
+        # bidDepthBase in v1 is counter units of the TOP level; v1 stored the
+        # top-level counter size — keep the same convention for the depth check
+        bid_d = float(b.get("bidDepthCounter") or 0) if bid else 0.0
+        return policy_verdict(ask, bid, ask_d, bid_d, POLICY)
+
+    audit["schema"] = "mesh.bookaudit/v2"
+    audit["policy"] = POLICY
+    audit["verdicts"] = {}
+    for key in audit["books"]:
+        audit["verdicts"][key] = _verdict(key)
+    audit["tradingPolicy"] = {
+        "routing": "direction-aware smart routing — strict-send vs strict-receive vs the five rails pools, elected by realized value after dust filters (js/mesh/routing.js)",
+        "guardrails": "every quote passes dust/impact/spread assessment before the UI shows a figure (js/mesh/guardrails.js)",
+        "pools": "the five rails pools: XLM/PESA, PESA/PUSD, USDC/PUSD, PESA/USDC, PESA/USDT0 — constant-product depth on both sides (js/mesh/pools.js)",
+        "marketMaking": "resting bid/ask planner with min-notional dust veto, spread floor, budget caps, knife guard (ops/cpp/book-policy.cpp planQuotes)",
+        "note": "the C++ kernel ops/cpp/book-policy.cpp is the spec; mirrors (relay.py, live.js, guardrails.js) must agree — if they disagree the C++ wins",
+    }
     return audit
 
 
@@ -666,6 +722,17 @@ def _selftest():
     assert abs(e["fdvUsd"] - 0.76079 * 0.114 * 100_000_000) < 1.0
     # pUSD hard peg, never a market print
     assert abs(1.0 - 1.0) < 1e-12
+    # policy verdicts — the four-area trading policy mirror (book-policy.cpp)
+    v = policy_verdict(0.76079, 0.7494, 10348.0, 1500.0)
+    assert v["health"] == "HEALTHY", v
+    v = policy_verdict(0.76079, 0.7494, 10348.0, 2.5)  # the real 2026-12 bid
+    assert v["health"] == "THIN" and "bid side is thin" in v["note"], v
+    v = policy_verdict(0.095, None, 2548.0, 0.0)       # PESA/USDC one-sided
+    assert v["health"] == "ONE_SIDED" and "dust trap" in v["note"], v
+    v = policy_verdict(0.90, 0.70, 900.0, 700.0)       # 25% spread
+    assert v["health"] == "DUST_TRAP" and v["spreadPct"] > 10.0, v
+    v = policy_verdict(0.76, 0.77, 760.0, 770.0)       # crossed
+    assert v["health"] == "CROSSED", v
     print("relay selftest: all assertions passed")
 
 

@@ -98,15 +98,30 @@ export const OP_MANAGE_SELL_OFFER = 3;
 export const OP_CHANGE_TRUST = 6;
 export const OP_MANAGE_BUY_OFFER = 12;
 export const OP_PATH_PAYMENT_STRICT_SEND = 13;
+export const OP_BEGIN_SPONSORING_FUTURE_RESERVES = 16;
+export const OP_END_SPONSORING_FUTURE_RESERVES = 17;
+export const OP_LIQUIDITY_POOL_DEPOSIT = 22;
+export const OP_LIQUIDITY_POOL_WITHDRAW = 23;
 export const MEMO_NONE = 0;
 export const MEMO_TEXT = 1;
 
-/** Asset: native | alphanum4 | alphanum12 (issuer = 32 raw bytes). */
-export type AssetSpec = { type: "native" } | { type: "alphanum4"; code: string; issuer32: Uint8Array } | { type: "alphanum12"; code: string; issuer32: Uint8Array };
+/** Asset: native | alphanum4 | alphanum12 | pool share (issuer = 32 raw
+ *  bytes; pool share = CONSTANT_PRODUCT union + the 32-byte pool id). */
+export type AssetSpec =
+  | { type: "native" }
+  | { type: "alphanum4"; code: string; issuer32: Uint8Array }
+  | { type: "alphanum12"; code: string; issuer32: Uint8Array }
+  | { type: "poolShare"; poolIdHex: string };
 
 export function writeAsset(w: XdrWriter, a: AssetSpec): void {
   if (a.type === "native") {
     w.uint32(0);
+    return;
+  }
+  if (a.type === "poolShare") {
+    // TrustlineAsset: LIQUIDITY_POOL_SHARE_POOL (3) → LiquidityPoolType
+    // CONSTANT_PRODUCT (0) → PoolID (opaque[32])
+    w.uint32(3).uint32(0).opaqueFixed(poolIdBytes(a.poolIdHex));
     return;
   }
   const codeBytes = new TextEncoder().encode(a.code);
@@ -199,4 +214,13 @@ export function accountIdBytes(g: string): Uint8Array {
   const w = new XdrWriter();
   w.uint32(0).opaqueFixed(b32To32(g));
   return w.finish();
+}
+
+/** PoolID from its canonical 64-hex-char form — exactly 32 bytes. */
+export function poolIdBytes(poolIdHex: string): Uint8Array {
+  const hex = String(poolIdHex || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("pool id must be 64 hex chars (sha256 of the pool parameters)");
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
 }

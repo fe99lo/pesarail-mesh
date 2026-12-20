@@ -40,14 +40,18 @@ import {
   toStroops, BASE_FEE_STROOPS, HORIZON,
 } from "./tx.js";
 import { isGAddress, encodeGAddress } from "./wallet-kit.js";
+import { smartQuote, quoteLine } from "./routing.js";
+import { poolByPair, depositPlan, withdrawOp, readPool, withdrawProRata, poolId } from "./pools.js";
 
-/* ---------------- assets (single source of truth) ---------------- */
+/* ---------------- assets (single source of truth) ----------------
+ * Issuers live in assets.js — one registry for every leg (executor,
+ * routing, pools, guardrails). Re-exported unchanged so every existing
+ * caller keeps working byte-for-byte. */
 
-export const PESA_ISSUER = "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M";
-export const PUSD_ISSUER = "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC";
-export const USDC_ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"; // Circle native USDC
-export const USDT0_ISSUER = "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q"; // Tether USDT0 (usdt0.to)
-export const STAKE_ESCROW = "GA5IDSPHTSW6LUX2CUWF5OI4ZDMQJANEYBILSMI5HMRHTFJSDSBSVOXI";
+export {
+  PESA_ISSUER, PUSD_ISSUER, USDC_ISSUER, USDT0_ISSUER, STAKE_ESCROW,
+} from "./assets.js";
+import { PESA_ISSUER, PUSD_ISSUER, USDC_ISSUER, USDT0_ISSUER, STAKE_ESCROW } from "./assets.js";
 
 const native = () => ({ type: "native" });
 /** Code length decides the asset type on-chain: ≤4 chars is alphanum4,
@@ -689,6 +693,121 @@ export async function requestWithdraw(memo, amount) {
 
 export async function addPesaTrustline() { return executeOps(await ensureTrustline(ASSET_PESA(), [{ kind: "changeTrust", asset: ASSET_PESA(), limit: MAX_LIMIT }])); }
 export async function addPusdTrustline() { return executeOps(await ensureTrustline(ASSET_PUSD(), [{ kind: "changeTrust", asset: ASSET_PUSD(), limit: MAX_LIMIT }])); }
+
+/* ---------------- DIRECTION-AWARE SMART SWAP (area 1) ---------------------
+ * The one swap lane every UI lane should call. smartQuote() elects the best
+ * of strict-send, strict-receive and the five rails POOLS by REALIZED
+ * destination value after the guardrails (dust traps refused, impact shown,
+ * worst-case protected) — then this executes the elected route. */
+export async function swapSmart({ from, to, amount, slippagePct = 0.02, direction = "send" }) {
+  const q = await smartQuote({ from, to, amount, slippagePct, direction });
+  if (!q || q.verdict === "refuse") throw new Error(quoteLine(q)); // full honest sentences, never a bare rate
+  const payKey = normCode(from), tgtKey = normCode(to);
+  const fromAsset = assetForCode(payKey), toAsset = assetForCode(tgtKey);
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the swap refused to sign blind; try again in a moment");
+  const spend = direction === "send" ? Number(amount) : Number(q.sourceAmount);
+  const held = payKey === "XLM" ? snap.spendableXlm : (snap.balances.get(payKey) ?? 0) - (snap.liab.get(payKey)?.selling ?? 0);
+  const tlNeed = tgtKey === "XLM" || snap.trustlines.has(tgtKey + ":" + encodeGAddress(toAsset.issuer32)) ? 0 : BASE_RESERVE;
+  const fee = stroopsToXlm(BASE_FEE_STROOPS * 2);
+  if (payKey === "XLM") {
+    if (snap.spendableXlm < spend + fee + tlNeed) throw new Error(`this swap needs ≈${(spend + fee + tlNeed).toFixed(7)} XLM${tlNeed ? " (+ trustline reserve)" : ""} — your spendable XLM is ${snap.spendableXlm.toFixed(7)}`);
+  } else if (held < spend) {
+    throw new Error(`your ${payKey} balance is ${held.toFixed(7)} spendable (balance minus resting offers) — you tried to swap ${spend}`);
+  }
+  const mapPathAsset = (a) => a.asset_type === "native" ? native() : alphanum(a.asset_code, a.asset_issuer);
+  let op;
+  if (q.op === "pool") {
+    // path THROUGH a pool: the pool-share asset in the path is how the
+    // Stellar protocol routes a payment across a constant-product pool
+    op = {
+      kind: "pathPaymentStrictSend", sendAsset: fromAsset, sendAmount: String(Number(amount).toFixed(7)),
+      destination: sessionAddress(), destAsset: toAsset,
+      destMin: Math.max(q.worstCaseDest, 0.0000001).toFixed(7),
+      destPath: [{ type: "poolShare", poolIdHex: q.poolId }],
+    };
+  } else if (q.op === "strict_send") {
+    op = {
+      kind: "pathPaymentStrictSend", sendAsset: fromAsset, sendAmount: String(Number(amount).toFixed(7)),
+      destination: sessionAddress(), destAsset: toAsset,
+      destMin: Math.max(q.worstCaseDest, 0.0000001).toFixed(7),
+      destPath: (q.pathRaw ?? []).map(mapPathAsset),
+    };
+  } else {
+    op = {
+      kind: "pathPaymentStrictReceive", sendAsset: fromAsset, sendMax: Number(q.maxSource).toFixed(7),
+      destination: sessionAddress(), destAsset: toAsset,
+      destAmount: String(Number(amount).toFixed(7)),
+      destPath: (q.pathRaw ?? []).map(mapPathAsset),
+    };
+  }
+  return executeOps(await ensureTrustline(toAsset, [op], snap), undefined, BASE_FEE_STROOPS, snap);
+}
+
+/* ---------------- THE FIVE RAILS POOLS (area 3, executed) -----------------
+ * "liquidity pools for pesa/xlm, pusd/pesa, pusd/usdc, pesa/usdc, usdt/pesa
+ * so that swaps and buys and sells always have a continuous formula priced
+ * depth on both sides" (CEO). Funding and management, preflighted like every
+ * other lane: exact reserves, share trustline reserve, honest refusals. */
+const poolSideCode = (a) => a.type === "native" ? "XLM" : a.code;
+
+export async function poolDeposit({ pair, amountA, amountB }) {
+  const p = poolByPair(pair);
+  const plan = await depositPlan(p.pair, { amountA, amountB });
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the pool deposit refused to sign blind; try again in a moment");
+  // preflight: both sides' balances + the share trustline subentry reserve
+  let needReserve = 0;
+  const holdsShares = (snap.raw.balances ?? []).some((b) => b.asset_type === "liquidity_pool_shares" && b.liquidity_pool_id === plan.poolId);
+  if (!holdsShares) needReserve += BASE_RESERVE;
+  const feeXlm = stroopsToXlm(BASE_FEE_STROOPS * plan.depositOps.length);
+  if (snap.spendableXlm < needReserve + feeXlm) throw new Error(`funding ${p.pair} needs ≈${(needReserve + feeXlm).toFixed(4)} XLM spendable for the share trustline reserve + fees — you have ${snap.spendableXlm.toFixed(4)}`);
+  for (const [code, amt] of [[poolSideCode(p.A), amountA], [poolSideCode(p.B), amountB]]) {
+    if (code === "XLM") {
+      if (snap.spendableXlm < Number(amt) + needReserve + feeXlm) throw new Error(`the pool needs ${amt} XLM on one side — your spendable XLM is ${snap.spendableXlm.toFixed(7)}`);
+      continue;
+    }
+    const held = (snap.balances.get(code) ?? 0) - (snap.liab.get(code)?.selling ?? 0);
+    if (held < Number(amt)) throw new Error(`your ${code} balance is ${held.toFixed(7)} spendable (balance minus resting offers) — the ${p.pair} deposit needs ${amt}`);
+  }
+  return executeOps(plan.depositOps, undefined, BASE_FEE_STROOPS, snap);
+}
+
+/** Live pool-share balance of the session account for one rails pool. */
+export async function poolShareBalance(pair) {
+  const p = poolByPair(pair);
+  const id = await poolId(p);
+  const res = await fetch(`${HORIZON}/accounts/${sessionAddress()}`).catch(() => null);
+  if (!res || !res.ok) return 0;
+  const acc = await res.json();
+  for (const b of acc.balances ?? []) {
+    if (b.asset_type === "liquidity_pool_shares" && b.liquidity_pool_id === id) return Number(b.balance);
+  }
+  return 0;
+}
+
+export async function poolWithdraw({ pair, amount, slippagePct = 0.02 }) {
+  const p = poolByPair(pair);
+  const id = await poolId(p);
+  const shares = Number(amount);
+  if (!(shares > 0)) throw new Error("share amount must be greater than 0");
+  const held = await poolShareBalance(p.pair);
+  if (held < shares) throw new Error(`you hold ${held} pool shares of ${p.pair} — you tried to withdraw ${shares}`);
+  const st = await readPool(id);
+  if (!st) throw new Error("the pool could not be read — refusing to sign blind; try again in a moment");
+  const out = withdrawProRata(st.reserveA, st.reserveB, shares, st.totalShares);
+  if (out.outA <= 0 || out.outB <= 0) throw new Error("that withdrawal would deliver nothing — the share is dust");
+  const op = await withdrawOp(p.pair, {
+    amount: String(shares),
+    minAmountA: (out.outA * (1 - slippagePct)).toFixed(7),
+    minAmountB: (out.outB * (1 - slippagePct)).toFixed(7),
+  });
+  const snap = await accountSnapshot();
+  if (!snap) throw new Error("ledger busy right now — the pool withdrawal refused to sign blind; try again in a moment");
+  const feeXlm = stroopsToXlm(BASE_FEE_STROOPS);
+  if (snap.spendableXlm < feeXlm) throw new Error(`the withdrawal needs ${feeXlm.toFixed(4)} XLM for the fee — your spendable XLM is ${snap.spendableXlm.toFixed(4)}`);
+  return executeOps([op], undefined, BASE_FEE_STROOPS, snap);
+}
 
 /** Convenience: force-create a trustline for any mapped asset (USDC, USDT0…). */
 export async function addTrustline(code) {

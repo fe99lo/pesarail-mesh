@@ -42,7 +42,13 @@ jobs:
           g++ -O2 -std=c++17 -Wall -Wextra -Werror -o mesh-relay-tests ops/cpp/mesh-relay-tests.cpp
           ./mesh-relay-tests
 
-      - name: Relay pricing selftest (python — median, dust filters, FDV withholding)
+      - name: Book policy kernel tests (C++ — the four-area trading policy spec)
+        run: |
+          g++ -O2 -std=c++17 -Wall -Wextra -o book-policy-test ops/cpp/book-policy.cpp ops/cpp/book-policy-tests.cpp ops/cpp/dex-pricing.cpp
+          ./book-policy-test
+          ./book-policy-test   # test and retest — determinism is the spec
+
+      - name: Relay pricing selftest (python — median, dust filters, FDV withholding, policy verdicts)
         run: python3 scripts/relay.py --selftest
 
       - name: Mesh kit tests (node — CSPRNG, strkey, BIP-39, vault, XDR vs official SDK)
@@ -52,6 +58,11 @@ jobs:
           bash scripts/build-kit.sh >/dev/null
           node --test ts/tests/kit.test.mjs
           node --test ts/tests/vault-bind.test.mjs
+
+      - name: Trading stack tests (bun — guardrails/pools/routing mirrors, tx parity vs independent XDR ref)
+        run: |
+          bun test ts/tests/trading.test.mjs
+          bun ts/tests/tx-parity.test.mjs
 
       - name: Upload signer + tools artifacts
         uses: actions/upload-artifact@v4

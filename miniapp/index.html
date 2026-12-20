@@ -790,19 +790,13 @@ async function buyCalc() {
       <div class="btnrow"><button class="ghost" onclick="cpy('buy ${fmt(a)} PESA ≈ ${cost ? fmt(cost, 6) : "?"} XLM')">Copy plan</button></div>`;
     return;
   }
-  $("buy-plan").innerHTML = '<p class="small mut">quoting the live book…</p>';
+  $("buy-plan").innerHTML = '<p class="small mut">routing the live book and pools…</p>';
   try {
-    const ex = await loadExecutor();
-    const q = await ex.quoteRoute(buyPay, buyCoin, a);
-    if (!q) { $("buy-plan").innerHTML = `<p class="small"><b>Buy ${fmt(a)} ${buyCoin} with ${buyPay}</b></p><p class="hint">No live route ${buyPay} → ${buyCoin} with liquidity right now. Try paying with another asset — the books are real and move all day.</p>`; return; }
-    const via = q.path || [];
-    const u = usdOf(buyCoin, Number(q.destinationAmount));
-    $("buy-plan").innerHTML = `<p class="small"><b>Plan — buy ${fmt(a)} ${buyCoin} with ${buyPay}</b></p>
-      <div class="kv"><span class="k">you pay</span><span class="v">${fmt(Number(q.sourceAmount), 7)} ${buyPay}</span></div>
-      <div class="kv"><span class="k">you receive</span><span class="v">${fmt(Number(q.destinationAmount), 7)} ${buyCoin}${u ? " (" + usdTxt(u) + ")" : ""}</span></div>
-      <div class="kv"><span class="k">route</span><span class="v">${buyPay}${via.length ? " → " + via.join(" → ") + " → " : " → "}${buyCoin}</span></div>
-      <div class="kv"><span class="k">protection</span><span class="v">2% slippage floor on the fill</span></div>
-      <p class="hint">Instant strict-send fill at the live book — funds move only when the fill happens, nothing rests or locks. Trustlines auto-created.</p>`;
+    const R = await loadGuards();
+    const q = await R.smartQuote({ from: buyPay, to: buyCoin, amount: a, slippagePct: 2, direction: "send" });
+    if (!q || q.verdict === "refuse") { $("buy-plan").innerHTML = honestPlan(`Buy ${fmt(a)} ${buyCoin} with ${buyPay}`, q, buyPay, buyCoin); return; }
+    $("buy-plan").innerHTML = honestPlan(`Buy ${fmt(a)} ${buyCoin} with ${buyPay}`, q, buyPay, buyCoin) +
+      `<div class="btnrow"><button class="ghost" onclick="cpy('buy ${fmt(a)} ${buyCoin} ≈ ${fmt(Number(q.destAmount), 7)} via ${q.pool ? "pool " + q.poolPair : "book"}')">Copy plan</button></div>`;
   } catch (e) { $("buy-plan").innerHTML = `<p class="hint">quote failed: ${esc(e.message)}</p>`; }
 }
 function botLink(cmd) {
@@ -832,19 +826,13 @@ async function sellCalc() {
   const c = $("sell-coin").value, into = $("sell-into").value, a = Number($("sell-amt").value);
   if (!(a > 0)) { $("sell-msg").textContent = "Enter an amount first."; $("sell-msg").className = "msg bad"; return; }
   $("sell-msg").textContent = ""; $("sell-msg").className = "msg"; $("sell-plan").style.display = "block";
-  $("sell-plan").innerHTML = '<p class="small mut">quoting the live book…</p>';
+  $("sell-plan").innerHTML = '<p class="small mut">routing the live book and pools…</p>';
   try {
-    const ex = await loadExecutor();
-    const q = await ex.quoteRoute(c, into, a);
-    if (!q) { $("sell-plan").innerHTML = `<p class="small"><b>Sell ${fmt(a)} ${c} → ${into}</b></p><p class="hint">No live route ${c} → ${into} with liquidity right now. Try receiving another asset — or the bot lane can rest a limit order at your price.</p>`; return; }
-    const via = q.path || [];
-    const u = usdOf(into, Number(q.destinationAmount));
-    $("sell-plan").innerHTML = `<p class="small"><b>Sell ${fmt(a)} ${c} → ${fmt(Number(q.destinationAmount), 7)} ${into}</b></p>
-      <div class="kv"><span class="k">you receive</span><span class="v">${fmt(Number(q.destinationAmount), 7)} ${into}${u ? " (" + usdTxt(u) + ")" : ""}</span></div>
-      <div class="kv"><span class="k">rate</span><span class="v">1 ${c} = ${fmt(Number(q.destinationAmount) / a, 7)} ${into}</span></div>
-      <div class="kv"><span class="k">route</span><span class="v">${c}${via.length ? " → " + via.join(" → ") + " → " : " → "}${into}</span></div>
-      <div class="kv"><span class="k">protection</span><span class="v">2% slippage floor on the fill</span></div>
-      <p class="hint">Instant cross of the public book — no OTC window, no desk in the loop. Funds land in your wallet in the same transaction.</p>`;
+    const R = await loadGuards();
+    const q = await R.smartQuote({ from: c, to: into, amount: a, slippagePct: 2, direction: "send" });
+    if (!q || q.verdict === "refuse") { $("sell-plan").innerHTML = honestPlan(`Sell ${fmt(a)} ${c} → ${into}`, q, c, into); return; }
+    $("sell-plan").innerHTML = honestPlan(`Sell ${fmt(a)} ${c} → ${into}`, q, c, into) +
+      `<div class="btnrow"><button class="ghost" onclick="cpy('sell ${fmt(a)} ${c} → ${fmt(Number(q.destAmount), 7)} ${into}')">Copy plan</button></div>`;
   } catch (e) { $("sell-plan").innerHTML = `<p class="hint">quote failed: ${esc(e.message)}</p>`; }
 }
 function sellBot() {
@@ -961,8 +949,11 @@ async function swapNow() {
     if (from === to) throw new Error("pick two different assets");
     if (!(a > 0)) throw new Error("enter an amount");
     const ex = await loadExecutor();
-    const res = await ex.swapAny({ from, to, amount: String(a), slippagePct: 0.02 });
-    if (res.ok) { $("swap-msg").innerHTML = "SWAPPED — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a> — filled at the book's price, no desk in the loop."; $("swap-msg").className = "msg ok"; refreshBalances(); }
+    // the smart lane elects book vs pool and refuses dust traps honestly
+    const res = ex.swapSmart
+      ? await ex.swapSmart({ from, to, amount: String(a), slippagePct: 0.02, direction: "send" })
+      : await ex.swapAny({ from, to, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("swap-msg").innerHTML = "SWAPPED — tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a> — filled at the elected route's price, no desk in the loop."; $("swap-msg").className = "msg ok"; refreshBalances(); }
     else { $("swap-msg").textContent = "failed: " + (res.error || "no live route on that pair right now"); $("swap-msg").className = "msg bad"; }
   } catch (e) { $("swap-msg").textContent = e.message; $("swap-msg").className = "msg bad"; }
 }
@@ -992,6 +983,31 @@ let EX = null;
 async function loadExecutor() {
   if (!EX) EX = await import("/js/mesh/executor.js");
   return EX;
+}
+let GUARDS = null;
+async function loadGuards() {
+  // the direction-aware routing + UX guardrail layer (area 1 + 2)
+  if (!GUARDS) GUARDS = await import("/js/mesh/routing.js");
+  return GUARDS;
+}
+/* honestPlan — renders ANY quote the guard layer produced: route type
+ * (book / pool), impact, spread, worst-case protection, and refusal
+ * sentences verbatim. Figures here can never deceive: the guard refuses
+ * dust-class numbers before they ever reach this HTML. */
+function honestPlan(title, q, fromKey, toKey) {
+  const warn = (q.warnings || []).map((w) => `<p class="hint">⚠ ${esc(w)}</p>`).join("");
+  if (!q || q.verdict === "refuse") {
+    return `<p class="small"><b>${title}</b></p>${warn || '<p class="hint">No live route with tradeable liquidity right now — the books and pools are real and move all day. Try another asset or size.</p>'}`;
+  }
+  const via = (q.path || []).join(" → ");
+  const route = q.pool ? `pool ${q.poolPair} · formula price, both sides` : `book${via ? " via " + via : ""}`;
+  const u = usdOf(toKey, Number(q.destAmount));
+  return `<p class="small"><b>${title}</b></p>
+    <div class="kv"><span class="k">route</span><span class="v">${fromKey} → ${route} → ${toKey}</span></div>
+    <div class="kv"><span class="k">you receive</span><span class="v">≈ ${fmt(Number(q.destAmount), 7)} ${toKey}${u ? " (" + usdTxt(u) + ")" : ""}</span></div>
+    <div class="kv"><span class="k">price impact</span><span class="v">${fmt(Number(q.metrics.impactPct), 2)}% · spread ${fmt(Number(q.metrics.spreadPct), 2)}%</span></div>
+    <div class="kv"><span class="k">protection</span><span class="v">worst-case ≥ ${fmt(Number(q.worstCaseDest), 7)} ${toKey} (−${q.slippagePct}% floor on the fill)</span></div>
+    ${warn}<p class="hint">Instant fill — funds move only when it happens, nothing rests or locks. Trustlines auto-created.</p>`;
 }
 function keyStatus(text, cls = "mut") { $("key-status").textContent = text; $("key-status").className = "small " + cls; }
 async function keyUnlock() {
@@ -1350,8 +1366,11 @@ async function buyNow() {
     const a = Number($("buy-amt").value);
     if (!(a > 0)) throw new Error("enter an amount");
     const ex = await loadExecutor();
-    const res = await ex.buyInstant({ payWith: buyPay, target: buyCoin, amount: String(a), slippagePct: 0.02 });
-    if (res.ok) { $("buy-msg").innerHTML = "BOUGHT — " + fmt(a) + " " + buyCoin + " filled instantly at the book, nothing locked. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
+    // the smart lane elects book vs pool and refuses dust traps honestly
+    const res = ex.swapSmart
+      ? await ex.swapSmart({ from: buyPay, to: buyCoin, amount: String(a), slippagePct: 0.02, direction: "send" })
+      : await ex.buyInstant({ payWith: buyPay, target: buyCoin, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("buy-msg").innerHTML = "BOUGHT — " + fmt(a) + " " + buyCoin + " filled instantly at the elected route's price, nothing locked. tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("buy-msg").className = "msg ok"; refreshBalances(); }
     else { $("buy-msg").textContent = "failed: " + (res.error || "no live route right now"); $("buy-msg").className = "msg bad"; }
   } catch (e) { $("buy-msg").textContent = e.message; $("buy-msg").className = "msg bad"; }
 }
@@ -1362,8 +1381,11 @@ async function sellNow() {
     const a = Number($("sell-amt").value), c = $("sell-coin").value, into = $("sell-into").value;
     if (!(a > 0)) throw new Error("enter an amount");
     const ex = await loadExecutor();
-    const res = await ex.swapAny({ from: c, to: into, amount: String(a), slippagePct: 0.02 });
-    if (res.ok) { $("sell-msg").innerHTML = "SOLD — " + fmt(a) + " " + c + " crossed the book instantly for " + into + ". tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
+    // the smart lane elects book vs pool and refuses dust traps honestly
+    const res = ex.swapSmart
+      ? await ex.swapSmart({ from: c, to: into, amount: String(a), slippagePct: 0.02, direction: "send" })
+      : await ex.swapAny({ from: c, to: into, amount: String(a), slippagePct: 0.02 });
+    if (res.ok) { $("sell-msg").innerHTML = "SOLD — " + fmt(a) + " " + c + " crossed the elected route instantly for " + into + ". tx <a class='expl' target='_blank' rel='noopener' href='https://stellar.expert/explorer/public/tx/" + res.hash + "'>" + res.hash.slice(0,12) + "…</a>"; $("sell-msg").className = "msg ok"; refreshBalances(); }
     else { $("sell-msg").textContent = "failed: " + (res.error || "no live route right now"); $("sell-msg").className = "msg bad"; }
   } catch (e) { $("sell-msg").textContent = e.message; $("sell-msg").className = "msg bad"; }
 }
