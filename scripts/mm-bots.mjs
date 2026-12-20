@@ -65,8 +65,10 @@ const POLICY = {
 const ISSUERS = {
   PESA: "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M",
   PUSD: "GBP6BIB757PENS2W5H7DLTRQGPONV2LLU46TXDMVUYAYSK2IQ4OBFPZC",
-  USDC: "GA5XIGA5C7QTPTWXQHY6MCJSMTRXDCNKSV34N7TS33YF7GGB7VS6KZSP", // Circle issuer on Stellar
-  USDT: "GCQTSSZQ5CV4SQRZJZUIYMJPJPKYQS3GVSCM2PTFYHTRNPTCSVGTFS3P", // USDT0 (Tether) on Stellar
+  // MUST match js/mesh/assets.js — the rails asset registry is the single
+  // source of truth; this mirror is the bug if they ever disagree.
+  USDC: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", // Circle's native Stellar USDC (assets.js)
+  USDT: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q", // USDT0 — Tether's official Stellar rail, usdt0.to SEP-1 (assets.js)
 };
 
 /** The quoting universe. `base` is the asset whose price is quoted in
