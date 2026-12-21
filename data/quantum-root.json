@@ -1,0 +1,7 @@
+{
+  "schema": "mesh.quantum-root/v1",
+  "alg": "lamport-ots/sha256 (post-quantum, hash-based)",
+  "seq1PubCommit": "9822232ee53f9dea423bb733a300a60be213bd03f2b19eb832b1eb426e4f2d18",
+  "note": "The genesis commitment of the quantum ledger. Every future seal must chain back to this commit through published key evolution. Immutable once published.",
+  "createdAt": "2026-12-21T19:19:19.964Z"
+}
