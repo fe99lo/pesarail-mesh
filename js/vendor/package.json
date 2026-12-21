@@ -1,0 +1,6 @@
+{
+  "name": "pesarail-mesh-vendor",
+  "private": true,
+  "type": "commonjs",
+  "description": "Vendored browser libraries. type=commonjs pins Node's module resolution for this directory only: nacl-fast.js is a UMD bundle whose footer reads `self`, which does not exist under Node's ESM loader (repo root is type:module). Without this pin, every Node require() of the bundle (tg-relay, geek-engine, stellar-keys and the test suites) crashes with 'self is not defined'. Browsers ignore this file — the <script> tag and import() keep loading the bundle exactly as before."
+}
