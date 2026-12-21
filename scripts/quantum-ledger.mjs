@@ -188,7 +188,14 @@ function cmdInit() {
 function cmdSeal() {
   const prev = readJson(statePath());
   const prevOk = prev && prev.schema === "mesh.quantum/v1";
-  const seq = prevOk ? prev.seq + 1 : 1;
+  // THE LIVE GENESIS: signing keys bind to the root (root.seq1PubCommit ↔
+  // lane 1), so the FIRST run with shards + root resets the sequence to 1.
+  // Heads still chain continuously across the observe era (prevHead = prev
+  // head) — the unsigned history stays inside the chain, it just never held
+  // a key commitment. Observe-only runs keep incrementing as before.
+  const seedReady = Boolean(rootSeedFromShards()) && existsSync(rootPath());
+  const transitioningToLive = prevOk && prev.mode !== "live" && seedReady;
+  const seq = transitioningToLive ? 1 : prevOk ? prev.seq + 1 : 1;
   const prevHead = prevOk && prev.head ? prev.head : "00".repeat(32);
   const sealedAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 
