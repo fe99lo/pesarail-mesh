@@ -1,0 +1,13 @@
+{
+  "schema": "mesh.wallets/v1",
+  "updatedAt": "2026-12-23T07:14:51.993Z",
+  "note": "Wallets created by the mesh legs — public addresses only, never secrets. Funded or not, each address is a real Stellar keypair held solely by its owner.",
+  "wallets": [
+    {
+      "address": "GDC2E6K6TOWV77KPFRVNR7L2YC7NJ3P7RXKC7GU5A45RTP76QSZJRL5P",
+      "chat": "8505284202",
+      "source": "tg-createwallet",
+      "createdAt": "2026-12-23T07:14:51.993Z"
+    }
+  ]
+}
