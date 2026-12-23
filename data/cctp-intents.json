@@ -1,6 +1,6 @@
 {
   "schema": "mesh.cctp.intents/v1",
-  "updatedAt": "2026-12-19T19:32:10.229Z",
+  "updatedAt": "2026-12-23T07:09:18.287Z",
   "note": "Arc → Stellar USDC bridge trackers (public intent state; the burn is performed by the member from their own Arc wallet — the relay only watches Horizon and credits on arrival).",
   "intents": [
     {
@@ -10,15 +10,16 @@
       "sourceChain": "ARC",
       "amountUsdc": null,
       "arcTxHash": null,
-      "status": "AWAITING_PROOF",
+      "status": "EXPIRED",
       "attestationStatus": null,
       "creditedTx": null,
       "creditedAmount": null,
       "notes": [
-        "No Arc burn hash yet — the watcher still credits on arrival; send /cctp <64-hex hash> to attach the attestation proof later."
+        "No Arc burn hash yet — the watcher still credits on arrival; send /cctp <64-hex hash> to attach the attestation proof later.",
+        "72h without an arrival — expired. Send /cctp again to open a fresh tracker."
       ],
       "createdAt": "2026-12-19T19:32:10.229Z",
-      "updatedAt": "2026-12-19T19:32:10.229Z"
+      "updatedAt": "2026-12-23T07:09:17.882Z"
     }
   ]
 }
