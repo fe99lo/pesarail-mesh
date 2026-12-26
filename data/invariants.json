@@ -1,8 +1,8 @@
 {
   "schema": "mesh.invariants/v1",
   "status": "STALE",
-  "reason": "attestation is 118h old (> 36h) \u2014 refresh pending",
-  "checkedAt": "2026-12-25T21:36:57Z",
+  "reason": "attestation is 122h old (> 36h) \u2014 refresh pending",
+  "checkedAt": "2026-12-26T01:47:04Z",
   "thresholds": {
     "coverageChainMinPct": 100.0,
     "coverageAllSourcesMinPct": 99.0,
@@ -24,7 +24,7 @@
     },
     {
       "check": "attestation_age_hours",
-      "value": 117.6,
+      "value": 121.8,
       "gate": 36,
       "ok": false
     },
