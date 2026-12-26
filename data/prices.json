@@ -1,6 +1,6 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-26T15:14:38Z",
+  "updatedAt": "2026-12-26T19:40:40Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
@@ -10,26 +10,26 @@
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.116295,
-      "kes": 15.1168
+      "usd": 0.115761,
+      "kes": 15.0473
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 49324.0,
-      "kes": 6411444.4585
+      "usd": 49424.0,
+      "kes": 6424443.0889
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999689,
-      "kes": 129.9459
+      "usd": 0.999626,
+      "kes": 129.9377
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.999308,
-      "kes": 129.8964
+      "usd": 0.99924,
+      "kes": 129.8875
     },
     {
       "symbol": "pUSD",
@@ -41,8 +41,8 @@
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.08871,
-      "kes": 11.5311,
+      "usd": 0.088303,
+      "kes": 11.4781,
       "xlmPerPesa": 0.7628021,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
@@ -52,11 +52,11 @@
         "wallAskDepthPesa": 2496.7165331,
         "method": "dex-median-trades",
         "medianXlm": 0.7628021,
-        "ageHours": 144.0,
+        "ageHours": 148.4,
         "confidence": "INDICATIVE"
       },
-      "fdvUsd": 8871007.32,
-      "marketCapUsd": 8871007.32,
+      "fdvUsd": 8830273.68,
+      "marketCapUsd": 8830273.68,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.7607897,
