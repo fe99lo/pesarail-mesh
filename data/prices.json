@@ -1,6 +1,6 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-27T10:06:44Z",
+  "updatedAt": "2026-12-27T16:56:48Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
@@ -10,26 +10,26 @@
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.116221,
-      "kes": 15.1046
+      "usd": 0.114712,
+      "kes": 14.9085
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 49629.0,
-      "kes": 6450022.5133
+      "usd": 49885.0,
+      "kes": 6483293.4993
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999765,
-      "kes": 129.9342
+      "usd": 0.999769,
+      "kes": 129.9348
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.999424,
-      "kes": 129.8899
+      "usd": 0.99952,
+      "kes": 129.9024
     },
     {
       "symbol": "pUSD",
@@ -41,22 +41,22 @@
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.088654,
-      "kes": 11.5218,
-      "xlmPerPesa": 0.7628021,
+      "usd": 0.087272,
+      "kes": 11.3422,
+      "xlmPerPesa": 0.7607896,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
         "cleanTrades": 18,
         "wallAskXlm": 0.7607896,
         "wallBidXlm": null,
         "wallAskDepthPesa": 13597.5058578,
-        "method": "dex-median-trades",
+        "method": "wall-ask-trade-corroborated",
         "medianXlm": 0.7628021,
-        "ageHours": 162.8,
-        "confidence": "INDICATIVE"
+        "ageHours": 169.7,
+        "confidence": "WALL_LIVE"
       },
-      "fdvUsd": 8865362.58,
-      "marketCapUsd": 8865362.58,
+      "fdvUsd": 8727169.66,
+      "marketCapUsd": 8727169.66,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.7607896,
