@@ -1,48 +1,48 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-27T21:25:08Z",
+  "updatedAt": "2026-12-28T01:40:35Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
   },
-  "kesPerUsd": 129.964789,
+  "kesPerUsd": 130.020044,
   "prices": [
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.113993,
-      "kes": 14.8151
+      "usd": 0.112601,
+      "kes": 14.6404
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 49526.0,
-      "kes": 6436636.14
+      "usd": 48957.0,
+      "kes": 6365391.2941
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999702,
-      "kes": 129.9261
+      "usd": 0.999693,
+      "kes": 129.9801
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.99948,
-      "kes": 129.8972
+      "usd": 0.999518,
+      "kes": 129.9574
     },
     {
       "symbol": "pUSD",
       "name": "Rectangle pUSD (hard peg)",
       "usd": 1.0,
-      "kes": 129.9648,
+      "kes": 130.02,
       "note": "pegged 1:1 to USD - a redemption peg, not a market print"
     },
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.086725,
-      "kes": 11.2712,
+      "usd": 0.085666,
+      "kes": 11.1383,
       "xlmPerPesa": 0.7607896,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
@@ -52,11 +52,11 @@
         "wallAskDepthPesa": 13597.5058578,
         "method": "wall-ask-trade-corroborated",
         "medianXlm": 0.7628021,
-        "ageHours": 174.1,
+        "ageHours": 178.4,
         "confidence": "WALL_LIVE"
       },
-      "fdvUsd": 8672468.89,
-      "marketCapUsd": 8672468.89,
+      "fdvUsd": 8566566.97,
+      "marketCapUsd": 8566566.97,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.7607896,
@@ -86,9 +86,9 @@
         },
         {
           "sizePesa": 100000,
-          "avgPriceXlm": 0.8138343,
+          "avgPriceXlm": 0.8265248,
           "topPriceXlm": 0.7607896,
-          "slippagePct": 6.9723,
+          "slippagePct": 8.6404,
           "filledPesa": 100000.0,
           "fillable": true
         }
