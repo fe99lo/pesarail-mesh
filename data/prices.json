@@ -1,6 +1,6 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-29T11:41:37Z",
+  "updatedAt": "2026-12-29T19:53:42Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
@@ -10,26 +10,26 @@
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.109467,
-      "kes": 14.2456
+      "usd": 0.109183,
+      "kes": 14.2086
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 48293.0,
-      "kes": 6284655.5782
+      "usd": 47737.0,
+      "kes": 6212299.9884
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999741,
-      "kes": 130.1022
+      "usd": 0.999717,
+      "kes": 130.0991
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.99925,
-      "kes": 130.0384
+      "usd": 0.999234,
+      "kes": 130.0363
     },
     {
       "symbol": "pUSD",
@@ -41,8 +41,8 @@
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.083281,
-      "kes": 10.8379,
+      "usd": 0.083065,
+      "kes": 10.8098,
       "xlmPerPesa": 0.7607896,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
@@ -52,11 +52,11 @@
         "wallAskDepthPesa": 13597.5058578,
         "method": "wall-ask-trade-corroborated",
         "medianXlm": 0.7628021,
-        "ageHours": 212.4,
+        "ageHours": 220.6,
         "confidence": "WALL_LIVE"
       },
-      "fdvUsd": 8328135.51,
-      "marketCapUsd": 8328135.51,
+      "fdvUsd": 8306529.09,
+      "marketCapUsd": 8306529.09,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.7607896,
@@ -86,9 +86,9 @@
         },
         {
           "sizePesa": 100000,
-          "avgPriceXlm": 0.8367589,
+          "avgPriceXlm": 0.852366,
           "topPriceXlm": 0.7607896,
-          "slippagePct": 9.9856,
+          "slippagePct": 12.037,
           "filledPesa": 100000.0,
           "fillable": true
         }
