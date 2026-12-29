@@ -1,6 +1,6 @@
 {
  "schema": "mesh.memberwallets/v1",
- "updatedAt": "2026-12-28T11:53:07.453225Z",
+ "updatedAt": "2026-12-29T11:20:13.131918Z",
  "note": "tgId -> original custodial wallet (public addresses only). Identity resolution for the wallet page + miniapp.",
  "count": 12,
  "members": [
