@@ -1,7 +1,7 @@
 {
   "schema": "mesh.mmstate/v1",
   "engine": "mm-bots/1.0",
-  "updatedAt": "2026-12-31T10:45:19.816Z",
+  "updatedAt": "2026-12-31T18:15:29.464Z",
   "mode": "observe",
   "pairs": {
     "PESA/XLM": {
@@ -28,32 +28,32 @@
           "levels": [
             {
               "price": 0.7518149,
-              "amount": 5877.0656231,
-              "notionalCounter": 4418.47
+              "amount": 5998.9384745,
+              "notionalCounter": 4510.09
             },
             {
               "price": 0.7405377,
-              "amount": 8815.5984347,
-              "notionalCounter": 6528.28
+              "amount": 8998.4077118,
+              "notionalCounter": 6663.66
             }
           ],
-          "notionalCounter": 11046.16
+          "notionalCounter": 11275.23
         },
         "ask": {
           "price": 0.7747128,
           "levels": [
             {
               "price": 0.7747128,
-              "amount": 9505.5989431,
-              "notionalCounter": 7364.11
+              "amount": 9702.7167774,
+              "notionalCounter": 7516.82
             },
             {
               "price": 0.7863335,
-              "amount": 14258.3984147,
-              "notionalCounter": 11211.86
+              "amount": 14554.0751661,
+              "notionalCounter": 11444.36
             }
           ],
-          "notionalCounter": 18410.27
+          "notionalCounter": 18792.05
         },
         "notes": [
           "poison level(s) outside the ±5% band detected — resting sane quotes around the reference to heal the book; user-facing guardrails stay strict"
@@ -71,7 +71,7 @@
     },
     "PESA/PUSD": {
       "ref": {
-        "price": 0.0829172,
+        "price": 0.0812326,
         "basis": "clean-trade PESA/USD ÷ peg"
       },
       "book": {
@@ -89,32 +89,32 @@
       },
       "plan": {
         "bid": {
-          "price": 0.0812588,
+          "price": 0.079608,
           "levels": [
             {
-              "price": 0.0812588,
-              "amount": 4430.2893963,
+              "price": 0.079608,
+              "amount": 4522.158577,
               "notionalCounter": 360
             },
             {
-              "price": 0.0796336,
-              "amount": 6645.4340945,
+              "price": 0.0780158,
+              "amount": 6783.2378655,
               "notionalCounter": 529.2
             }
           ],
           "notionalCounter": 900
         },
         "ask": {
-          "price": 0.0845755,
+          "price": 0.0828573,
           "levels": [
             {
-              "price": 0.0845755,
-              "amount": 7094.2530638,
+              "price": 0.0828573,
+              "amount": 7241.3655767,
               "notionalCounter": 600
             },
             {
-              "price": 0.086267,
-              "amount": 10641.3795957,
+              "price": 0.0845144,
+              "amount": 10862.0483651,
               "notionalCounter": 918
             }
           ],
@@ -136,7 +136,7 @@
     },
     "PESA/USDC": {
       "ref": {
-        "price": 0.0829172,
+        "price": 0.0812326,
         "basis": "clean-trade PESA/USD ÷ peg"
       },
       "book": {
@@ -154,32 +154,32 @@
       },
       "plan": {
         "bid": {
-          "price": 0.0812588,
+          "price": 0.079608,
           "levels": [
             {
-              "price": 0.0812588,
-              "amount": 4430.2893963,
+              "price": 0.079608,
+              "amount": 4522.158577,
               "notionalCounter": 360
             },
             {
-              "price": 0.0796336,
-              "amount": 6645.4340945,
+              "price": 0.0780158,
+              "amount": 6783.2378655,
               "notionalCounter": 529.2
             }
           ],
           "notionalCounter": 900
         },
         "ask": {
-          "price": 0.0845755,
+          "price": 0.0828573,
           "levels": [
             {
-              "price": 0.0845755,
-              "amount": 7094.2530638,
+              "price": 0.0828573,
+              "amount": 7241.3655767,
               "notionalCounter": 600
             },
             {
-              "price": 0.086267,
-              "amount": 10641.3795957,
+              "price": 0.0845144,
+              "amount": 10862.0483651,
               "notionalCounter": 918
             }
           ],
@@ -197,7 +197,7 @@
     },
     "PESA/USDT": {
       "ref": {
-        "price": 0.0829172,
+        "price": 0.0812326,
         "basis": "clean-trade PESA/USD ÷ peg"
       },
       "book": {
@@ -215,32 +215,32 @@
       },
       "plan": {
         "bid": {
-          "price": 0.0812588,
+          "price": 0.079608,
           "levels": [
             {
-              "price": 0.0812588,
-              "amount": 4430.2893963,
+              "price": 0.079608,
+              "amount": 4522.158577,
               "notionalCounter": 360
             },
             {
-              "price": 0.0796336,
-              "amount": 6645.4340945,
+              "price": 0.0780158,
+              "amount": 6783.2378655,
               "notionalCounter": 529.2
             }
           ],
           "notionalCounter": 900
         },
         "ask": {
-          "price": 0.0845755,
+          "price": 0.0828573,
           "levels": [
             {
-              "price": 0.0845755,
-              "amount": 7094.2530638,
+              "price": 0.0828573,
+              "amount": 7241.3655767,
               "notionalCounter": 600
             },
             {
-              "price": 0.086267,
-              "amount": 10641.3795957,
+              "price": 0.0845144,
+              "amount": 10862.0483651,
               "notionalCounter": 918
             }
           ],
@@ -319,7 +319,7 @@
     },
     "PUSD/XLM": {
       "ref": {
-        "price": 9.2051365,
+        "price": 9.3960236,
         "basis": "peg ÷ live XLM/USD"
       },
       "book": {
@@ -337,26 +337,26 @@
       },
       "plan": {
         "bid": {
-          "price": 9.1683159,
+          "price": 9.3584395,
           "levels": [
             {
-              "price": 9.1683159,
-              "amount": 722.8915679,
-              "notionalCounter": 6627.7
+              "price": 9.3584395,
+              "amount": 722.8915669,
+              "notionalCounter": 6765.14
             }
           ],
-          "notionalCounter": 16569.25
+          "notionalCounter": 16912.84
         },
         "ask": {
-          "price": 9.241957,
+          "price": 9.4336077,
           "levels": [
             {
-              "price": 9.241957,
-              "amount": 1195.2191251,
-              "notionalCounter": 11046.16
+              "price": 9.4336077,
+              "amount": 1195.2191232,
+              "notionalCounter": 11275.23
             }
           ],
-          "notionalCounter": 27615.41
+          "notionalCounter": 28188.07
         },
         "notes": [
           "poison level(s) outside the ±5% band detected — resting sane quotes around the reference to heal the book; user-facing guardrails stay strict"
@@ -382,14 +382,14 @@
     "observe mode — MM_LIVE not enabled: audits, plans and dust policy run; nothing is placed"
   ],
   "xlmUsd": {
-    "v": 0.108635,
+    "v": 0.106428,
     "basis": "coingecko"
   },
   "reference": {
     "pesaXlm": 0.7632638,
     "pesaCleanTrades": 18,
-    "pesaUsd": 0.082917,
-    "marketCapUsd": 8291716.37,
+    "pesaUsd": 0.081233,
+    "marketCapUsd": 8123264.05,
     "basis": "clean executed DEX trades (dust-filtered median) × live XLM/USD — never dust prints, never FDV"
   }
 }
