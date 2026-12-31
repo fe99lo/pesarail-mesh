@@ -1,48 +1,48 @@
 {
   "schema": "mesh.prices/v1",
-  "updatedAt": "2026-12-30T22:26:47Z",
+  "updatedAt": "2026-12-31T03:02:25Z",
   "source": {
     "crypto": "coingecko",
     "fx": "open.er-api.com"
   },
-  "kesPerUsd": 130.090166,
+  "kesPerUsd": 129.922545,
   "prices": [
     {
       "symbol": "XLM",
       "name": "Stellar Lumens",
-      "usd": 0.108285,
-      "kes": 14.0868
+      "usd": 0.110935,
+      "kes": 14.413
     },
     {
       "symbol": "BTC",
       "name": "Bitcoin",
-      "usd": 49683.0,
-      "kes": 6463269.7174
+      "usd": 50902.0,
+      "kes": 6613317.3856
     },
     {
       "symbol": "USDC",
       "name": "USD Coin",
-      "usd": 0.999651,
-      "kes": 130.0448
+      "usd": 0.999608,
+      "kes": 129.8716
     },
     {
       "symbol": "USDT",
       "name": "Tether",
-      "usd": 0.999176,
-      "kes": 129.983
+      "usd": 0.999154,
+      "kes": 129.8126
     },
     {
       "symbol": "pUSD",
       "name": "Rectangle pUSD (hard peg)",
       "usd": 1.0,
-      "kes": 130.0902,
+      "kes": 129.9225,
       "note": "pegged 1:1 to USD - a redemption peg, not a market print"
     },
     {
       "symbol": "PESA",
       "name": "PesaRail PESA (growth asset)",
-      "usd": 0.082382,
-      "kes": 10.7171,
+      "usd": 0.084398,
+      "kes": 10.9652,
       "xlmPerPesa": 0.7607895,
       "note": "price from real executed DEX trades only - never a resting offer, never FDV",
       "basis": {
@@ -52,11 +52,11 @@
         "wallAskDepthPesa": 2496.7165331,
         "method": "wall-ask-trade-corroborated",
         "medianXlm": 0.7628021,
-        "ageHours": 247.2,
+        "ageHours": 251.8,
         "confidence": "WALL_LIVE"
       },
-      "fdvUsd": 8238209.1,
-      "marketCapUsd": 8238209.1,
+      "fdvUsd": 8439818.32,
+      "marketCapUsd": 8439818.32,
       "marketCapNote": "market cap = truth price x 100,000,000 (issuer-locked supply); third-party explorers may display lower figures when they read unfiltered dust prints (1e-7 XLM) as the last price",
       "book": {
         "bestAskXlm": 0.7607895,
