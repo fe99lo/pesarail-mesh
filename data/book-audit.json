@@ -1,6 +1,6 @@
 {
   "schema": "mesh.bookaudit/v2",
-  "updatedAt": "2027-01-02T02:54:45Z",
+  "updatedAt": "2027-01-02T10:12:38Z",
   "source": "Stellar public Horizon",
   "issuer": "GCGEH2GSQU7APPLAR7L2XZPBQDWMB4JNWM2747MYIGO5OGR6P5BR7M7M",
   "books": {
@@ -71,7 +71,7 @@
   "ammWindows": {
     "W1_pesaxlm_ask_wall": {
       "live": true,
-      "anchorXlm": 0.920329,
+      "anchorXlm": 0.923918,
       "coherent": false,
       "note": "1M wall auto-repriced every 2h by mm-rearm (DIST)"
     },
@@ -96,8 +96,8 @@
   },
   "marketCap": {
     "priceXlm": 0.7607884,
-    "priceUsd": 0.078532,
-    "marketCapUsd": 7853162.18,
+    "priceUsd": 0.078227,
+    "marketCapUsd": 7822654.57,
     "basis": "clean executed trades (dust-filtered median)",
     "explorerWarning": "explorers reading raw 1e-7 dust prints as last price show a collapsed market cap - the book audit above names the poison"
   },
